@@ -14,10 +14,6 @@ Item {
     property bool showHelpIcon: true
     property bool isRecording: false
 
-    property bool updateAvailable: false
-    property bool forceUpdateShow: false
-    readonly property bool isUpdateVisible: updateAvailable || forceUpdateShow
-
     property int workspaceCount: 8
 
     property bool hasHwFeatures: false
@@ -156,29 +152,6 @@ Item {
         onExited: {
             recPoller.running = false;
             recPoller.running = true;
-            running = false;
-            running = true;
-        }
-    }
-
-    Process {
-        id: updatePoller
-        command: ["bash", "-c", "if [ -f " + paths.getCacheDir("updater") + "/update_pending ]; then echo '1'; else echo '0'; fi"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                state.updateAvailable = (this.text.trim() === "1");
-            }
-        }
-    }
-
-    Process {
-        id: updateWatcher
-        running: true
-        command: ["bash", "-c", "inotifywait -qq -e create,delete,close_write " + paths.getCacheDir("updater") + "/ 2>/dev/null || sleep 5"]
-        onExited: {
-            updatePoller.running = false;
-            updatePoller.running = true;
             running = false;
             running = true;
         }

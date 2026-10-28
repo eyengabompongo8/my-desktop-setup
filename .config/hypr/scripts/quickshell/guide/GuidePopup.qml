@@ -166,17 +166,7 @@ Item {
         }
     }
 
-    Process {
-        id: updateChecker
-        command: ["bash", "-c", "curl -m 5 -s https://raw.githubusercontent.com/ilyamiro/imperative-dots/master/install.sh | grep '^DOTS_VERSION=' | cut -d'\"' -f2"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let out = this.text ? this.text.trim() : "";
-                if (out !== "") root.remoteVersion = out;
-            }
-        }
-    }
+
 
     // -------------------------------------------------------------------------
     // SYSTEM INFO PROPERTIES & FETCHER (CACHED)
@@ -577,57 +567,6 @@ Item {
 
                 Item { Layout.fillHeight: true }
 
-                // --- UPDATE AVAILABLE BUTTON ---
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: root.updateAvailable ? root.s(50) : 0
-                    visible: root.updateAvailable
-                    opacity: root.updateAvailable ? 1.0 : 0.0
-                    radius: root.s(8)
-                    color: updateHover.containsMouse ? Qt.alpha(root.green, 0.15) : Qt.alpha(root.green, 0.05)
-                    border.color: updateHover.containsMouse ? root.green : Qt.alpha(root.green, 0.4)
-                    border.width: 1
-                    scale: updateHover.pressed ? 0.96 : (updateHover.containsMouse ? 1.02 : 1.0)
-                    clip: true
-                    
-                    Behavior on Layout.preferredHeight { NumberAnimation { duration: 300; easing.type: Easing.OutQuart } }
-                    Behavior on opacity { NumberAnimation { duration: 300 } }
-                    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    Behavior on border.color { ColorAnimation { duration: 150 } }
-
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: root.s(2)
-                        
-                        RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            spacing: root.s(6)
-                            Text { text: "󰚰"; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14); color: root.green }
-                            Text { text: "Update Available"; font.family: "SF Pro Text"; font.weight: Font.Bold; font.pixelSize: root.s(12); color: root.green }
-                        }
-                        
-                        Text {
-                            text: root.dotsVersion + "  " + root.remoteVersion
-                            font.family: "SF Pro Text"
-                            font.pixelSize: root.s(10)
-                            color: root.subtext0
-                            Layout.alignment: Qt.AlignHCenter
-                        }
-                    }
-
-                    MouseArea {
-                        id: updateHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            let cmd = "if command -v kitty >/dev/null 2>&1; then kitty --hold bash -c 'eval \"$(curl -fsSL https://raw.githubusercontent.com/ilyamiro/imperative-dots/master/install.sh)\"'; else ${TERM:-xterm} -hold -e bash -c 'eval \"$(curl -fsSL https://raw.githubusercontent.com/ilyamiro/imperative-dots/master/install.sh)\"'; fi";
-                            Quickshell.execDetached(["bash", "-c", cmd]);
-                        }
-                    }
-                }
-
                 // --- CLOSE BUTTON ---
                 Rectangle {
                     Layout.fillWidth: true
@@ -939,22 +878,15 @@ Item {
                                 Text { anchors.centerIn: parent; text: ""; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(20); color: root.text } 
                             }
                             
-                            Row {
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: root.s(1)
-                                Repeater {
-                                    model: [ { l: "i", c: root.red }, { l: "l", c: root.peach }, { l: "y", c: root.yellow }, { l: "a", c: root.green }, { l: "m", c: root.sapphire }, { l: "i", c: root.blue }, { l: "r", c: root.mauve }, { l: "o", c: root.pink } ]
-                                    Text { 
-                                        text: modelData.l
-                                        font.family: "SF Pro Text"
-                                        font.weight: Font.Black
-                                        font.pixelSize: root.s(14)
-                                        color: modelData.c
-                                        property real hoverOffset: authorMa.containsMouse ? root.s(-3) : 0
-                                        transform: Translate { y: hoverOffset }
-                                        Behavior on hoverOffset { NumberAnimation { duration: 300 + (index * 35); easing.type: Easing.OutBack } } 
-                                    }
-                                }
+                            Text { 
+                                text: "imperative-dots"
+                                font.family: "SF Pro Text"
+                                font.weight: Font.Black
+                                font.pixelSize: root.s(14)
+                                color: root.mauve
+                                property real hoverOffset: authorMa.containsMouse ? root.s(-3) : 0
+                                transform: Translate { y: hoverOffset }
+                                Behavior on hoverOffset { NumberAnimation { duration: 300; easing.type: Easing.OutBack } } 
                             }
                             
                             Item { Layout.fillWidth: true }
@@ -980,7 +912,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/ilyamiro/nixos-configuration"]) 
+                            onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/eyengabompongo8/imperative-dots"]) 
                         }
                     }
 
@@ -1543,9 +1475,9 @@ Item {
 
                     Repeater {
                         model: [
-                            { name: "NixOS Config", icon: "", color: "blue", url: "https://github.com/ilyamiro/nixos-configuration" },
-                            { name: "Imperative Dots", icon: "󰣇", color: "mauve", url: "https://github.com/ilyamiro/imperative-dots" },
-                            { name: "Wallpapers", icon: "", color: "peach", url: "https://github.com/ilyamiro/shell-wallpapers" }
+                            { name: "Hyprland Wiki", icon: "", color: "blue", url: "https://wiki.hyprland.org" },
+                            { name: "Imperative Dots", icon: "󰣇", color: "mauve", url: "https://github.com/eyengabompongo8/imperative-dots" },
+                            { name: "Arch Wiki", icon: "󰣇", color: "peach", url: "https://wiki.archlinux.org" }
                         ]
 
                         Rectangle {

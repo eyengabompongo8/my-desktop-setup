@@ -383,7 +383,7 @@ Variants {
             readonly property bool isRightPillHidden: !isRightPillRevealed
             readonly property bool isStandaloneFullscreenToast: isBarEffectiveFullscreen && isRightPillHidden && (hasAnyToast || animToastHeight > 2)
 
-            readonly property bool isLeftWidgetOpen: isSettingsOpen || activeWidget === "guide" || activeWidget === "help" || activeWidget === "applauncher" || activeWidget === "search" || activeWidget === "updater"
+            readonly property bool isLeftWidgetOpen: isSettingsOpen || activeWidget === "guide" || activeWidget === "help" || activeWidget === "applauncher" || activeWidget === "search"
             readonly property bool isCenterWidgetOpen: activeWidget === "music" || activeWidget === "calendar"
             readonly property bool isRightWidgetOpen: (rightPanelWidget !== "" || activeWidget === "monitors")
 
