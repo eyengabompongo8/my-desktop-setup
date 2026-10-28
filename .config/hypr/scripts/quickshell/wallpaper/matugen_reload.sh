@@ -42,14 +42,13 @@ except Exception as e:
 TEXT_FILES=(
     "$HOME/.config/hypr/scripts/quickshell/qs_colors.json"
     "$HOME/.config/kitty/kitty-matugen-colors.conf"
-    "$HOME/.config/cava/colors"
     "$HOME/.config/rofi/theme.rasi"
     "$HOME/.cache/matugen/colors-gtk.css"
     "$HOME/.config/qt5ct/colors/matugen.conf"
     "$HOME/.config/qt6ct/colors/matugen.conf"
     "$HOME/.config/qt5ct/qss/matugen-style.qss"
     "$HOME/.config/qt6ct/qss/matugen-style.qss"
-    "$HOME/.config/hypr/colors.conf"
+    "$HOME/.config/hypr/colors.lua"
 )
 
 for file in "${TEXT_FILES[@]}"; do
@@ -67,13 +66,4 @@ done
 # ------------------------------------------------------------------------------
 
 # Reload Kitty instances
-killall -USR1 kitty
-
-# Reload CAVA
-# ALWAYS rebuild the final config file from the base and newly generated colors
-cat ~/.config/cava/config_base ~/.config/cava/colors > ~/.config/cava/config 2>/dev/null
-
-# Tell CAVA to reload the config ONLY if it is currently running
-if pgrep -x "cava" > /dev/null; then
-    killall -USR1 cava
-fi
+killall -USR1 kitty 2>/dev/null || true
