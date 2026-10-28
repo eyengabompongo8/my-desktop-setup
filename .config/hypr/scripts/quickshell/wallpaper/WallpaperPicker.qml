@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 import QtCore
 import Qt.labs.folderlistmodel
 import QtMultimedia
@@ -550,7 +551,8 @@ Item {
 
     readonly property real itemWidth: window.s(400)
     readonly property real itemHeight: window.s(420)
-    readonly property real borderWidth: window.s(3)
+    readonly property real borderWidth: Math.max(1, window.s(1))
+    readonly property real itemRadius: window.s(16)
     readonly property real spacing: window.s(10)
     readonly property real skewFactor: -0.35
 
@@ -1171,6 +1173,20 @@ Item {
                     property real s: window.skewFactor
                     matrix: Qt.matrix4x4(1, s, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
                 }
+
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: cardOuterMask
+                }
+
+                Rectangle {
+                    id: cardOuterMask
+                    anchors.fill: parent
+                    radius: window.itemRadius
+                    visible: false
+                    layer.enabled: true
+                }
                 
                 MouseArea {
                     anchors.fill: parent
@@ -1193,8 +1209,22 @@ Item {
                 Item {
                     anchors.fill: parent
                     anchors.margins: window.borderWidth
+
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: cardInnerMask
+                    }
+
+                    Rectangle {
+                        id: cardInnerMask
+                        anchors.fill: parent
+                        radius: Math.max(0, window.itemRadius - window.borderWidth)
+                        visible: false
+                        layer.enabled: true
+                    }
+
                     Rectangle { anchors.fill: parent; color: _theme.base }
-                    clip: true
 
                     Image {
                         anchors.centerIn: parent
