@@ -84,6 +84,9 @@ Item {
 
     property bool showLayout: false
     opacity: centerBox.barWindow.isCenterHidden ? 0.0 : (showLayout ? 1 : 0)
+    scale: centerBox.barWindow.isCenterHidden ? 0.94 : 1.0
+    transformOrigin: Item.Top
+    Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutQuart } }
     transform: Translate {
         y: centerBox.barWindow.isCenterHidden ? -(centerBox.barWindow.barHeight + centerBox.barWindow.s(20)) : (centerBox.showLayout ? 0 : centerBox.barWindow.s(-30))
         Behavior on y {

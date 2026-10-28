@@ -826,12 +826,15 @@ Variants {
                         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
                         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
                         strokeWidth: 1.2
-                        Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: barWindow.isRightHidden ? 500 : 300; easing.type: Easing.OutCubic } }
                         Behavior on fillColor { ColorAnimation { duration: 200 } }
                         Behavior on strokeColor { ColorAnimation { duration: 200 } }
                     }
                     
                     opacity: barWindow.isRightHidden ? 0.0 : (showLayout ? 1 : 0)
+                    scale: barWindow.isRightHidden ? 0.94 : 1.0
+                    transformOrigin: Item.TopRight
+                    Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutQuart } }
                     transform: Translate {
                         x: barWindow.isRightHidden ? (rightBox.width + barWindow.s(20)) : (rightBox.showLayout ? 0 : barWindow.s(400))
                         y: barWindow.isRightHidden ? -(barWindow.barHeight + barWindow.s(20)) : (rightBox.showLayout ? 0 : barWindow.s(-30))
@@ -853,7 +856,7 @@ Variants {
                         onTriggered: rightBox.showLayout = true
                     }
 
-                    Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: barWindow.isRightHidden ? 500 : 300; easing.type: Easing.OutCubic } }
 
                     RightStatusRow {
                         id: sysLayout

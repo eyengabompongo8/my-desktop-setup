@@ -35,7 +35,7 @@ Row {
             }
         }
     }
-    Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: sysLayout.barWindow.isRightPillHidden ? 500 : 250; easing.type: Easing.OutCubic } }
 
     // High Resource Usage Alert Pill (CPU, RAM, Disk I/O)
     Rectangle {

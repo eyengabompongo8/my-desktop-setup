@@ -62,7 +62,10 @@ Item {
     property bool showLayout: false
 
     opacity: leftBox.barWindow.isLeftHidden ? 0.0 : ((showLayout && !leftBox.barWindow.isSettingsOpen) ? 1 : 0)
-    Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: leftBox.barWindow.isLeftHidden ? 500 : 300; easing.type: Easing.OutCubic } }
+    scale: leftBox.barWindow.isLeftHidden ? 0.94 : 1.0
+    transformOrigin: Item.TopLeft
+    Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutQuart } }
     enabled: !leftBox.barWindow.isSettingsOpen
 
     property real targetX: (showLayout && !leftBox.barWindow.isSettingsOpen) ? 0 : leftBox.barWindow.s(-400)
