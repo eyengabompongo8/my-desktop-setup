@@ -1,0 +1,111 @@
+# ==============================================================================
+# Imperative Dots - System & Application Package Manifest
+# ==============================================================================
+
+# --- Compositor & Wayland Core ---
+hyprland
+uwsm
+xdg-desktop-portal-hyprland
+hyprpolkitagent
+hypridle
+hyprsunset
+hyprshutdown
+hyprcaffeine
+snappy-switcher
+
+# --- Terminal, Shell & Core CLI Tools ---
+kitty
+zsh
+ripgrep
+fd
+jq
+yq
+socat
+inotify-tools
+bc
+wget
+file
+git
+psmisc
+unzip
+
+# --- Audio & System Media ---
+pipewire
+wireplumber
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+libpulse
+alsa-utils
+pamixer
+pavucontrol
+playerctl
+easyeffects
+lsp-plugins
+ffmpeg
+
+# --- Display, Theming & UI ---
+quickshell
+matugen-bin
+grim
+satty
+slurp
+mpvpaper
+awww
+networkmanager-dmenu-git
+wl-clipboard
+cliphist
+brightnessctl
+darkman
+adw-gtk-theme
+bibata-cursor-theme
+apple-fonts
+ttf-apple-emoji
+
+# --- Hardware & System Daemons ---
+networkmanager
+bluez
+bluez-utils
+libnotify
+lm_sensors
+acpi
+iw
+power-profiles-daemon
+gpu-screen-recorder
+wmctrl
+
+# --- Qt & GTK Toolkits ---
+qt5-wayland
+qt5-quickcontrols
+qt5-quickcontrols2
+qt5-graphicaleffects
+qt6-wayland
+qt6-multimedia
+qt6-5compat
+qt6-websockets
+qt5ct
+qt6ct
+
+# --- Python Environment ---
+python
+python-websockets
+pyenv
+
+# --- Applications ---
+btop
+spotify
+discord
+nautilus
+gnome-control-center
+gnome-text-editor
+gnome-disk-utility
+gnome-calculator
+gnome-calendar
+gnome-clocks
+baobab
+simple-scan
+papers
+gnome-music
+loupe
+showtime
+zbar
