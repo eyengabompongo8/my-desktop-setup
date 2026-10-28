@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "shapes/IslandPathBuilder.js" as PathBuilder
 
 Item {
     id: root
@@ -29,6 +30,15 @@ Item {
 
     property real overshootExtension: 0
 
+    readonly property var paths: PathBuilder.buildSideIsland(
+        root.pillWidth,
+        root.pillHeight,
+        root.effectiveEar,
+        root.effectiveCorner,
+        root.topOffset,
+        root.overshootExtension
+    )
+
     anchors.top: parent ? parent.top : undefined
     anchors.bottom: parent ? parent.bottom : undefined
     anchors.left: parent ? parent.left : undefined
@@ -52,82 +62,7 @@ Item {
             fillColor: root.fillColor
             strokeColor: "transparent"
             strokeWidth: 0
-
-            // 1. Start on bezel extension (0, 0)
-            startX: 0
-            startY: 0
-
-            // 2. Straight to top ear tip on screen bezel (overshootExtension, 0)
-            PathLine {
-                x: root.overshootExtension
-                y: 0
-            }
-
-            // 3. Top-Left concave ear curving into top edge at (overshootExtension + effectiveEar, topOffset)
-            PathArc {
-                x: root.overshootExtension + root.effectiveEar
-                y: root.topOffset
-                radiusX: root.effectiveEar
-                radiusY: root.effectiveEar
-                direction: PathArc.Counterclockwise
-            }
-
-            // 4. Top horizontal edge to outer corner
-            PathLine {
-                x: root.overshootExtension + Math.max(root.effectiveEar, root.pillWidth - root.effectiveCorner)
-                y: root.topOffset
-            }
-
-            // 5. Top-Right convex corner curving into outer vertical wall
-            PathArc {
-                x: root.overshootExtension + root.pillWidth
-                y: root.topOffset + root.effectiveCorner
-                radiusX: root.effectiveCorner
-                radiusY: root.effectiveCorner
-                direction: PathArc.Clockwise
-            }
-
-            // 6. Outer vertical wall
-            PathLine {
-                x: root.overshootExtension + root.pillWidth
-                y: Math.max(root.topOffset + root.effectiveCorner, root.topOffset + root.pillHeight - root.effectiveCorner)
-            }
-
-            // 7. Bottom-Right convex corner curving into bottom horizontal edge
-            PathArc {
-                x: root.overshootExtension + Math.max(root.effectiveEar, root.pillWidth - root.effectiveCorner)
-                y: root.topOffset + root.pillHeight
-                radiusX: root.effectiveCorner
-                radiusY: root.effectiveCorner
-                direction: PathArc.Clockwise
-            }
-
-            // 8. Bottom horizontal edge back towards bezel
-            PathLine {
-                x: root.overshootExtension + root.effectiveEar
-                y: root.topOffset + root.pillHeight
-            }
-
-            // 9. Bottom-Left concave ear curving down to bezel
-            PathArc {
-                x: root.overshootExtension
-                y: root.topOffset + root.pillHeight + root.effectiveEar
-                radiusX: root.effectiveEar
-                radiusY: root.effectiveEar
-                direction: PathArc.Counterclockwise
-            }
-
-            // 10. Straight into bezel extension
-            PathLine {
-                x: 0
-                y: root.topOffset + root.pillHeight + root.effectiveEar
-            }
-
-            // 11. Close along monitor bezel extension back to (0, 0)
-            PathLine {
-                x: 0
-                y: 0
-            }
+            PathSvg { path: root.paths.fill }
         }
     }
 
@@ -144,76 +79,7 @@ Item {
             strokeColor: root.strokeColor
             strokeWidth: root.strokeWidth
             capStyle: ShapePath.RoundCap
-
-            // Start on bezel extension (0, 0)
-            startX: 0
-            startY: 0
-
-            // Straight to top ear tip on screen bezel (overshootExtension, 0)
-            PathLine {
-                x: root.overshootExtension
-                y: 0
-            }
-
-            // Top-Left concave ear
-            PathArc {
-                x: root.overshootExtension + root.effectiveEar
-                y: root.topOffset
-                radiusX: root.effectiveEar
-                radiusY: root.effectiveEar
-                direction: PathArc.Counterclockwise
-            }
-
-            // Top horizontal edge
-            PathLine {
-                x: root.overshootExtension + Math.max(root.effectiveEar, root.pillWidth - root.effectiveCorner)
-                y: root.topOffset
-            }
-
-            // Top-Right convex corner
-            PathArc {
-                x: root.overshootExtension + root.pillWidth
-                y: root.topOffset + root.effectiveCorner
-                radiusX: root.effectiveCorner
-                radiusY: root.effectiveCorner
-                direction: PathArc.Clockwise
-            }
-
-            // Outer vertical wall
-            PathLine {
-                x: root.overshootExtension + root.pillWidth
-                y: Math.max(root.topOffset + root.effectiveCorner, root.topOffset + root.pillHeight - root.effectiveCorner)
-            }
-
-            // Bottom-Right convex corner
-            PathArc {
-                x: root.overshootExtension + Math.max(root.effectiveEar, root.pillWidth - root.effectiveCorner)
-                y: root.topOffset + root.pillHeight
-                radiusX: root.effectiveCorner
-                radiusY: root.effectiveCorner
-                direction: PathArc.Clockwise
-            }
-
-            // Bottom horizontal edge
-            PathLine {
-                x: root.overshootExtension + root.effectiveEar
-                y: root.topOffset + root.pillHeight
-            }
-
-            // Bottom-Left concave ear curving down to bezel
-            PathArc {
-                x: root.overshootExtension
-                y: root.topOffset + root.pillHeight + root.effectiveEar
-                radiusX: root.effectiveEar
-                radiusY: root.effectiveEar
-                direction: PathArc.Counterclockwise
-            }
-
-            // Straight into bezel extension
-            PathLine {
-                x: 0
-                y: root.topOffset + root.pillHeight + root.effectiveEar
-            }
+            PathSvg { path: root.paths.stroke }
         }
     }
 }
