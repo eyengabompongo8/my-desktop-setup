@@ -166,6 +166,8 @@ PanelWindow {
     Shortcut { sequence: "Left"; onActivated: root.isVideoMode = false }
     Shortcut { sequence: "Right"; onActivated: root.isVideoMode = true }
     Shortcut { sequence: "F11"; onActivated: root.toggleMaximize() }
+    Shortcut { sequence: "o"; onActivated: { if (root.hasSelection) root.executeCapture(false, false, true) } }
+    Shortcut { sequence: "t"; onActivated: { if (root.hasSelection) root.executeCapture(false, false, true) } }
 
     SelectionCanvas {
         rootWindow: root
@@ -196,7 +198,7 @@ PanelWindow {
         }
     }
     
-    function executeCapture(openEditor, isRecord) {
+    function executeCapture(openEditor, isRecord, isOcr) {
         let cmd = `bash ~/.config/hypr/scripts/screenshot.sh --geometry "${root.geometryString}"`
         if (isRecord) {
             cmd += " --record"
@@ -205,6 +207,7 @@ PanelWindow {
             if (root.micDevice !== "") cmd += ` --mic-dev "${root.micDevice}"`
         }
         if (openEditor) cmd += " --edit"
+        if (isOcr) cmd += " --ocr"
     
         root.visible = false
         captureTimer.pendingCmd = cmd

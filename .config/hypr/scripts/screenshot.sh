@@ -47,6 +47,7 @@ EDIT_MODE=false
 FULL_MODE=false
 RECORD_MODE=false
 SCAN_QR_MODE=false
+OCR_MODE=false
 GEOMETRY=""
 DESK_VOL="1.0"
 DESK_MUTE="false"
@@ -60,6 +61,7 @@ while [[ "$#" -gt 0 ]]; do
         --full) FULL_MODE=true; shift ;;
         --record) RECORD_MODE=true; shift ;;
         --scan-qr) SCAN_QR_MODE=true; shift ;;
+        --ocr) OCR_MODE=true; shift ;;
         --geometry) GEOMETRY="$2"; shift 2 ;;
         --desk-vol) DESK_VOL="$2"; shift 2 ;;
         --desk-mute) DESK_MUTE="$2"; shift 2 ;;
@@ -148,6 +150,53 @@ EOF
     fi
     
     rm -f "$TMP_IMG"
+    exit 0
+fi
+
+# ---------------------------------------------------------
+# INSTANT OCR EXECUTION
+# ---------------------------------------------------------
+if [ "$OCR_MODE" = true ]; then
+    if ! command -v tesseract &> /dev/null; then
+        notify-send -u critical -a "Screen OCR" "Missing Tesseract" "Cannot perform OCR. Please install tesseract and tesseract-data-eng."
+        exit 1
+    fi
+
+    # Load user traineddata prefix if present
+    if [ -f "$(dirname "${BASH_SOURCE[0]}")/ocr_langs.sh" ]; then
+        source "$(dirname "${BASH_SOURCE[0]}")/ocr_langs.sh"
+        ocr_use_user_data 2>/dev/null || true
+    fi
+
+    TMP_IMG="/tmp/ocr_snap_$$.png"
+    if [ -n "$GEOMETRY" ]; then
+        grim -g "$GEOMETRY" "$TMP_IMG"
+    else
+        GEOM=$(slurp) || exit 0
+        grim -g "$GEOM" "$TMP_IMG"
+    fi
+
+    if [ ! -s "$TMP_IMG" ]; then
+        rm -f "$TMP_IMG"
+        exit 1
+    fi
+
+    # Detect available languages for tesseract
+    LANGS=$(tesseract --list-langs 2>/dev/null | tail -n +2 | grep -v '^osd$' | tr '\n' '+' | sed 's/+$//')
+    [ -z "$LANGS" ] && LANGS="eng"
+
+    OCR_BASE="/tmp/ocr_out_$$"
+    tesseract "$TMP_IMG" "$OCR_BASE" -l "$LANGS" 2>/dev/null
+    OCR_TEXT=$(cat "$OCR_BASE.txt" 2>/dev/null)
+    rm -f "$TMP_IMG" "$OCR_BASE"*
+
+    if [ -n "$(printf '%s' "$OCR_TEXT" | tr -d '[:space:]')" ]; then
+        printf '%s' "$OCR_TEXT" | wl-copy
+        PREVIEW=$(printf '%s' "${OCR_TEXT:0:200}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+        notify-send -a "Screen OCR" -i "edit-copy" "Text Copied to Clipboard" "$PREVIEW"
+    else
+        notify-send -a "Screen OCR" "No Text Detected" "Could not recognize any text in the selected area."
+    fi
     exit 0
 fi
 

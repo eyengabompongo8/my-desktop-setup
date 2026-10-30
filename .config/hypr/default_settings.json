@@ -669,6 +669,13 @@
       "command": "~/.config/hypr/scripts/screenshot.sh --full --edit"
     },
     {
+      "type": "bind",
+      "mods": "$mainMod SHIFT",
+      "key": "O",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/screenshot.sh --ocr"
+    },
+    {
       "type": "bindl",
       "mods": "",
       "key": "Caps_Lock",
