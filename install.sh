@@ -282,7 +282,7 @@ deploy_dotfiles() {
   fi
 
   # Deploy .config folders (static dotfiles)
-  local config_folders=("btop" "darkman" "fastfetch" "fontconfig" "hypr" "kitty" "matugen" "sddm" "snappy-switcher")
+  local config_folders=("btop" "darkman" "fastfetch" "fontconfig" "hypr" "kitty" "matugen" "sddm")
   for folder in "${config_folders[@]}"; do
     local src="$REPO_DIR/.config/$folder"
     local dst="$TARGET_CONFIG_DIR/$folder"
