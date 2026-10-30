@@ -99,19 +99,19 @@ Variants {
                 function toggleUpdate() {
                     barWindow.forceUpdateShow = !barWindow.forceUpdateShow
                 }
-                function toggleBar(): void {
+                function toggleBar() {
                     barWindow.isBarHidden = !barWindow.isBarHidden;
                 }
-                function hideBar(): void {
+                function hideBar() {
                     barWindow.isBarHidden = true;
                 }
-                function showBar(): void {
+                function showBar() {
                     barWindow.isBarHidden = false;
                 }
-                function cancelCenterClose(): void {
+                function cancelCenterClose() {
                     barWindow.centerHoverCloseTimer.stop();
                 }
-                function handleActionLatest(): void {
+                function handleActionLatest() {
                     NotificationService.activateLatestNotification();
                 }
                 function invokeNotificationAction(uid: int, actionId: string): void {
@@ -560,6 +560,52 @@ Variants {
                 }
             }
 
+            function dismissFullscreenReveals() {
+                if (!isLeftWidgetOpen) {
+                    isLeftRevealed = false;
+                    useLeftGraceTimer = false;
+                    leftHideTimer.stop();
+                }
+                if (!isCenterWidgetOpen) {
+                    isCenterRevealed = false;
+                    useCenterGraceTimer = false;
+                    centerHideTimer.stop();
+                }
+                if (!isRightWidgetOpen && !hasAnyToast) {
+                    isRightRevealed = false;
+                    useRightGraceTimer = false;
+                    rightHideTimer.stop();
+                }
+                if (typeof leftBox !== "undefined" && leftBox && leftBox.appTracker) {
+                    leftBox.appTracker.hidePreview();
+                }
+                appTrackerPreviewActive = false;
+            }
+
+            Connections {
+                target: (typeof Hyprland !== "undefined") ? Hyprland : null
+
+                function onActiveToplevelChanged() {
+                    if (barWindow.isBarEffectiveFullscreen) {
+                        barWindow.dismissFullscreenReveals();
+                    }
+                }
+                function onFocusedWorkspaceChanged() {
+                    if (barWindow.isBarEffectiveFullscreen) {
+                        barWindow.dismissFullscreenReveals();
+                    }
+                }
+                function onRawEvent(event) {
+                    if (!event || !event.name) return;
+                    let n = event.name;
+                    if (n === "activewindow" || n === "activewindowv2" || n === "workspace") {
+                        if (barWindow.isBarEffectiveFullscreen) {
+                            barWindow.dismissFullscreenReveals();
+                        }
+                    }
+                }
+            }
+
             Timer { id: leftShowTimer; interval: 0; onTriggered: barWindow.isLeftRevealed = true }
             Timer { id: centerShowTimer; interval: 0; onTriggered: barWindow.isCenterRevealed = true }
             Timer { id: rightShowTimer; interval: 0; onTriggered: barWindow.isRightRevealed = true }
@@ -569,7 +615,7 @@ Variants {
                 interval: barWindow.useLeftGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (barWindow.isLeftHovered() || barWindow.isLeftWidgetOpen) {
-                        if (barWindow.isBarEffectiveFullscreen && !barWindow.isLeftHovered() && barWindow.isLeftWidgetOpen) {
+                        if (barWindow.isBarEffectiveFullscreen) {
                             leftHideTimer.interval = 400;
                             leftHideTimer.restart();
                         }
@@ -584,7 +630,7 @@ Variants {
                 interval: barWindow.useCenterGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (barWindow.isCenterHovered() || barWindow.isCenterWidgetOpen) {
-                        if (barWindow.isBarEffectiveFullscreen && !barWindow.isCenterHovered() && barWindow.isCenterWidgetOpen) {
+                        if (barWindow.isBarEffectiveFullscreen) {
                             centerHideTimer.interval = 400;
                             centerHideTimer.restart();
                         }
@@ -599,7 +645,7 @@ Variants {
                 interval: barWindow.useRightGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (barWindow.isRightHovered() || barWindow.isRightWidgetOpen) {
-                        if (barWindow.isBarEffectiveFullscreen && !barWindow.isRightHovered() && barWindow.isRightWidgetOpen) {
+                        if (barWindow.isBarEffectiveFullscreen) {
                             rightHideTimer.interval = 400;
                             rightHideTimer.restart();
                         }

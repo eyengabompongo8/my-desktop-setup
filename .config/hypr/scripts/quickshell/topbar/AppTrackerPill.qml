@@ -77,6 +77,10 @@ Item {
             barWindow.appTrackerPreviewY = pt ? pt.y : 0;
             barWindow.appTrackerPreviewW = previewCard.width;
             barWindow.appTrackerPreviewH = previewCard.height;
+        } else {
+            if (barWindow.kickLeftTimer) {
+                barWindow.kickLeftTimer();
+            }
         }
     }
 

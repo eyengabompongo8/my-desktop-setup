@@ -9,6 +9,7 @@ Item {
     property var barWindow
     property var state
     property var leftHideTimer
+    property alias appTracker: appTracker
 
     readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.containsMouse || leftBoxDragArea.pressed
 
