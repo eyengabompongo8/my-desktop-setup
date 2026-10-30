@@ -11,7 +11,7 @@ Item {
     property var leftHideTimer
     property alias appTracker: appTracker
 
-    readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.containsMouse || leftBoxDragArea.pressed
+    readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.pressed
 
     MatugenColors { id: mocha }
 

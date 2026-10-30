@@ -494,19 +494,19 @@ Variants {
 
             function isLeftHovered() {
                 return (typeof leftBox !== "undefined" && leftBox && leftBox.isContentHovered) ||
-                       (typeof leftEdgeTrigger !== "undefined" && leftEdgeTrigger.containsMouse) ||
+                       (!barWindow.isLeftRevealed && typeof leftEdgeTrigger !== "undefined" && leftEdgeTrigger.containsMouse) ||
                        barWindow.appTrackerPreviewActive;
             }
 
             function isCenterHovered() {
                 return barWindow.isCenterPillHovered ||
-                       (typeof centerEdgeTrigger !== "undefined" && centerEdgeTrigger.containsMouse);
+                       (!barWindow.isCenterRevealed && typeof centerEdgeTrigger !== "undefined" && centerEdgeTrigger.containsMouse);
             }
 
             function isRightHovered() {
                 return (typeof rightHoverTracker !== "undefined" && rightHoverTracker.hovered) ||
-                       (typeof rightEdgeTrigger !== "undefined" && rightEdgeTrigger.containsMouse) ||
-                       (typeof rightBoxDragArea !== "undefined" && (rightBoxDragArea.containsMouse || rightBoxDragArea.pressed));
+                       (!barWindow.isRightRevealed && typeof rightEdgeTrigger !== "undefined" && rightEdgeTrigger.containsMouse) ||
+                       (typeof rightBoxDragArea !== "undefined" && rightBoxDragArea.pressed);
             }
 
             function kickLeftTimer() {
@@ -560,26 +560,13 @@ Variants {
                 }
             }
 
-            function dismissFullscreenReveals() {
-                if (!isLeftWidgetOpen) {
-                    isLeftRevealed = false;
-                    useLeftGraceTimer = false;
-                    leftHideTimer.stop();
-                }
-                if (!isCenterWidgetOpen) {
-                    isCenterRevealed = false;
-                    useCenterGraceTimer = false;
-                    centerHideTimer.stop();
-                }
-                if (!isRightWidgetOpen && !hasAnyToast) {
-                    isRightRevealed = false;
-                    useRightGraceTimer = false;
-                    rightHideTimer.stop();
-                }
+            function scheduleFullscreenHide() {
+                barWindow.kickLeftTimer();
+                barWindow.kickCenterTimer();
+                barWindow.kickRightTimer();
                 if (typeof leftBox !== "undefined" && leftBox && leftBox.appTracker) {
-                    leftBox.appTracker.hidePreview();
+                    leftBox.appTracker.scheduleHidePreview();
                 }
-                appTrackerPreviewActive = false;
             }
 
             Connections {
@@ -587,12 +574,12 @@ Variants {
 
                 function onActiveToplevelChanged() {
                     if (barWindow.isBarEffectiveFullscreen) {
-                        barWindow.dismissFullscreenReveals();
+                        barWindow.scheduleFullscreenHide();
                     }
                 }
                 function onFocusedWorkspaceChanged() {
                     if (barWindow.isBarEffectiveFullscreen) {
-                        barWindow.dismissFullscreenReveals();
+                        barWindow.scheduleFullscreenHide();
                     }
                 }
                 function onRawEvent(event) {
@@ -600,7 +587,7 @@ Variants {
                     let n = event.name;
                     if (n === "activewindow" || n === "activewindowv2" || n === "workspace") {
                         if (barWindow.isBarEffectiveFullscreen) {
-                            barWindow.dismissFullscreenReveals();
+                            barWindow.scheduleFullscreenHide();
                         }
                     }
                 }
