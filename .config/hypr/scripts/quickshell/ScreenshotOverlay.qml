@@ -199,6 +199,7 @@ PanelWindow {
     }
     
     function executeCapture(openEditor, isRecord, isOcr) {
+        SoundService.playScreenshot();
         let cmd = `bash ~/.config/hypr/scripts/screenshot.sh --geometry "${root.geometryString}"`
         if (isRecord) {
             cmd += " --record"

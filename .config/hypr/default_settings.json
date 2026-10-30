@@ -1,4 +1,3 @@
-
 {
   "uiScale": 1.0,
   "openGuideAtStartup": false,
@@ -831,6 +830,12 @@
     {
       "command": "hyprctl setcursor Bibata-Modern-Ice 20"
     }
-  ]
+  ],
+  "sfxEnabled": true,
+  "sfxVolume": 0.7,
+  "sfxPack": "default",
+  "sfxNotifications": true,
+  "sfxToggles": true,
+  "sfxScreenshots": true,
+  "sfxWarnings": true
 }
-

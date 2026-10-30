@@ -281,7 +281,7 @@ Item {
             if (!formattedAddr.startsWith("0x") && !formattedAddr.startsWith("0X")) {
                 formattedAddr = "0x" + formattedAddr;
             }
-            Quickshell.execDetached(["bash", "-c", "hyprctl eval \"hl.config({ cursor = { no_warps = true, persistent_warps = false } }); hl.dispatch(hl.dsp.focus({ window = 'address:" + formattedAddr + "' }))\" || hyprctl dispatch focuswindow address:" + formattedAddr + " ; (sleep 0.1 && hyprctl eval \"hl.config({ cursor = { no_warps = false, persistent_warps = true } }\") &"]);
+            Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "address:" + formattedAddr]);
         }
     }
 

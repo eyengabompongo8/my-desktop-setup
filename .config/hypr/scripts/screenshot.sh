@@ -252,6 +252,7 @@ if [ -f "$CACHE_DIR/rec_pid" ]; then
 
     # 5. INSTANT UI CLEANUP
     rm -f "$CACHE_DIR/processing.lock"
+    bash "$HOME/.config/hypr/scripts/quickshell/sounds/play_sound.sh" disconnect &
     rm -f "$CACHE_DIR/rec_pid" "$CACHE_DIR/final_file"
     exit 0
 fi
@@ -403,6 +404,7 @@ else:
         echo "$REC_PID" > "$CACHE_DIR/rec_pid"
         echo "$VID_FILENAME" > "$CACHE_DIR/final_file"
 
+        bash "$HOME/.config/hypr/scripts/quickshell/sounds/play_sound.sh" connect &
         notify-send -a "Screen Recorder" -i "video-x-generic" "⏺ Recording Started" "Press your screenshot shortcut again to stop."
         exit 0
     fi
@@ -418,6 +420,7 @@ else:
     fi
 
     if [ -s "$FILENAME" ]; then
+        bash "$HOME/.config/hypr/scripts/quickshell/sounds/play_sound.sh" screenshot &
         (
             ACTION=$(notify-send -a "Screenshot" -i "$FILENAME" -A "default=Open Folder" "Screenshot Saved" "File: Screenshot_$time.png\nFolder: $SAVE_DIR")
             if [ "$ACTION" = "default" ]; then
