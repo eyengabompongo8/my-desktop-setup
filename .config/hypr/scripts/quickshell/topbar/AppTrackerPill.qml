@@ -203,9 +203,7 @@ Item {
 
                     onClicked: function(mouse) {
                         if (mouse.button === Qt.LeftButton) {
-                            tracker.focusWindow(appBtn.grp);
-                        } else if (mouse.button === Qt.MiddleButton) {
-                            tracker.closeWindow(appBtn.grp);
+                            appTrackerPill.showPreview(modelData, appBtn);
                         }
                     }
                 }
@@ -407,10 +405,77 @@ Item {
                                 }
                             }
 
+                            // Close Button
+                            Rectangle {
+                                id: closeBtn
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right
+                                anchors.rightMargin: appTrackerPill.s(8)
+                                width: appTrackerPill.s(22)
+                                height: appTrackerPill.s(22)
+                                radius: appTrackerPill.s(7)
+                                color: closeMouse.containsMouse ? Qt.alpha(mocha.red, 0.22) : (windowRowItem.isRowHovered ? Qt.alpha(mocha.surface1, 0.4) : "transparent")
+                                border.color: closeMouse.containsMouse ? Qt.alpha(mocha.red, 0.35) : "transparent"
+                                border.width: 1
+
+                                scale: closeMouse.pressed ? 0.88 : (closeMouse.containsMouse ? 1.05 : 1.0)
+                                opacity: windowRowItem.isRowHovered ? 1.0 : 0.35
+
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Behavior on border.color { ColorAnimation { duration: 150 } }
+                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰅖"
+                                    font.family: "Iosevka Nerd Font"
+                                    font.pixelSize: appTrackerPill.s(12)
+                                    color: closeMouse.containsMouse ? mocha.red : (windowRowItem.isRowHovered ? mocha.subtext0 : mocha.overlay0)
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                }
+
+                                MouseArea {
+                                    id: closeMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: function(mouse) {
+                                        tracker.closeWindow(modelData.address);
+                                    }
+                                }
+                            }
+
+                            // Workspace Badge
+                            Rectangle {
+                                id: wsBadge
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: closeBtn.left
+                                anchors.rightMargin: appTrackerPill.s(6)
+                                width: wsText.implicitWidth + appTrackerPill.s(8)
+                                height: appTrackerPill.s(18)
+                                radius: appTrackerPill.s(6)
+                                color: Qt.alpha(mocha.surface1, 0.4)
+                                border.width: 1
+                                border.color: modelData.isCurrentWorkspace ? Qt.alpha(mocha.mauve, 0.4) : Qt.alpha(mocha.surface2, 0.25)
+
+                                Text {
+                                    id: wsText
+                                    anchors.centerIn: parent
+                                    text: (modelData.workspaceId < 0) ? "Special" : ("WS " + modelData.workspaceId)
+                                    font.family: "SF Pro Text"
+                                    font.pixelSize: appTrackerPill.s(9)
+                                    font.weight: Font.Bold
+                                    color: modelData.isCurrentWorkspace ? mocha.mauve : mocha.subtext0
+                                }
+                            }
+
                             Row {
-                                anchors.fill: parent
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
                                 anchors.leftMargin: appTrackerPill.s(12)
-                                anchors.rightMargin: appTrackerPill.s(12)
+                                anchors.right: wsBadge.left
+                                anchors.rightMargin: appTrackerPill.s(8)
                                 spacing: appTrackerPill.s(8)
 
                                 // Focused Indicator Dot
@@ -446,58 +511,7 @@ Item {
                                     font.weight: modelData.focused ? Font.SemiBold : Font.Normal
                                     color: modelData.focused ? mocha.text : mocha.subtext1
                                     elide: Text.ElideRight
-                                    width: parent.width - (modelData.focused ? appTrackerPill.s(14) : 0) - appTrackerPill.s(24) - wsBadge.width - closeBtn.width - parent.spacing * 4
-                                }
-
-                                // Workspace Badge
-                                Rectangle {
-                                    id: wsBadge
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: wsText.implicitWidth + appTrackerPill.s(8)
-                                    height: appTrackerPill.s(18)
-                                    radius: appTrackerPill.s(6)
-                                    color: Qt.alpha(mocha.surface1, 0.4)
-                                    border.width: 1
-                                    border.color: modelData.isCurrentWorkspace ? Qt.alpha(mocha.mauve, 0.4) : Qt.alpha(mocha.surface2, 0.25)
-
-                                    Text {
-                                        id: wsText
-                                        anchors.centerIn: parent
-                                        text: (modelData.workspaceId < 0) ? "Special" : ("WS " + modelData.workspaceId)
-                                        font.family: "SF Pro Text"
-                                        font.pixelSize: appTrackerPill.s(9)
-                                        font.weight: Font.Bold
-                                        color: modelData.isCurrentWorkspace ? mocha.mauve : mocha.subtext0
-                                    }
-                                }
-
-                                // Close Button
-                                Rectangle {
-                                    id: closeBtn
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: appTrackerPill.s(20)
-                                    height: appTrackerPill.s(20)
-                                    radius: appTrackerPill.s(8)
-                                    color: closeMouse.containsMouse ? Qt.rgba(mocha.red.r, mocha.red.g, mocha.red.b, 0.25) : "transparent"
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "✕"
-                                        font.family: "SF Pro Text"
-                                        font.pixelSize: appTrackerPill.s(10)
-                                        font.weight: Font.Bold
-                                        color: closeMouse.containsMouse ? mocha.red : mocha.overlay0
-                                    }
-
-                                    MouseArea {
-                                        id: closeMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: function(mouse) {
-                                            tracker.closeWindow(modelData.address);
-                                        }
-                                    }
+                                    width: Math.max(0, parent.width - (modelData.focused ? appTrackerPill.s(14) : 0) - appTrackerPill.s(24))
                                 }
                             }
                         }

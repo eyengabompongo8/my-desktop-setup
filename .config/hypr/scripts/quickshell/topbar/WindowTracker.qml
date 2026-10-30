@@ -266,14 +266,6 @@ Item {
             addr = winOrGroup;
         } else if (winOrGroup.address) {
             addr = winOrGroup.address;
-        } else if (winOrGroup.windows && winOrGroup.windows.length > 0) {
-            let wins = winOrGroup.windows;
-            let curIdx = -1;
-            for (let i = 0; i < wins.length; i++) {
-                if (wins[i].focused) { curIdx = i; break; }
-            }
-            let nextWin = (curIdx >= 0) ? wins[(curIdx + 1) % wins.length] : wins[0];
-            addr = nextWin.address;
         }
 
         if (addr) {
@@ -281,7 +273,7 @@ Item {
             if (!formattedAddr.startsWith("0x") && !formattedAddr.startsWith("0X")) {
                 formattedAddr = "0x" + formattedAddr;
             }
-            Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "address:" + formattedAddr]);
+            Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ window = 'address:" + formattedAddr + "' })"]);
         }
     }
 
@@ -306,7 +298,7 @@ Item {
             if (!formattedAddr.startsWith("0x") && !formattedAddr.startsWith("0X")) {
                 formattedAddr = "0x" + formattedAddr;
             }
-            Quickshell.execDetached(["bash", "-c", "hyprctl dispatch \"hl.dsp.window.close({ window = 'address:" + formattedAddr + "' })\" || hyprctl dispatch closewindow address:" + formattedAddr]);
+            Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.window.close({ window = 'address:" + formattedAddr + "' })"]);
         }
     }
 }
