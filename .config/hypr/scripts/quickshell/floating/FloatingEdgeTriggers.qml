@@ -9,7 +9,7 @@ Item {
 
     property alias peekHideTimer: peekHideTimer
     property alias peekShowTimer: peekShowTimer
-    property readonly bool anyEdgeHovered: leftEdge.containsMouse || rightEdge.containsMouse || bottomEdge.containsMouse
+    readonly property bool anyEdgeHovered: leftEdge.containsMouse || rightEdge.containsMouse || bottomEdge.containsMouse
 
     Timer {
         id: peekHideTimer

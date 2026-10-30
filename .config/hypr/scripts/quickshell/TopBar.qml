@@ -31,12 +31,12 @@ Variants {
 
             // State aliases for top-level access
             property alias activeWidget: barState.activeWidget
-            property alias isSettingsOpen: barState.isSettingsOpen
+            readonly property bool isSettingsOpen: activeWidget === "settings"
             property alias showHelpIcon: barState.showHelpIcon
             property alias isRecording: barState.isRecording
-            property alias updateAvailable: barState.updateAvailable
-            property alias forceUpdateShow: barState.forceUpdateShow
-            property alias isUpdateVisible: barState.isUpdateVisible
+            property bool updateAvailable: false
+            property bool forceUpdateShow: false
+            property bool isUpdateVisible: updateAvailable || forceUpdateShow
             property alias workspaceCount: barState.workspaceCount
             property alias hasHwFeatures: barState.hasHwFeatures
             property alias hasHwBatteryThreshold: barState.hasHwBatteryThreshold
@@ -368,9 +368,6 @@ Variants {
             property bool isLeftRevealed: false
             property bool isCenterRevealed: false
             property bool isRightRevealed: false
-            
-            property string activeWidget: "" 
-            property bool isSettingsOpen: activeWidget === "settings"
 
             // --- Right Panel State ---
             property string rightPanelWidget: ""   // which right widget is open, or ""
