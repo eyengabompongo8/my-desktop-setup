@@ -18,12 +18,19 @@ Item {
     property alias inputField: inputField
     property alias passModel: passModel
 
+    readonly property bool isFailed: authRoot.lockUI ? Boolean(authRoot.lockUI.failed) : false
+    readonly property bool isAuthenticating: authRoot.lockUI ? Boolean(authRoot.lockUI.authenticating) : false
+    readonly property bool isUnlocked: authRoot.lockUI ? Boolean(authRoot.lockUI.unlocked) : false
+    readonly property string statusTextStr: (authRoot.lockUI && authRoot.lockUI.statusText) ? authRoot.lockUI.statusText : "Locked"
+
     function forceInputFocus() {
         inputField.forceActiveFocus();
     }
 
     function resetInputAndFocus() {
         inputField.text = "";
+        inputField.oldText = "";
+        passModel.clear();
         inputField.forceActiveFocus();
     }
 
@@ -33,19 +40,40 @@ Item {
         }
     }
 
+    function submitPassword() {
+        let entered = inputField.text;
+        if (entered.length === 0) return;
+        if (authRoot.isAuthenticating || authRoot.isUnlocked) return;
+
+        if (authRoot.lockUI) {
+            authRoot.lockUI.authenticating = true;
+            authRoot.lockUI.statusText = "Authenticating...";
+            authRoot.lockUI.failed = false;
+        }
+
+        if (authRoot.pam) {
+            authRoot.pam.respond(entered);
+        }
+
+        inputField.text = "";
+        inputField.oldText = "";
+        passModel.clear();
+    }
+
     MatugenColors { id: _theme }
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color surface0: _theme.surface0
-    readonly property color mauve: _theme.mauve
-    readonly property color red: _theme.red
-    readonly property color peach: _theme.peach
+    readonly property color text: _theme ? _theme.text : "#e0e2e8"
+    readonly property color subtext0: _theme ? _theme.subtext0 : "#c2c7ce"
+    readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
+    readonly property color mauve: _theme ? _theme.mauve : "#99ccfa"
+    readonly property color red: _theme ? _theme.red : "#ffb4ab"
+    readonly property color peach: _theme ? _theme.peach : "#d2bfe7"
+    readonly property color green: _theme ? _theme.green : "#b8c8da"
 
     // Auto-hide input field if empty and idle for 15 seconds
     Timer {
         id: idleTimer
         interval: 15000
-        running: authRoot.screenRoot && authRoot.screenRoot.inputActive && inputField.text.length === 0
+        running: authRoot.screenRoot ? (authRoot.screenRoot.inputActive && inputField.text.length === 0) : false
         repeat: false
         onTriggered: {
             if (authRoot.screenRoot) authRoot.screenRoot.inputActive = false;
@@ -61,7 +89,7 @@ Item {
 
         opacity: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? 1.0 : 0.0
         scale: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? 1.0 : 0.9
-        visible: opacity > 0.01
+        visible: opacity > 0.001 || (authRoot.screenRoot && authRoot.screenRoot.inputActive)
 
         Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
         Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
@@ -119,7 +147,7 @@ Item {
                 anchors.fill: parent
                 radius: height / 2
                 color: "transparent"
-                border.color: authRoot.lockUI.failed ? authRoot.red : (authRoot.lockUI.authenticating ? authRoot.peach : Qt.rgba(authRoot.text.r, authRoot.text.g, authRoot.text.b, 0.5))
+                border.color: authRoot.isFailed ? authRoot.red : (authRoot.isUnlocked ? authRoot.green : (authRoot.isAuthenticating ? authRoot.peach : Qt.rgba(authRoot.text.r, authRoot.text.g, authRoot.text.b, 0.5)))
                 border.width: Math.max(1, 3 * authRoot.sc)
                 Behavior on border.color { ColorAnimation { duration: 300 } }
             }
@@ -148,26 +176,32 @@ Item {
                     height: width // Force square
                     radius: height / 2 // Perfect circle
 
-                    color: authRoot.lockUI.failed
+                    color: authRoot.isFailed
                         ? Qt.rgba(authRoot.red.r,   authRoot.red.g,   authRoot.red.b,   0.2)
-                        : (authRoot.lockUI.authenticating
-                            ? Qt.rgba(authRoot.peach.r, authRoot.peach.g, authRoot.peach.b, 0.2)
-                            : Qt.rgba(authRoot.mauve.r, authRoot.mauve.g, authRoot.mauve.b, 0.15))
-                    border.color: authRoot.lockUI.failed
+                        : (authRoot.isUnlocked
+                            ? Qt.rgba(authRoot.green.r, authRoot.green.g, authRoot.green.b, 0.25)
+                            : (authRoot.isAuthenticating
+                                ? Qt.rgba(authRoot.peach.r, authRoot.peach.g, authRoot.peach.b, 0.2)
+                                : Qt.rgba(authRoot.mauve.r, authRoot.mauve.g, authRoot.mauve.b, 0.15)))
+                    border.color: authRoot.isFailed
                         ? authRoot.red
-                        : (authRoot.lockUI.authenticating ? authRoot.peach : authRoot.mauve)
+                        : (authRoot.isUnlocked
+                            ? authRoot.green
+                            : (authRoot.isAuthenticating ? authRoot.peach : authRoot.mauve))
                     border.width: Math.max(1, 1 * authRoot.sc)
                     Behavior on color { ColorAnimation { duration: 300 } }
                     Behavior on border.color { ColorAnimation { duration: 300 } }
 
                     Text {
                         anchors.centerIn: parent
-                        text: authRoot.lockUI.failed ? "󰌾" : (authRoot.lockUI.authenticating ? "󰌿" : "󰌾")
+                        text: authRoot.isFailed ? "󰌾" : (authRoot.isUnlocked ? "󰌿" : (authRoot.isAuthenticating ? "󰌿" : "󰌾"))
                         font.family: "SF Pro "
                         font.pixelSize: 18 * authRoot.sc
-                        color: authRoot.lockUI.failed
+                        color: authRoot.isFailed
                             ? authRoot.red
-                            : (authRoot.lockUI.authenticating ? authRoot.peach : authRoot.mauve)
+                            : (authRoot.isUnlocked
+                                ? authRoot.green
+                                : (authRoot.isAuthenticating ? authRoot.peach : authRoot.mauve))
                         Behavior on color { ColorAnimation { duration: 300 } }
                     }
                 }
@@ -177,10 +211,12 @@ Item {
                     font.pixelSize: 14 * authRoot.sc
                     font.weight: Font.Medium
                     font.letterSpacing: 2.0
-                    color: authRoot.lockUI.failed
+                    color: authRoot.isFailed
                         ? authRoot.red
-                        : (authRoot.lockUI.authenticating ? authRoot.peach : authRoot.text)
-                    text: authRoot.lockUI.statusText.toUpperCase()
+                        : (authRoot.isUnlocked
+                            ? authRoot.green
+                            : (authRoot.isAuthenticating ? authRoot.peach : authRoot.text))
+                    text: authRoot.isUnlocked ? "UNLOCKED" : authRoot.statusTextStr.toUpperCase()
                     Behavior on color { ColorAnimation { duration: 300 } }
                 }
             }
@@ -193,19 +229,24 @@ Item {
                 radius: height / 2 // Perfect pill shape natively!
                 clip: true
 
-                color: authRoot.lockUI.failed ? Qt.rgba(authRoot.red.r, authRoot.red.g, authRoot.red.b, 0.1) : Qt.rgba(authRoot.surface0.r, authRoot.surface0.g, authRoot.surface0.b, 0.5)
+                color: authRoot.isFailed
+                    ? Qt.rgba(authRoot.red.r, authRoot.red.g, authRoot.red.b, 0.15)
+                    : (authRoot.isUnlocked
+                        ? Qt.rgba(authRoot.green.r, authRoot.green.g, authRoot.green.b, 0.2)
+                        : Qt.rgba(authRoot.surface0.r, authRoot.surface0.g, authRoot.surface0.b, 0.5))
                 border.width: Math.max(1, 2 * authRoot.sc)
                 border.color: {
-                    if (authRoot.lockUI.failed) return authRoot.red;
-                    if (authRoot.lockUI.authenticating) return authRoot.peach;
+                    if (authRoot.isFailed) return authRoot.red;
+                    if (authRoot.isUnlocked) return authRoot.green;
+                    if (authRoot.isAuthenticating) return authRoot.peach;
                     if (inputField.text.length > 0) return authRoot.text;
-                    return Qt.rgba(authRoot.text.r, authRoot.text.g, authRoot.text.b, 0.08);
+                    return Qt.rgba(authRoot.text.r, authRoot.text.g, authRoot.text.b, 0.15);
                 }
 
                 Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutExpo } }
                 Behavior on border.color { ColorAnimation { duration: 250; easing.type: Easing.OutExpo } }
 
-                scale: authRoot.lockUI.failed ? 1.05 : (authRoot.lockUI.authenticating ? 0.98 : 1.0)
+                scale: authRoot.isFailed ? 1.05 : (authRoot.isAuthenticating ? 0.98 : 1.0)
                 Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
 
                 transform: Translate { id: shakeTranslate; x: 0 }
@@ -218,10 +259,20 @@ Item {
                 }
 
                 Connections {
-                    target: authRoot.lockUI
+                    target: authRoot.lockUI ? authRoot.lockUI : null
                     function onFailedChanged() {
-                        if (authRoot.lockUI.failed) shakeAnim.restart();
+                        if (authRoot.lockUI && authRoot.lockUI.failed) shakeAnim.restart();
                     }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: authRoot.isUnlocked ? "Welcome back!" : "Enter PIN..."
+                    font.family: "SF Pro Text"
+                    font.pixelSize: 15 * authRoot.sc
+                    font.weight: Font.Medium
+                    color: authRoot.isUnlocked ? authRoot.green : Qt.rgba(authRoot.subtext0.r, authRoot.subtext0.g, authRoot.subtext0.b, 0.45)
+                    visible: (inputField.text.length === 0 && !authRoot.isAuthenticating) || authRoot.isUnlocked
                 }
 
                 TextInput {
@@ -229,14 +280,14 @@ Item {
                     anchors.fill: parent
                     opacity: 0
                     echoMode: TextInput.Password
-                    enabled: authRoot.screenRoot && !authRoot.screenRoot.isPlayingIntro
+                    enabled: authRoot.screenRoot ? (!authRoot.screenRoot.isPlayingIntro && !authRoot.isUnlocked) : true
 
                     property string oldText: ""
 
                     Component.onCompleted: forceActiveFocus()
 
                     onActiveFocusChanged: {
-                        if (!activeFocus && authRoot.screenRoot && !authRoot.screenRoot.powerMenuOpen && !authRoot.screenRoot.isPlayingIntro) {
+                        if (!activeFocus && authRoot.screenRoot && !authRoot.screenRoot.powerMenuOpen && !authRoot.screenRoot.isPlayingIntro && !authRoot.isUnlocked) {
                             forceActiveFocus();
                         }
                     }
@@ -245,7 +296,12 @@ Item {
                         if (event.key === Qt.Key_Escape) {
                             if (authRoot.screenRoot) authRoot.screenRoot.inputActive = false;
                             text = "";
+                            oldText = "";
                             passModel.clear();
+                            event.accepted = true;
+                        }
+                        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            authRoot.submitPassword();
                             event.accepted = true;
                         }
                         else if (authRoot.screenRoot && !authRoot.screenRoot.inputActive) {
@@ -254,19 +310,11 @@ Item {
                     }
 
                     onAccepted: {
-                        if (text.length > 0 && authRoot.pam.responseRequired && !authRoot.lockUI.authenticating) {
-                            authRoot.lockUI.authenticating = true;
-                            authRoot.lockUI.statusText = "Authenticating...";
-                            authRoot.lockUI.failed = false;
-                            authRoot.pam.respond(text);
-                            text = "";
-                            oldText = "";
-                            passModel.clear();
-                        }
+                        authRoot.submitPassword();
                     }
 
                     onTextChanged: {
-                        if (authRoot.lockUI.authenticating) return;
+                        if (authRoot.isAuthenticating || authRoot.isUnlocked) return;
 
                         if (text.length > 0 && authRoot.screenRoot && !authRoot.screenRoot.inputActive) {
                             authRoot.screenRoot.inputActive = true;
@@ -274,10 +322,12 @@ Item {
 
                         idleTimer.restart();
 
+                        let hidePass = authRoot.lockSettings ? Boolean(authRoot.lockSettings.hidePassword) : true;
+
                         if (text !== oldText) {
                             if (text.length > oldText.length) {
                                 for (let i = oldText.length; i < text.length; i++) {
-                                    passModel.append({ "charStr": text.charAt(i), "isDot": authRoot.lockSettings.hidePassword });
+                                    passModel.append({ "charStr": text.charAt(i), "isDot": hidePass });
                                 }
                             } else if (text.length < oldText.length) {
                                 let diff = oldText.length - text.length;
@@ -287,17 +337,19 @@ Item {
                             } else {
                                 passModel.clear();
                                 for (let i = 0; i < text.length; i++) {
-                                    passModel.append({ "charStr": text.charAt(i), "isDot": authRoot.lockSettings.hidePassword });
+                                    passModel.append({ "charStr": text.charAt(i), "isDot": hidePass });
                                 }
                             }
                             oldText = text;
                         }
 
-                        if (text.length > 0) {
-                            authRoot.lockUI.failed = false;
-                            authRoot.lockUI.statusText = "Enter PIN";
-                        } else {
-                            if (!authRoot.lockUI.failed) authRoot.lockUI.statusText = "Locked";
+                        if (authRoot.lockUI) {
+                            if (text.length > 0) {
+                                authRoot.lockUI.failed = false;
+                                authRoot.lockUI.statusText = "Enter PIN";
+                            } else {
+                                if (!authRoot.lockUI.failed) authRoot.lockUI.statusText = "Locked";
+                            }
                         }
                     }
                 }
@@ -322,21 +374,20 @@ Item {
 
                         Repeater {
                             model: passModel
-                            // Render text directly as the delegate to avoid circular layout loops
                             delegate: Text {
                                 text: model.isDot ? "•" : model.charStr
                                 font.family: "SF Mono"
                                 font.pixelSize: model.isDot ? (32 * authRoot.sc) : (24 * authRoot.sc)
                                 font.weight: Font.Bold
-                                color: authRoot.lockUI.failed ? authRoot.red : (authRoot.lockUI.authenticating ? authRoot.peach : authRoot.text)
+                                color: authRoot.isFailed ? authRoot.red : (authRoot.isUnlocked ? authRoot.green : (authRoot.isAuthenticating ? authRoot.peach : authRoot.text))
                                 verticalAlignment: Text.AlignVCenter
                                 height: pinPill.height
 
                                 NumberAnimation on opacity { from: 0; to: 1; duration: 150 }
 
                                 Timer {
-                                    interval: authRoot.lockSettings.revealDuration
-                                    running: !model.isDot && !authRoot.lockSettings.hidePassword
+                                    interval: authRoot.lockSettings ? (authRoot.lockSettings.revealDuration || 300) : 300
+                                    running: !model.isDot && (authRoot.lockSettings ? !authRoot.lockSettings.hidePassword : false)
                                     onTriggered: {
                                         if (index >= 0 && index < passModel.count) {
                                             passModel.setProperty(index, "isDot", true);

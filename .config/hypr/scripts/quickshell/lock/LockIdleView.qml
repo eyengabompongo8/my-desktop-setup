@@ -18,14 +18,14 @@ Item {
     signal requestMusicRefresh()
 
     MatugenColors { id: _theme }
-    readonly property color base: _theme.base
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color overlay2: _theme.overlay2
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color surface2: _theme.surface2
-    readonly property color mauve: _theme.mauve
+    readonly property color base: _theme ? _theme.base : "#0b0f12"
+    readonly property color text: _theme ? _theme.text : "#e0e2e8"
+    readonly property color subtext0: _theme ? _theme.subtext0 : "#c2c7ce"
+    readonly property color overlay2: _theme ? _theme.overlay2 : "#e0e2e8"
+    readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
+    readonly property color surface1: _theme ? _theme.surface1 : "#272a2e"
+    readonly property color surface2: _theme ? _theme.surface2 : "#313539"
+    readonly property color mauve: _theme ? _theme.mauve : "#99ccfa"
 
     // --- CLOCK MODULE (Idle State) ---
     ColumnLayout {

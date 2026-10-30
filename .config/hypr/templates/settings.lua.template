@@ -76,7 +76,8 @@ hl.config({
         font_family = "SF Pro",
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
-        force_default_wallpaper = 0
+        force_default_wallpaper = 0,
+        session_lock_xray = true
     },
     render = {
       direct_scanout = 1

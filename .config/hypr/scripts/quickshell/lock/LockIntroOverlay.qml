@@ -11,14 +11,20 @@ Item {
     property var screenRoot
     property var authView
 
+    signal introFinished()
+
     function start() {
-        introSequence.start();
+        if (screenRoot) {
+            screenRoot.desktopFade = 0.0;
+            screenRoot.bgBlur = 0.0;
+        }
+        introSequence.restart();
     }
 
     MatugenColors { id: _theme }
-    readonly property color text: _theme.text
-    readonly property color surface0: _theme.surface0
-    readonly property color mauve: _theme.mauve
+    readonly property color text: _theme ? _theme.text : "#e0e2e8"
+    readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
+    readonly property color mauve: _theme ? _theme.mauve : "#99ccfa"
 
     Rectangle {
         id: ring3
@@ -64,6 +70,7 @@ Item {
         anchors.centerIn: parent
         scale: 0.0
         opacity: 0.0
+        transform: Translate { id: orbTranslate; y: 0 }
 
         Rectangle {
             anchors.fill: parent
@@ -102,6 +109,9 @@ Item {
         id: introSequence
 
         ParallelAnimation {
+            NumberAnimation { target: introOverlay.screenRoot; property: "desktopFade"; from: 0.0; to: 1.0; duration: 400; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: introOverlay.screenRoot; property: "bgBlur"; from: 0.0; to: 1.0; duration: 500; easing.type: Easing.OutCubic }
+
             NumberAnimation { target: introLockOrb; property: "scale"; from: 0.0; to: 1.0; duration: 300; easing.type: Easing.OutCubic }
             NumberAnimation { target: introLockOrb; property: "opacity"; from: 0.0; to: 1.0; duration: 200; easing.type: Easing.OutCubic }
 
@@ -124,8 +134,8 @@ Item {
                     NumberAnimation { target: introIconLocked; property: "opacity"; from: 0.0; to: 1.0; duration: 100 }
 
                     SequentialAnimation {
-                        NumberAnimation { target: introLockOrb; property: "anchors.verticalCenterOffset"; from: 0; to: 3 * introOverlay.sc; duration: 40; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: introLockOrb; property: "anchors.verticalCenterOffset"; from: 3 * introOverlay.sc; to: 0; duration: 120; easing.type: Easing.OutBack }
+                        NumberAnimation { target: orbTranslate; property: "y"; from: 0; to: 3 * introOverlay.sc; duration: 40; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: orbTranslate; property: "y"; from: 3 * introOverlay.sc; to: 0; duration: 120; easing.type: Easing.OutBack }
                     }
                 }
             }
@@ -133,21 +143,15 @@ Item {
 
         PauseAnimation { duration: 50 }
 
-        SequentialAnimation {
-            ParallelAnimation {
-                NumberAnimation { target: introLockOrb; property: "scale"; to: 1.8; duration: 100; easing.type: Easing.InCubic }
-                NumberAnimation { target: introOverlay; property: "opacity"; to: 0.0; duration: 100; easing.type: Easing.InCubic }
-            }
-
-            NumberAnimation { target: introOverlay.screenRoot; property: "introState"; from: 0.0; to: 1.0; duration: 100; easing.type: Easing.OutCubic }
+        ParallelAnimation {
+            NumberAnimation { target: introLockOrb; property: "scale"; to: 1.8; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { target: introOverlay; property: "opacity"; to: 0.0; duration: 120; easing.type: Easing.InCubic }
         }
 
-        PropertyAction { target: introOverlay.screenRoot; property: "isPlayingIntro"; value: false }
         ScriptAction {
             script: {
-                if (introOverlay.authView) {
-                    introOverlay.authView.resetInputAndFocus();
-                }
+                introOverlay.visible = false;
+                introOverlay.introFinished();
             }
         }
     }

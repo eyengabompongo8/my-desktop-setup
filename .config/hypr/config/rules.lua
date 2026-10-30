@@ -7,7 +7,7 @@ hl.layer_rule({ match = { namespace = "^(volume_osd)$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^(brightness_osd)$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "hyprpicker" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "qsdock" }, no_anim = true })
-hl.layer_rule({ match = { namespace = "ext-session-lock" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "ext-session-lock" }, blur = true, ignore_alpha = 0.2, animation = "fade" })
 
 -- Quickshell layer blur rules
 hl.layer_rule({ match = { namespace = "^(quickshell)$" }, blur = true, ignore_alpha = 0.2 })

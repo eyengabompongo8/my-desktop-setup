@@ -13,18 +13,21 @@ Item {
     property var lockSettings
     property var authView
 
+    readonly property bool isPasswordHidden: (pmRoot.lockSettings && pmRoot.lockSettings.hidePassword !== undefined) ? Boolean(pmRoot.lockSettings.hidePassword) : true
+    readonly property int currentRevealDuration: (pmRoot.lockSettings && pmRoot.lockSettings.revealDuration !== undefined) ? pmRoot.lockSettings.revealDuration : 300
+
     MatugenColors { id: _theme }
-    readonly property color base: _theme.base
-    readonly property color crust: _theme.crust
-    readonly property color text: _theme.text
-    readonly property color subtext0: _theme.subtext0
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color surface2: _theme.surface2
-    readonly property color mauve: _theme.mauve
-    readonly property color red: _theme.red
-    readonly property color peach: _theme.peach
-    readonly property color blue: _theme.blue
+    readonly property color base: _theme ? _theme.base : "#0b0f12"
+    readonly property color crust: _theme ? _theme.crust : "#101418"
+    readonly property color text: _theme ? _theme.text : "#e0e2e8"
+    readonly property color subtext0: _theme ? _theme.subtext0 : "#c2c7ce"
+    readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
+    readonly property color surface1: _theme ? _theme.surface1 : "#272a2e"
+    readonly property color surface2: _theme ? _theme.surface2 : "#313539"
+    readonly property color mauve: _theme ? _theme.mauve : "#99ccfa"
+    readonly property color red: _theme ? _theme.red : "#ffb4ab"
+    readonly property color peach: _theme ? _theme.peach : "#d2bfe7"
+    readonly property color blue: _theme ? _theme.blue : "#99ccfa"
 
     Process {
         id: suspendProcess
@@ -98,12 +101,12 @@ Item {
 
                 Rectangle {
                     width: 40 * pmRoot.sc; height: 22 * pmRoot.sc; radius: height / 2
-                    color: pmRoot.lockSettings.hidePassword ? pmRoot.mauve : pmRoot.surface2
+                    color: pmRoot.isPasswordHidden ? pmRoot.mauve : pmRoot.surface2
                     Behavior on color { ColorAnimation { duration: 250 } }
 
                     Rectangle {
                         width: height; height: 18 * pmRoot.sc; radius: height / 2
-                        x: pmRoot.lockSettings.hidePassword ? parent.width - width - (2 * pmRoot.sc) : (2 * pmRoot.sc)
+                        x: pmRoot.isPasswordHidden ? parent.width - width - (2 * pmRoot.sc) : (2 * pmRoot.sc)
                         y: (parent.height - height) / 2
                         color: pmRoot.base
                         Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
@@ -111,9 +114,11 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
-                            pmRoot.lockSettings.hidePassword = !pmRoot.lockSettings.hidePassword;
-                            if (pmRoot.lockSettings.hidePassword && pmRoot.authView) {
-                                pmRoot.authView.maskAllPassDots();
+                            if (pmRoot.lockSettings) {
+                                pmRoot.lockSettings.hidePassword = !pmRoot.lockSettings.hidePassword;
+                                if (pmRoot.lockSettings.hidePassword && pmRoot.authView) {
+                                    pmRoot.authView.maskAllPassDots();
+                                }
                             }
                         }
                     }
@@ -123,7 +128,7 @@ Item {
             // Reveal Delay Slider
             ColumnLayout {
                 Layout.fillWidth: true; Layout.leftMargin: 18 * pmRoot.sc; Layout.rightMargin: 18 * pmRoot.sc; Layout.topMargin: 8 * pmRoot.sc; Layout.bottomMargin: 8 * pmRoot.sc; spacing: 8 * pmRoot.sc
-                opacity: pmRoot.lockSettings.hidePassword ? 0.3 : 1.0
+                opacity: pmRoot.isPasswordHidden ? 0.3 : 1.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
                 RowLayout {
@@ -137,7 +142,7 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: pmRoot.lockSettings.revealDuration >= 1000 ? (pmRoot.lockSettings.revealDuration / 1000).toFixed(1) + " s" : pmRoot.lockSettings.revealDuration + " ms"
+                        text: pmRoot.currentRevealDuration >= 1000 ? (pmRoot.currentRevealDuration / 1000).toFixed(1) + " s" : pmRoot.currentRevealDuration + " ms"
                         font.family: "SF Pro Text"
                         font.pixelSize: 13 * pmRoot.sc
                         font.weight: Font.Bold
@@ -152,7 +157,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width; height: 8 * pmRoot.sc; radius: height / 2; color: pmRoot.surface2
                         Rectangle {
-                            width: ((pmRoot.lockSettings.revealDuration - 100) / 2900) * parent.width
+                            width: ((pmRoot.currentRevealDuration - 100) / 2900) * parent.width
                             height: parent.height; radius: height / 2; color: pmRoot.mauve
                         }
                     }
@@ -165,7 +170,7 @@ Item {
                         color: pmRoot.peach
                         border.color: pmRoot.crust; border.width: Math.max(1, 2 * pmRoot.sc)
                         anchors.verticalCenter: parent.verticalCenter
-                        x: Math.max(0, Math.min(((pmRoot.lockSettings.revealDuration - 100) / 2900) * parent.width - (width / 2), parent.width - width))
+                        x: Math.max(0, Math.min(((pmRoot.currentRevealDuration - 100) / 2900) * parent.width - (width / 2), parent.width - width))
 
                         scale: sliderMouse.pressed ? 1.3 : (sliderMouse.containsMouse ? 1.15 : 1.0)
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
@@ -185,7 +190,7 @@ Item {
                         id: sliderMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: !pmRoot.lockSettings.hidePassword
+                        enabled: !pmRoot.isPasswordHidden
                         preventStealing: true
 
                         function updateVal(mouseX) {

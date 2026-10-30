@@ -12,15 +12,15 @@ Item {
     property var lockState
 
     MatugenColors { id: _theme }
-    readonly property color text: _theme.text
-    readonly property color overlay2: _theme.overlay2
-    readonly property color surface0: _theme.surface0
-    readonly property color surface1: _theme.surface1
-    readonly property color mauve: _theme.mauve
-    readonly property color red: _theme.red
-    readonly property color peach: _theme.peach
-    readonly property color blue: _theme.blue
-    readonly property color green: _theme.green
+    readonly property color text: _theme ? _theme.text : "#e0e2e8"
+    readonly property color overlay2: _theme ? _theme.overlay2 : "#e0e2e8"
+    readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
+    readonly property color surface1: _theme ? _theme.surface1 : "#272a2e"
+    readonly property color mauve: _theme ? _theme.mauve : "#99ccfa"
+    readonly property color red: _theme ? _theme.red : "#ffb4ab"
+    readonly property color peach: _theme ? _theme.peach : "#d2bfe7"
+    readonly property color blue: _theme ? _theme.blue : "#99ccfa"
+    readonly property color green: _theme ? _theme.green : "#b8c8da"
 
     // ---------------------------------------------------------
     // 3A. BOTTOM-LEFT HARDWARE & BATTERY PILLS
