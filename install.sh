@@ -235,6 +235,39 @@ EOF
 }
 
 # ------------------------------------------------------------------------------
+# External Repositories Deployment (Neovim, Yazi)
+# ------------------------------------------------------------------------------
+deploy_repo() {
+  local url="$1"
+  local dest="$2"
+  local desc="$3"
+
+  if [ -d "$dest/.git" ]; then
+    if git -C "$dest" diff --quiet 2>/dev/null; then
+      git -C "$dest" pull --ff-only -q 2>/dev/null || true
+      log_ok "$desc up to date"
+    else
+      log_skip "$desc has local modifications (skipped pull)"
+    fi
+  elif [ -d "$dest" ]; then
+    log_info "Existing non-git directory found at $dest; backing up to $BACKUP_DIR"
+    mkdir -p "$BACKUP_DIR"
+    mv "$dest" "$BACKUP_DIR/$(basename "$dest")"
+    if git clone "$url" "$dest" 2>/dev/null; then
+      log_ok "Cloned $desc"
+    else
+      log_fail "Failed to clone $desc from $url"
+    fi
+  else
+    if git clone "$url" "$dest" 2>/dev/null; then
+      log_ok "Cloned $desc"
+    else
+      log_fail "Failed to clone $desc from $url"
+    fi
+  fi
+}
+
+# ------------------------------------------------------------------------------
 # Dotfiles Deployment (Copy Approach)
 # ------------------------------------------------------------------------------
 deploy_dotfiles() {
@@ -248,8 +281,8 @@ deploy_dotfiles() {
     cp "$TARGET_CONFIG_DIR/hypr/settings.json" "$BACKUP_DIR/hypr/"
   fi
 
-  # Deploy .config folders
-  local config_folders=("btop" "darkman" "fastfetch" "fontconfig" "hypr" "kitty" "matugen" "nvim" "sddm" "snappy-switcher" "yazi")
+  # Deploy .config folders (static dotfiles)
+  local config_folders=("btop" "darkman" "fastfetch" "fontconfig" "hypr" "kitty" "matugen" "sddm" "snappy-switcher")
   for folder in "${config_folders[@]}"; do
     local src="$REPO_DIR/.config/$folder"
     local dst="$TARGET_CONFIG_DIR/$folder"
@@ -259,6 +292,10 @@ deploy_dotfiles() {
       log_ok "Deployed ~/.config/$folder"
     fi
   done
+
+  # Deploy external modular repositories
+  deploy_repo "https://github.com/eyengabompongo8/lazyvim-dotfiles.git" "$TARGET_CONFIG_DIR/nvim" "Neovim (LazyVim)"
+  deploy_repo "git@github.com:eyengabompongo8/yazi-config.git" "$TARGET_CONFIG_DIR/yazi" "Yazi File Manager"
 
   # Deploy .local tree
   if [ -d "$REPO_DIR/.local" ]; then
