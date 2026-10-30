@@ -312,5 +312,21 @@ Item {
                 }
             }
         }
+
+        // Divider between workspaces and app tracker
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: leftBox.barWindow.s(16)
+            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)
+            visible: appTracker.count > 0
+        }
+
+        // Running Application Tracker Pill
+        AppTrackerPill {
+            id: appTracker
+            barWindow: leftBox.barWindow
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 }

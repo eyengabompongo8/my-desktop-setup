@@ -255,6 +255,12 @@ Variants {
             property real panelDynamicHeight: 0
             property real panelDynamicWidth: 0
 
+            property bool appTrackerPreviewActive: false
+            property real appTrackerPreviewX: 0
+            property real appTrackerPreviewY: 0
+            property real appTrackerPreviewW: 0
+            property real appTrackerPreviewH: 0
+
             function getRightPanelTargetWidth(widget) {
                 switch (widget) {
                     case "volume":              return barWindow.s(450);
@@ -411,6 +417,14 @@ Variants {
                         ? (rightBox.height + barWindow.s(10)) : 0
                 }
 
+                // 2b. Expanded Left Dynamic Island / App Tracker Preview Card area
+                Region {
+                    x: barWindow.appTrackerPreviewActive ? Math.max(0, barWindow.appTrackerPreviewX - barWindow.s(10)) : 0
+                    y: 0
+                    width: barWindow.appTrackerPreviewActive ? (barWindow.appTrackerPreviewW + barWindow.s(20)) : 0
+                    height: barWindow.appTrackerPreviewActive ? (barWindow.appTrackerPreviewY + barWindow.appTrackerPreviewH + barWindow.s(10)) : 0
+                }
+
                 // 3. Fullscreen outside click catcher ONLY when an interactive panel widget is open
                 Region {
                     x: 0; y: 0
@@ -480,7 +494,8 @@ Variants {
 
             function isLeftHovered() {
                 return (typeof leftBox !== "undefined" && leftBox && leftBox.isContentHovered) ||
-                       (typeof leftEdgeTrigger !== "undefined" && leftEdgeTrigger.containsMouse);
+                       (typeof leftEdgeTrigger !== "undefined" && leftEdgeTrigger.containsMouse) ||
+                       barWindow.appTrackerPreviewActive;
             }
 
             function isCenterHovered() {
