@@ -23,6 +23,7 @@ You can run `install.sh` interactively or pass flags for direct operations:
 | `./install.sh --pkgs` | Install or update packages from `packages.txt` |
 | `./install.sh --themes` | Install WhiteSur GTK & icon themes and Nerd Fonts |
 | `./install.sh --sddm` | Deploy SDDM matugen-minimal theme |
+| `./install.sh --dry-run` | Simulate installation or sync without modifying system or files (`-n`) |
 
 ---
 
@@ -53,3 +54,37 @@ The background script `settings_watcher.sh` monitors `settings.json` and updates
 
 ### 4. Dynamic Theming (Matugen)
 System colors are dynamically extracted from wallpapers using **Matugen**. Matugen outputs the active palette to `~/.config/hypr/colors.lua` and updates GTK/Qt themes.
+
+---
+
+## 🛠️ Development & Quality Assurance
+
+This repository includes a full automated linting and validation suite for Shell, QML, Python, Lua, and configuration data formats. For full architectural details, linter flags, and workflow instructions, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
+
+### Local Linting & Test Runner
+Run the unified validation suite locally before committing:
+```bash
+./scripts/check.sh
+```
+This performs:
+- **Shell**: Bash syntax (`bash -n`) and static analysis (`shellcheck`).
+- **QML**: Token, import, and syntax validation (`qmllint`).
+- **Python**: AST syntax parsing and style / bug checking via `ruff check`.
+- **Lua**: Syntax verification (`luac -p`).
+- **Data**: JSON (`jq`), YAML (PyYAML), and TOML (`tomllib`) syntax integrity.
+- **Packages**: `packages.txt` duplicate and syntax validation.
+- **Templates**: Hyprland Lua template compilation smoke test in a sandbox directory.
+- **Installer**: Non-destructive `./install.sh --dry-run` execution test.
+
+### Git Pre-Commit Hooks
+To automatically run `scripts/check.sh` on every commit, activate the repository's native git hooks:
+```bash
+git config core.hooksPath .githooks
+```
+Alternatively, if you use the Python `pre-commit` framework:
+```bash
+pre-commit install
+```
+
+### Continuous Integration (CI)
+GitHub Actions automatically runs the full test suite on every `git push` (or manually via `workflow_dispatch`) via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
