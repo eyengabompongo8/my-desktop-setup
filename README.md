@@ -76,15 +76,5 @@ This performs:
 - **Templates**: Hyprland Lua template compilation smoke test in a sandbox directory.
 - **Installer**: Non-destructive `./install.sh --dry-run` execution test.
 
-### Git Pre-Commit Hooks
-To automatically run `scripts/check.sh` on every commit, activate the repository's native git hooks:
-```bash
-git config core.hooksPath .githooks
-```
-Alternatively, if you use the Python `pre-commit` framework:
-```bash
-pre-commit install
-```
-
 ### Continuous Integration (CI)
 GitHub Actions automatically runs the full test suite on every `git push` (or manually via `workflow_dispatch`) via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).

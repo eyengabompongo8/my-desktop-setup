@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# .githooks/pre-commit — Native Git pre-commit hook running scripts/check.sh
-# To activate: git config core.hooksPath .githooks
-# ==============================================================================
 set -e
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-echo "Executing pre-commit validation suite..."
-exec bash "$REPO_ROOT/scripts/check.sh"
+echo "Running dotfiles validation suite..."
+./scripts/check.sh

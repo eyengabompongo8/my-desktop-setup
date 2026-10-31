@@ -165,10 +165,12 @@ Git pre-commit hooks ensure that unvalidated code never enters your commit histo
 
 ### Option A: Native Git Hook (Recommended)
 This method requires **zero external tools** or Python packages:
-```bash
-git config core.hooksPath .githooks
-```
-This points git directly to [`.githooks/pre-commit`](file:///home/eyenga/builds/feat/developer-tools/.githooks/pre-commit), which executes `./scripts/check.sh` on every `git commit`.
+- **Automatic**: When you run `./install.sh` or `./install.sh --sync`, it automatically runs `git config core.hooksPath .githooks` for this repo.
+- **Manual**: You can enable it directly anytime with:
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+This points git directly to [`.githooks/pre-commit`](.githooks/pre-commit), which executes `./scripts/check.sh` on every `git commit`. If needed, bypass using `git commit --no-verify`.
 
 ### Option B: Pre-Commit Framework
 If you prefer the standard Python `pre-commit` framework:

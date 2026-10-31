@@ -388,6 +388,13 @@ deploy_dotfiles() {
   find "$TARGET_CONFIG_DIR/hypr/scripts" -type f -name "*.sh" -exec chmod +x {} + 2>/dev/null || true
   [ -d "$HOME/.local/bin" ] && chmod +x "$HOME/.local/bin/"* 2>/dev/null || true
 
+  # Configure local git hooks if in a git repository
+  if [ -d "$REPO_DIR/.git" ] && [ -d "$REPO_DIR/.githooks" ]; then
+    git -C "$REPO_DIR" config core.hooksPath .githooks 2>/dev/null || true
+    chmod +x "$REPO_DIR/.githooks/"* 2>/dev/null || true
+    log_ok "Git repository pre-commit hooks configured (.githooks)"
+  fi
+
   # Deploy agent skills
   deploy_skills
 }
