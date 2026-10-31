@@ -54,39 +54,39 @@ Variants {
             IpcHandler {
                 target: "osd"
 
-                function showVolume(val: string, muted: string): void {
+                function showVolume(val: string, muted: string) {
                     controller.showVolumeInternal(val, muted);
                 }
 
-                function showMic(val: string, muted: string): void {
+                function showMic(val: string, muted: string) {
                     controller.showMicInternal(val, muted);
                 }
 
-                function showBrightness(val: string): void {
+                function showBrightness(val: string) {
                     controller.showBrightnessInternal(val);
                 }
 
-                function showKbdBacklight(val: string): void {
+                function showKbdBacklight(val: string) {
                     controller.showKbdInternal(val);
                 }
 
-                function showCaps(state: string): void {
+                function showCaps(state: string) {
                     controller.showCapsInternal(state);
                 }
 
-                function showNum(state: string): void {
+                function showNum(state: string) {
                     controller.showNumInternal(state);
                 }
 
-                function showCamera(state: string): void {
+                function showCamera(state: string) {
                     controller.showCameraInternal(state);
                 }
 
-                function showProfile(profile: string): void {
+                function showProfile(profile: string) {
                     controller.showProfileInternal(profile);
                 }
 
-                function show(type: string, val: string, muted: string, text: string): void {
+                function show(type: string, val: string, muted: string, text: string) {
                     if (type === "volume") controller.showVolumeInternal(val, muted);
                     else if (type === "mic") controller.showMicInternal(val, muted);
                     else if (type === "brightness") controller.showBrightnessInternal(val);
