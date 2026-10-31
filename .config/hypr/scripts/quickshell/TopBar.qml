@@ -114,10 +114,10 @@ Variants {
                 function handleActionLatest() {
                     NotificationService.activateLatestNotification();
                 }
-                function invokeNotificationAction(uid: int, actionId: string): void {
+                function invokeNotificationAction(uid: int, actionId: string) {
                     NotificationService.invokeAction(uid, actionId);
                 }
-                function handleRightPanel(cmd: string, widget: string): void {
+                function handleRightPanel(cmd: string, widget: string) {
                     if (cmd === "close" || widget === "") {
                         barWindow.rightPanelWidget = "";
                         return;
