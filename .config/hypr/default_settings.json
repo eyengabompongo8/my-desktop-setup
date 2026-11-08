@@ -536,8 +536,8 @@
       "command": "~/.config/hypr/scripts/qs_manager.sh 10 swap"
     },
     {
-      "type": "bind",
-      "mods": "$mainMod",
+      "type": "bindr",
+      "mods": "",
       "key": "Super_L",
       "dispatcher": "exec",
       "command": "bash ~/.config/hypr/scripts/qs_manager.sh toggle applauncher"
