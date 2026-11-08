@@ -43,6 +43,8 @@ hl.config({
             enabled = true,
             size = 3,
             passes = 3,
+            variant = "kawase",
+            proportional = true,
             vibrancy = 0.1696,
             new_optimizations = true
         },
@@ -51,6 +53,14 @@ hl.config({
             range = 8,
             render_power = 3,
             color = "rgba(1a1a1aee)"
+        },
+        wobble = {
+            enabled = true,
+            mesh = 12,
+            intensity = 0.25,
+            stiffness = 180,
+            damping = 12,
+            mass = 1
         }
     },
     animations = {
@@ -80,7 +90,8 @@ hl.config({
         session_lock_xray = true
     },
     render = {
-      direct_scanout = 1
+      direct_scanout = 1,
+      use_shader_blur_blend = true
     },
     ecosystem = {
         no_update_news = false,
