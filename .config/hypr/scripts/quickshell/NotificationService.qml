@@ -368,6 +368,7 @@ Item {
 
             // If past startup, route to toastModel if widget is closed, or notify open widget in-place
             if (!root.isStartup) {
+                SoundService.playNotification();
                 if (!root.isNotifWidgetOpen) {
                     toastModel.insert(0, notifData);
                     root.newToastReceived(currentUid);

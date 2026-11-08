@@ -1,0 +1,53 @@
+# See https://pre-commit.com for more information
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.md$'
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        exclude: '.*\.jsonc$'
+      - id: check-toml
+      - id: check-added-large-files
+
+  - repo: https://github.com/koalaman/shellcheck-precommit
+    rev: v0.10.0
+    hooks:
+      - id: shellcheck
+        args: ["--severity=warning"]
+        exclude: '^\.agents/'
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.7.0
+    hooks:
+      - id: ruff
+        args: ["--config=pyproject.toml", "--no-cache"]
+        files: '^\.config/.*\.py$'
+
+  - repo: local
+    hooks:
+      - id: qmllint
+        name: QML Linter (qmllint)
+        entry: qmllint
+        language: system
+        types: [file]
+        files: '\.qml$'
+        exclude: '^\.agents/'
+
+      - id: luac-syntax
+        name: Lua Syntax Check (luac)
+        entry: luac -p
+        language: system
+        types: [file]
+        files: '\.lua$'
+        exclude: '^\.agents/'
+
+      - id: bash-syntax
+        name: Bash Syntax Check (bash -n)
+        entry: bash -n
+        language: system
+        types: [file]
+        files: '\.sh$'
+        exclude: '^\.agents/'

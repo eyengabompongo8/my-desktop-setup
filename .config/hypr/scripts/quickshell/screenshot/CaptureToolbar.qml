@@ -256,6 +256,11 @@ Item {
         }
 
         AnimWrap {
+            isShown: !rootWindow.isVideoMode; contentWidth: s(36)
+            ToolbarBtn { iconTxt: "󱄽"; onClicked: rootWindow.executeCapture(false, false, true) }
+        }
+
+        AnimWrap {
             isShown: true; contentWidth: s(2)
             Rectangle { width: s(2); height: s(16); anchors.verticalCenter: parent.verticalCenter; color: theme.surface0; radius: s(1) }
         }

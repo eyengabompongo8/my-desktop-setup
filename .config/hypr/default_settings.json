@@ -1,4 +1,3 @@
-
 {
   "uiScale": 1.0,
   "openGuideAtStartup": false,
@@ -580,6 +579,13 @@
     {
       "type": "bind",
       "mods": "$mainMod",
+      "key": "period",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/qs_manager.sh toggle emoji"
+    },
+    {
+      "type": "bind",
+      "mods": "$mainMod",
       "key": "I",
       "dispatcher": "exec",
       "command": "bash ~/.config/hypr/scripts/qs_manager.sh toggle settings"
@@ -667,6 +673,13 @@
       "key": "Print",
       "dispatcher": "exec",
       "command": "~/.config/hypr/scripts/screenshot.sh --full --edit"
+    },
+    {
+      "type": "bind",
+      "mods": "$mainMod SHIFT",
+      "key": "O",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/screenshot.sh --ocr"
     },
     {
       "type": "bindl",
@@ -817,6 +830,12 @@
     {
       "command": "hyprctl setcursor Bibata-Modern-Ice 20"
     }
-  ]
+  ],
+  "sfxEnabled": true,
+  "sfxVolume": 0.7,
+  "sfxPack": "default",
+  "sfxNotifications": true,
+  "sfxToggles": true,
+  "sfxScreenshots": true,
+  "sfxWarnings": true
 }
-

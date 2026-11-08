@@ -646,6 +646,130 @@ Item {
                 }
 
                 // ==========================================
+                // SOUND EFFECTS (SFX) CONTROL CARD
+                // ==========================================
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: window.s(54)
+                    radius: window.s(16)
+                    color: "#0dffffff"
+                    border.color: "#1affffff"
+                    border.width: 1
+                    opacity: introContent
+                    transform: Translate { y: window.s(20) * (1.0 - introContent) }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: window.s(16)
+                        anchors.rightMargin: window.s(16)
+                        spacing: window.s(12)
+
+                        // Mute/Unmute Toggle Button
+                        Rectangle {
+                            Layout.preferredWidth: window.s(36)
+                            Layout.preferredHeight: window.s(36)
+                            radius: window.s(10)
+                            color: SoundService.enabled ? Qt.alpha(window.tabColor, 0.2) : Qt.alpha(window.surface2, 0.4)
+                            border.color: SoundService.enabled ? Qt.alpha(window.tabColor, 0.4) : "transparent"
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: window.s(18)
+                                color: SoundService.enabled ? window.tabColor : window.subtext0
+                                text: SoundService.enabled ? "󰓎" : "󰖁"
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    SoundService.setEnabled(!SoundService.enabled);
+                                    if (SoundService.enabled) SoundService.playToggle();
+                                }
+                            }
+                        }
+
+                        // Label
+                        ColumnLayout {
+                            spacing: window.s(1)
+                            Text {
+                                font.family: "SF Pro Text"
+                                font.weight: Font.Bold
+                                font.pixelSize: window.s(13)
+                                color: window.text
+                                text: "Sound Effects"
+                            }
+                            Text {
+                                font.family: "SF Pro Text"
+                                font.pixelSize: window.s(11)
+                                color: window.subtext0
+                                text: SoundService.enabled ? "UI Feedback Active" : "SFX Muted"
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        // SFX Slider
+                        Item {
+                            Layout.preferredWidth: window.s(120)
+                            height: window.s(20)
+                            opacity: SoundService.enabled ? 1.0 : 0.4
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: window.s(10)
+                                color: "#0dffffff"
+                                border.color: "#1affffff"
+                                border.width: 1
+                                clip: true
+
+                                Rectangle {
+                                    height: parent.height
+                                    width: parent.width * SoundService.volume
+                                    radius: window.s(10)
+                                    gradient: Gradient {
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0.0; color: SoundService.enabled ? window.tabColor : window.surface2 }
+                                        GradientStop { position: 1.0; color: SoundService.enabled ? Qt.lighter(window.tabColor, 1.2) : window.surface2 }
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: SoundService.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onPressed: (mouse) => updateSfxVol(mouse.x)
+                                onPositionChanged: (mouse) => { if (pressed) updateSfxVol(mouse.x); }
+                                onReleased: {
+                                    if (SoundService.enabled) SoundService.playVolume();
+                                }
+
+                                function updateSfxVol(mx) {
+                                    if (!SoundService.enabled) return;
+                                    let pct = Math.max(0.0, Math.min(1.0, mx / width));
+                                    SoundService.setVolume(pct);
+                                }
+                            }
+                        }
+
+                        // Percentage Text
+                        Text {
+                            Layout.preferredWidth: window.s(35)
+                            font.family: "SF Pro Text"
+                            font.weight: Font.Bold
+                            font.pixelSize: window.s(12)
+                            color: window.subtext0
+                            text: Math.round(SoundService.volume * 100) + "%"
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+                }
+
+                // ==========================================
                 // LIST VIEW CONTENT
                 // ==========================================
                 Item {

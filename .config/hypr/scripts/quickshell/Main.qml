@@ -35,7 +35,7 @@ PanelWindow {
         }
     }
 
-    function switcherRelease(): void {
+    function switcherRelease() {
         if (masterWindow.currentActive !== "windowswitcher") return;
         let currentItem = widgetStack.currentItem;
         if (currentItem && typeof currentItem.activateSelected === "function") {
@@ -47,11 +47,11 @@ PanelWindow {
     IpcHandler {
         target: "main"
 
-        function forceReload(): void {
+        function forceReload() {
             Quickshell.reload(true)
         }
 
-        function switcherCycle(dir: string): void {
+        function switcherCycle(dir: string) {
             if (masterWindow.currentActive !== "windowswitcher") {
                 switchWidget("windowswitcher", dir);
                 let currentItem = widgetStack.currentItem;
@@ -79,11 +79,11 @@ PanelWindow {
             }
         }
 
-        function switcherRelease(): void {
+        function switcherRelease() {
             masterWindow.switcherRelease();
         }
 
-        function handleCommand(cmd: string, targetWidget: string, arg: string): void {
+        function handleCommand(cmd: string, targetWidget: string, arg: string) {
             cmd = cmd || "";
             targetWidget = targetWidget || "";
             arg = arg || "";

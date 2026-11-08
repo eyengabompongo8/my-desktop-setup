@@ -9,8 +9,9 @@ Item {
     property var barWindow
     property var state
     property var leftHideTimer
+    property alias appTracker: appTracker
 
-    readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.containsMouse || leftBoxDragArea.pressed
+    readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.pressed
 
     MatugenColors { id: mocha }
 
@@ -311,6 +312,22 @@ Item {
                     }
                 }
             }
+        }
+
+        // Divider between workspaces and app tracker
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: leftBox.barWindow.s(16)
+            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)
+            visible: appTracker.count > 0
+        }
+
+        // Running Application Tracker Pill
+        AppTrackerPill {
+            id: appTracker
+            barWindow: leftBox.barWindow
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 }

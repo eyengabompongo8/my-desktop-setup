@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  lint-and-validate:
+    name: Lint & Validate Dotfiles
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Lua
+        uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: "5.4"
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck jq qml6-tools
+          pip install ruff pyyaml
+
+      - name: Run Full Validation Suite
+        run: |
+          chmod +x scripts/check.sh install.sh
+          ./scripts/check.sh
+
+      - name: Test Installer Dry-Run
+        run: |
+          ./install.sh --dry-run
+          ./install.sh --sync --dry-run
+          ./install.sh --help

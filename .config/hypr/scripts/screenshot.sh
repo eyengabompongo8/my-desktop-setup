@@ -47,6 +47,7 @@ EDIT_MODE=false
 FULL_MODE=false
 RECORD_MODE=false
 SCAN_QR_MODE=false
+OCR_MODE=false
 GEOMETRY=""
 DESK_VOL="1.0"
 DESK_MUTE="false"
@@ -60,6 +61,7 @@ while [[ "$#" -gt 0 ]]; do
         --full) FULL_MODE=true; shift ;;
         --record) RECORD_MODE=true; shift ;;
         --scan-qr) SCAN_QR_MODE=true; shift ;;
+        --ocr) OCR_MODE=true; shift ;;
         --geometry) GEOMETRY="$2"; shift 2 ;;
         --desk-vol) DESK_VOL="$2"; shift 2 ;;
         --desk-mute) DESK_MUTE="$2"; shift 2 ;;
@@ -152,6 +154,53 @@ EOF
 fi
 
 # ---------------------------------------------------------
+# INSTANT OCR EXECUTION
+# ---------------------------------------------------------
+if [ "$OCR_MODE" = true ]; then
+    if ! command -v tesseract &> /dev/null; then
+        notify-send -u critical -a "Screen OCR" "Missing Tesseract" "Cannot perform OCR. Please install tesseract and tesseract-data-eng."
+        exit 1
+    fi
+
+    # Load user traineddata prefix if present
+    if [ -f "$(dirname "${BASH_SOURCE[0]}")/ocr_langs.sh" ]; then
+        source "$(dirname "${BASH_SOURCE[0]}")/ocr_langs.sh"
+        ocr_use_user_data 2>/dev/null || true
+    fi
+
+    TMP_IMG="/tmp/ocr_snap_$$.png"
+    if [ -n "$GEOMETRY" ]; then
+        grim -g "$GEOMETRY" "$TMP_IMG"
+    else
+        GEOM=$(slurp) || exit 0
+        grim -g "$GEOM" "$TMP_IMG"
+    fi
+
+    if [ ! -s "$TMP_IMG" ]; then
+        rm -f "$TMP_IMG"
+        exit 1
+    fi
+
+    # Detect available languages for tesseract
+    LANGS=$(tesseract --list-langs 2>/dev/null | tail -n +2 | grep -v '^osd$' | tr '\n' '+' | sed 's/+$//')
+    [ -z "$LANGS" ] && LANGS="eng"
+
+    OCR_BASE="/tmp/ocr_out_$$"
+    tesseract "$TMP_IMG" "$OCR_BASE" -l "$LANGS" 2>/dev/null
+    OCR_TEXT=$(cat "$OCR_BASE.txt" 2>/dev/null)
+    rm -f "$TMP_IMG" "$OCR_BASE"*
+
+    if [ -n "$(printf '%s' "$OCR_TEXT" | tr -d '[:space:]')" ]; then
+        printf '%s' "$OCR_TEXT" | wl-copy
+        PREVIEW=$(printf '%s' "${OCR_TEXT:0:200}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+        notify-send -a "Screen OCR" -i "edit-copy" "Text Copied to Clipboard" "$PREVIEW"
+    else
+        notify-send -a "Screen OCR" "No Text Detected" "Could not recognize any text in the selected area."
+    fi
+    exit 0
+fi
+
+# ---------------------------------------------------------
 # SMART TOGGLE: STOP RECORDING & CLEANUP VIRTUAL AUDIO
 # ---------------------------------------------------------
 if [ -f "$CACHE_DIR/rec_pid" ]; then
@@ -203,6 +252,7 @@ if [ -f "$CACHE_DIR/rec_pid" ]; then
 
     # 5. INSTANT UI CLEANUP
     rm -f "$CACHE_DIR/processing.lock"
+    bash "$HOME/.config/hypr/scripts/quickshell/sounds/play_sound.sh" disconnect &
     rm -f "$CACHE_DIR/rec_pid" "$CACHE_DIR/final_file"
     exit 0
 fi
@@ -354,6 +404,7 @@ else:
         echo "$REC_PID" > "$CACHE_DIR/rec_pid"
         echo "$VID_FILENAME" > "$CACHE_DIR/final_file"
 
+        bash "$HOME/.config/hypr/scripts/quickshell/sounds/play_sound.sh" connect &
         notify-send -a "Screen Recorder" -i "video-x-generic" "⏺ Recording Started" "Press your screenshot shortcut again to stop."
         exit 0
     fi
@@ -369,6 +420,7 @@ else:
     fi
 
     if [ -s "$FILENAME" ]; then
+        bash "$HOME/.config/hypr/scripts/quickshell/sounds/play_sound.sh" screenshot &
         (
             ACTION=$(notify-send -a "Screenshot" -i "$FILENAME" -A "default=Open Folder" "Screenshot Saved" "File: Screenshot_$time.png\nFolder: $SAVE_DIR")
             if [ "$ACTION" = "default" ]; then

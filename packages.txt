@@ -108,3 +108,7 @@ gnome-music
 loupe
 showtime
 zbar
+
+# --- OCR / Text Recognition ---
+tesseract
+tesseract-data-eng

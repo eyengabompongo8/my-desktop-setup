@@ -7,6 +7,7 @@ DOTS_VERSION="2.0.0"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_CONFIG_DIR="$HOME/.config"
 BACKUP_DIR="$HOME/.config-backup-$(date +%Y%m%d_%H%M%S)"
+DRY_RUN=false
 
 # Terminal UI Colors & Styling
 RESET="\e[0m"
@@ -44,6 +45,10 @@ draw_header() {
   printf " ${BOLD}User:${RESET}     %-16s ${BOLD}OS:${RESET}  %s\n" "$USER_NAME" "$OS_NAME"
   printf " ${BOLD}CPU:${RESET}      %s\n" "$CPU_INFO"
   printf " ${BOLD}GPU:${RESET}      %s (${C_YELLOW}%s${RESET})\n" "$GPU_INFO" "$GPU_VENDOR"
+  if [ "$DRY_RUN" = true ]; then
+    printf "${C_BLUE}-----------------------------------------------------------------${RESET}\n"
+    printf " ${BOLD}${C_YELLOW}MODE:${RESET}     DRY RUN (Simulation only, no system changes applied)\n"
+  fi
   printf "${C_BLUE}=================================================================${RESET}\n\n"
 }
 
@@ -68,6 +73,10 @@ detect_pkg_manager() {
 
 enable_multilib() {
   if ! grep -q "^\[multilib\]" /etc/pacman.conf; then
+    if [ "$DRY_RUN" = true ]; then
+      log_ok "[DRY RUN] Would enable multilib repository in /etc/pacman.conf"
+      return 0
+    fi
     log_info "Enabling multilib repository in /etc/pacman.conf..."
     sudo sed -i '/^#\[multilib\]/{s/^#//;n;s/^#//}' /etc/pacman.conf
     sudo pacman -Sy --noconfirm >/dev/null 2>&1
@@ -77,6 +86,10 @@ enable_multilib() {
 
 ensure_aur_helper() {
   if ! command -v yay &>/dev/null && ! command -v paru &>/dev/null; then
+    if [ "$DRY_RUN" = true ]; then
+      log_ok "[DRY RUN] Would build and install 'yay' AUR helper"
+      return 0
+    fi
     log_info "Installing 'yay' AUR helper..."
     sudo pacman -S --noconfirm --needed base-devel git >/dev/null 2>&1
     git clone https://aur.archlinux.org/yay-bin.git /tmp/yay-bin >/dev/null 2>&1
@@ -118,6 +131,13 @@ install_packages() {
   fi
 
   log_info "Found ${#missing[@]} missing packages out of ${#pkgs[@]} total"
+  if [ "$DRY_RUN" = true ]; then
+    for pkg in "${missing[@]}"; do
+      printf "  -> [DRY RUN] Would install %-25s ${C_YELLOW}[ SIMULATED ]${RESET}\n" "$pkg"
+    done
+    return 0
+  fi
+
   for pkg in "${missing[@]}"; do
     printf "  -> Installing %-32s " "$pkg"
     if $PKG_MGR "$pkg" >/dev/null 2>&1; then
@@ -133,6 +153,13 @@ install_packages() {
 # ------------------------------------------------------------------------------
 install_themes_and_fonts() {
   log_section "Installing WhiteSur Themes & Nerd Fonts"
+
+  if [ "$DRY_RUN" = true ]; then
+    log_ok "[DRY RUN] Would clone and install WhiteSur GTK & Icon themes"
+    log_ok "[DRY RUN] Would download and install Iosevka and SFMono Nerd Fonts"
+    log_ok "[DRY RUN] Would update system font cache"
+    return 0
+  fi
 
   # WhiteSur GTK Theme
   local theme_dir="/tmp/WhiteSur-gtk-theme"
@@ -204,6 +231,13 @@ install_themes_and_fonts() {
 setup_sddm() {
   log_section "Configuring SDDM Display Manager"
 
+  if [ "$DRY_RUN" = true ]; then
+    log_ok "[DRY RUN] Would disable conflicting display managers"
+    log_ok "[DRY RUN] Would copy SDDM matugen-minimal theme to /usr/share/sddm/themes/"
+    log_ok "[DRY RUN] Would write /etc/sddm.conf.d/10-wayland-matugen.conf and enable sddm.service"
+    return 0
+  fi
+
   # Disable conflicting DMs if present
   local dms=("lightdm" "gdm" "gdm3" "lxdm" "ly")
   for dm in "${dms[@]}"; do
@@ -272,6 +306,22 @@ deploy_repo() {
 # ------------------------------------------------------------------------------
 deploy_dotfiles() {
   log_section "Deploying Dotfiles to ~/.config & ~/.local"
+
+  if [ "$DRY_RUN" = true ]; then
+    [ -f "$TARGET_CONFIG_DIR/hypr/settings.json" ] && log_ok "[DRY RUN] Would backup hypr/settings.json to $BACKUP_DIR"
+    local config_folders=("btop" "darkman" "fastfetch" "fontconfig" "hypr" "kitty" "matugen" "sddm")
+    for folder in "${config_folders[@]}"; do
+      if [ -d "$REPO_DIR/.config/$folder" ]; then
+        log_ok "[DRY RUN] Would deploy ~/.config/$folder"
+      fi
+    done
+    log_ok "[DRY RUN] Would sync external repositories (LazyVim, Yazi)"
+    log_ok "[DRY RUN] Would deploy ~/.local hierarchy"
+    log_ok "[DRY RUN] Would deploy ~/.zshrc & ~/.p10k.zsh"
+    log_ok "[DRY RUN] Would initialize settings and compile Hyprland Lua templates"
+    log_ok "[DRY RUN] Would deploy Hyprland AI skills"
+    return 0
+  fi
 
   mkdir -p "$TARGET_CONFIG_DIR" "$HOME/.local/bin" "$HOME/.local/share"
 
@@ -371,6 +421,13 @@ deploy_skills() {
 configure_services() {
   log_section "Enabling System Services & User Daemons"
 
+  if [ "$DRY_RUN" = true ]; then
+    log_ok "[DRY RUN] Would configure GTK & Qt appearance (prefer-dark, WhiteSur-Dark)"
+    log_ok "[DRY RUN] Would enable user daemons (pipewire, wireplumber, darkman)"
+    log_ok "[DRY RUN] Would enable system services (NetworkManager, power-profiles-daemon)"
+    return 0
+  fi
+
   # GTK & Qt appearance
   gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
   gsettings set org.gnome.desktop.interface gtk-theme 'WhiteSur-Dark' 2>/dev/null || true
@@ -391,20 +448,28 @@ configure_services() {
 # Execution Modes & Interactive Menu
 # ------------------------------------------------------------------------------
 run_full() {
-  sudo -v
+  [ "$DRY_RUN" != true ] && sudo -v
   install_packages
   install_themes_and_fonts
   setup_sddm
   deploy_dotfiles
   configure_services
   log_section "Installation Complete!"
-  printf " ${C_GREEN}Your desktop environment is fully configured and ready.${RESET}\n\n"
+  if [ "$DRY_RUN" = true ]; then
+    printf " ${C_YELLOW}Dry run complete: no changes were applied to your system.${RESET}\n\n"
+  else
+    printf " ${C_GREEN}Your desktop environment is fully configured and ready.${RESET}\n\n"
+  fi
 }
 
 run_sync() {
   deploy_dotfiles
   log_section "Sync Complete!"
-  printf " ${C_GREEN}Configurations cleanly synchronized to ~/.config and compiled.${RESET}\n\n"
+  if [ "$DRY_RUN" = true ]; then
+    printf " ${C_YELLOW}Dry run complete: simulated sync of configurations.${RESET}\n\n"
+  else
+    printf " ${C_GREEN}Configurations cleanly synchronized to ~/.config and compiled.${RESET}\n\n"
+  fi
 }
 
 interactive_menu() {
@@ -446,9 +511,9 @@ interactive_menu() {
   case "$choice" in
     *"1."* | "1") run_full ;;
     *"2."* | "2") run_sync ;;
-    *"3."* | "3") sudo -v; install_packages ;;
-    *"4."* | "4") sudo -v; install_themes_and_fonts ;;
-    *"5."* | "5") sudo -v; setup_sddm ;;
+    *"3."* | "3") [ "$DRY_RUN" != true ] && sudo -v; install_packages ;;
+    *"4."* | "4") [ "$DRY_RUN" != true ] && sudo -v; install_themes_and_fonts ;;
+    *"5."* | "5") [ "$DRY_RUN" != true ] && sudo -v; setup_sddm ;;
     *) log_info "Exiting."; exit 0 ;;
   esac
 }
@@ -456,32 +521,68 @@ interactive_menu() {
 # ------------------------------------------------------------------------------
 # Entrypoint & CLI Argument Parser
 # ------------------------------------------------------------------------------
-case "${1:-}" in
-  --all | -a)
+ACTION=""
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run | -n)
+      DRY_RUN=true
+      ;;
+    --all | -a)
+      ACTION="all"
+      ;;
+    --sync | -s | --skip-pkgs)
+      ACTION="sync"
+      ;;
+    --pkgs | -p)
+      ACTION="pkgs"
+      ;;
+    --themes | -t)
+      ACTION="themes"
+      ;;
+    --sddm)
+      ACTION="sddm"
+      ;;
+    --help | -h)
+      ACTION="help"
+      ;;
+  esac
+done
+
+if [ -z "$ACTION" ]; then
+  if [ "$DRY_RUN" = true ]; then
+    ACTION="all"
+  else
+    interactive_menu
+    exit 0
+  fi
+fi
+
+case "$ACTION" in
+  all)
     draw_header
     run_full
     ;;
-  --sync | -s | --skip-pkgs)
+  sync)
     draw_header
     run_sync
     ;;
-  --pkgs | -p)
+  pkgs)
     draw_header
-    sudo -v
+    [ "$DRY_RUN" != true ] && sudo -v
     install_packages
     ;;
-  --themes | -t)
+  themes)
     draw_header
-    sudo -v
+    [ "$DRY_RUN" != true ] && sudo -v
     install_themes_and_fonts
     ;;
-  --sddm)
+  sddm)
     draw_header
-    sudo -v
+    [ "$DRY_RUN" != true ] && sudo -v
     setup_sddm
     ;;
-  --help | -h)
-    printf "Usage: ./install.sh [OPTION]\n\n"
+  help)
+    printf "Usage: ./install.sh [OPTION] [--dry-run|-n]\n\n"
     printf "Options:\n"
     printf "  (none)              Launch interactive menu\n"
     printf "  --all, -a           Run complete installation non-interactively\n"
@@ -490,9 +591,7 @@ case "${1:-}" in
     printf "  --pkgs, -p          Install packages from packages.txt only\n"
     printf "  --themes, -t        Install WhiteSur themes and Nerd Fonts only\n"
     printf "  --sddm              Configure SDDM matugen-minimal theme only\n"
+    printf "  --dry-run, -n       Simulate actions without modifying files or system\n"
     printf "  --help, -h          Show this help message\n"
-    ;;
-  *)
-    interactive_menu
     ;;
 esac

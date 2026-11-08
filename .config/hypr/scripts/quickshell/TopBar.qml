@@ -99,25 +99,25 @@ Variants {
                 function toggleUpdate() {
                     barWindow.forceUpdateShow = !barWindow.forceUpdateShow
                 }
-                function toggleBar(): void {
+                function toggleBar() {
                     barWindow.isBarHidden = !barWindow.isBarHidden;
                 }
-                function hideBar(): void {
+                function hideBar() {
                     barWindow.isBarHidden = true;
                 }
-                function showBar(): void {
+                function showBar() {
                     barWindow.isBarHidden = false;
                 }
-                function cancelCenterClose(): void {
+                function cancelCenterClose() {
                     barWindow.centerHoverCloseTimer.stop();
                 }
-                function handleActionLatest(): void {
+                function handleActionLatest() {
                     NotificationService.activateLatestNotification();
                 }
-                function invokeNotificationAction(uid: int, actionId: string): void {
+                function invokeNotificationAction(uid: int, actionId: string) {
                     NotificationService.invokeAction(uid, actionId);
                 }
-                function handleRightPanel(cmd: string, widget: string): void {
+                function handleRightPanel(cmd: string, widget: string) {
                     if (cmd === "close" || widget === "") {
                         barWindow.rightPanelWidget = "";
                         return;
@@ -254,6 +254,12 @@ Variants {
 
             property real panelDynamicHeight: 0
             property real panelDynamicWidth: 0
+
+            property bool appTrackerPreviewActive: false
+            property real appTrackerPreviewX: 0
+            property real appTrackerPreviewY: 0
+            property real appTrackerPreviewW: 0
+            property real appTrackerPreviewH: 0
 
             function getRightPanelTargetWidth(widget) {
                 switch (widget) {
@@ -411,6 +417,14 @@ Variants {
                         ? (rightBox.height + barWindow.s(10)) : 0
                 }
 
+                // 2b. Expanded Left Dynamic Island / App Tracker Preview Card area
+                Region {
+                    x: barWindow.appTrackerPreviewActive ? Math.max(0, barWindow.appTrackerPreviewX - barWindow.s(10)) : 0
+                    y: 0
+                    width: barWindow.appTrackerPreviewActive ? (barWindow.appTrackerPreviewW + barWindow.s(20)) : 0
+                    height: barWindow.appTrackerPreviewActive ? (barWindow.appTrackerPreviewY + barWindow.appTrackerPreviewH + barWindow.s(10)) : 0
+                }
+
                 // 3. Fullscreen outside click catcher ONLY when an interactive panel widget is open
                 Region {
                     x: 0; y: 0
@@ -480,18 +494,19 @@ Variants {
 
             function isLeftHovered() {
                 return (typeof leftBox !== "undefined" && leftBox && leftBox.isContentHovered) ||
-                       (typeof leftEdgeTrigger !== "undefined" && leftEdgeTrigger.containsMouse);
+                       (!barWindow.isLeftRevealed && typeof leftEdgeTrigger !== "undefined" && leftEdgeTrigger.containsMouse) ||
+                       barWindow.appTrackerPreviewActive;
             }
 
             function isCenterHovered() {
                 return barWindow.isCenterPillHovered ||
-                       (typeof centerEdgeTrigger !== "undefined" && centerEdgeTrigger.containsMouse);
+                       (!barWindow.isCenterRevealed && typeof centerEdgeTrigger !== "undefined" && centerEdgeTrigger.containsMouse);
             }
 
             function isRightHovered() {
                 return (typeof rightHoverTracker !== "undefined" && rightHoverTracker.hovered) ||
-                       (typeof rightEdgeTrigger !== "undefined" && rightEdgeTrigger.containsMouse) ||
-                       (typeof rightBoxDragArea !== "undefined" && (rightBoxDragArea.containsMouse || rightBoxDragArea.pressed));
+                       (!barWindow.isRightRevealed && typeof rightEdgeTrigger !== "undefined" && rightEdgeTrigger.containsMouse) ||
+                       (typeof rightBoxDragArea !== "undefined" && rightBoxDragArea.pressed);
             }
 
             function kickLeftTimer() {
@@ -545,6 +560,39 @@ Variants {
                 }
             }
 
+            function scheduleFullscreenHide() {
+                barWindow.kickLeftTimer();
+                barWindow.kickCenterTimer();
+                barWindow.kickRightTimer();
+                if (typeof leftBox !== "undefined" && leftBox && leftBox.appTracker) {
+                    leftBox.appTracker.scheduleHidePreview();
+                }
+            }
+
+            Connections {
+                target: (typeof Hyprland !== "undefined") ? Hyprland : null
+
+                function onActiveToplevelChanged() {
+                    if (barWindow.isBarEffectiveFullscreen) {
+                        barWindow.scheduleFullscreenHide();
+                    }
+                }
+                function onFocusedWorkspaceChanged() {
+                    if (barWindow.isBarEffectiveFullscreen) {
+                        barWindow.scheduleFullscreenHide();
+                    }
+                }
+                function onRawEvent(event) {
+                    if (!event || !event.name) return;
+                    let n = event.name;
+                    if (n === "activewindow" || n === "activewindowv2" || n === "workspace") {
+                        if (barWindow.isBarEffectiveFullscreen) {
+                            barWindow.scheduleFullscreenHide();
+                        }
+                    }
+                }
+            }
+
             Timer { id: leftShowTimer; interval: 0; onTriggered: barWindow.isLeftRevealed = true }
             Timer { id: centerShowTimer; interval: 0; onTriggered: barWindow.isCenterRevealed = true }
             Timer { id: rightShowTimer; interval: 0; onTriggered: barWindow.isRightRevealed = true }
@@ -554,7 +602,7 @@ Variants {
                 interval: barWindow.useLeftGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (barWindow.isLeftHovered() || barWindow.isLeftWidgetOpen) {
-                        if (barWindow.isBarEffectiveFullscreen && !barWindow.isLeftHovered() && barWindow.isLeftWidgetOpen) {
+                        if (barWindow.isBarEffectiveFullscreen) {
                             leftHideTimer.interval = 400;
                             leftHideTimer.restart();
                         }
@@ -569,7 +617,7 @@ Variants {
                 interval: barWindow.useCenterGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (barWindow.isCenterHovered() || barWindow.isCenterWidgetOpen) {
-                        if (barWindow.isBarEffectiveFullscreen && !barWindow.isCenterHovered() && barWindow.isCenterWidgetOpen) {
+                        if (barWindow.isBarEffectiveFullscreen) {
                             centerHideTimer.interval = 400;
                             centerHideTimer.restart();
                         }
@@ -584,7 +632,7 @@ Variants {
                 interval: barWindow.useRightGraceTimer ? 3000 : 800
                 onTriggered: {
                     if (barWindow.isRightHovered() || barWindow.isRightWidgetOpen) {
-                        if (barWindow.isBarEffectiveFullscreen && !barWindow.isRightHovered() && barWindow.isRightWidgetOpen) {
+                        if (barWindow.isBarEffectiveFullscreen) {
                             rightHideTimer.interval = 400;
                             rightHideTimer.restart();
                         }
