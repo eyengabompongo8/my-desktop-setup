@@ -938,7 +938,13 @@ Variants {
                     z: -100
                     enabled: barWindow.rightPanelWidget !== ""
                     acceptedButtons: Qt.LeftButton
-                    onClicked: barWindow.rightPanelWidget = ""
+                    onClicked: mouse => {
+                        let p = rightBox.mapFromItem(barWindow.contentItem, mouse.x, mouse.y);
+                        if (p.x >= 0 && p.x <= rightBox.width && p.y >= 0 && p.y <= rightBox.height) {
+                            return;
+                        }
+                        barWindow.rightPanelWidget = "";
+                    }
                 }
             }
         }
