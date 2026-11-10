@@ -17,6 +17,7 @@ Variants {
         PanelWindow {
             id: barWindow
             property bool pendingReload: false
+            property alias centerHoverCloseTimer: centerHoverCloseTimer
 
             Caching { id: paths }
 
@@ -111,6 +112,15 @@ Variants {
                 function cancelCenterClose() {
                     barWindow.centerHoverCloseTimer.stop();
                 }
+                function setWidgetHovered(hovered: bool) {
+                    if (hovered) {
+                        barWindow.centerHoverCloseTimer.stop();
+                    } else {
+                        if (!barWindow.isCenterPillHovered && barWindow.activeCenterHoverWidget !== "") {
+                            barWindow.centerHoverCloseTimer.restart();
+                        }
+                    }
+                }
                 function handleActionLatest() {
                     NotificationService.activateLatestNotification();
                 }
@@ -165,7 +175,7 @@ Variants {
 
             Timer {
                 id: centerHoverCloseTimer
-                interval: 400
+                interval: 500
                 repeat: false
                 onTriggered: {
                     if (!barWindow.isCenterPillHovered) {
