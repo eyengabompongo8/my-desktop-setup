@@ -25,6 +25,17 @@ Item {
 
     MatugenColors { id: mocha }
 
+    function getPlayerIcon(source, playerName) {
+        var s = (source || playerName || "").toLowerCase();
+        if (s.indexOf("spotify") !== -1) return "󰓇";
+        if (s.indexOf("firefox") !== -1 || s.indexOf("librewolf") !== -1 || s.indexOf("waterfox") !== -1) return "󰈹";
+        if (s.indexOf("chrome") !== -1 || s.indexOf("chromium") !== -1 || s.indexOf("brave") !== -1 || s.indexOf("edge") !== -1) return "󰊯";
+        if (s.indexOf("mpv") !== -1 || s.indexOf("celluloid") !== -1 || s.indexOf("vlc") !== -1) return "󰕼";
+        if (s.indexOf("amberol") !== -1 || s.indexOf("rhythmbox") !== -1 || s.indexOf("audacious") !== -1 || s.indexOf("music") !== -1) return "󰎆";
+        if (s.indexOf("discord") !== -1 || s.indexOf("vesktop") !== -1) return "󰙯";
+        return "󰎈";
+    }
+
     readonly property real targetHeight: (centerBox.barWindow.isCenterHidden || !showLayout) ? 0 : centerBox.barWindow.barHeight
     property real animHeight: targetHeight
     Behavior on animHeight {
@@ -143,13 +154,26 @@ Item {
                     Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
 
                     Item {
+                        id: mediaThumbWrapper
                         width: centerBox.barWindow.s(28); height: centerBox.barWindow.s(28)
 
-                        // Base placeholder background
+                        readonly property bool hasRealArt: Boolean(centerBox.state && centerBox.state.displayArtUrl && centerBox.state.displayArtUrl !== "" && !String(centerBox.state.displayArtUrl).endsWith("placeholder_blank.png"))
+
+                        // Base placeholder background & default player icon
                         Rectangle {
                             anchors.fill: parent
                             radius: centerBox.barWindow.s(8)
-                            color: mocha.surface1
+                            color: mediaThumbWrapper.hasRealArt ? mocha.surface1 : Qt.rgba(mocha.blue.r, mocha.blue.g, mocha.blue.b, 0.15)
+                            clip: true
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: centerBox.getPlayerIcon(centerBox.state ? (centerBox.state.displaySource || (centerBox.state.musicData && centerBox.state.musicData.source) || "") : "", centerBox.state ? (centerBox.state.displayPlayerName || (centerBox.state.musicData && centerBox.state.musicData.playerName) || "") : "")
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: centerBox.barWindow.s(16)
+                                color: (centerBox.state && centerBox.state.musicData.status === "Playing") ? mocha.blue : mocha.subtext0
+                                visible: !mediaThumbWrapper.hasRealArt
+                            }
                         }
 
                         // Rounded Mask for art & tint
@@ -170,7 +194,7 @@ Item {
 
                             Image {
                                 anchors.fill: parent
-                                source: (centerBox.state && centerBox.state.displayArtUrl) || ""
+                                source: mediaThumbWrapper.hasRealArt ? centerBox.state.displayArtUrl : ""
                                 fillMode: Image.PreserveAspectCrop
                             }
 
@@ -186,7 +210,7 @@ Item {
                             source: mediaArtContent
                             maskEnabled: true
                             maskSource: mediaArtMask
-                            opacity: (centerBox.state && centerBox.state.displayArtUrl && centerBox.state.displayArtUrl !== "") ? 1.0 : 0.0
+                            opacity: (mediaThumbWrapper.hasRealArt && centerBox.state && centerBox.state.displayArtUrl && centerBox.state.displayArtUrl !== "") ? 1.0 : 0.0
                         }
 
                         // Border overlay with matching corner radius

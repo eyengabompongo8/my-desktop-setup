@@ -65,17 +65,26 @@ Item {
         property int activeIndex: 0
     }
 
-    property var musicData: ({ "status": "Stopped", "title": "", "artUrl": "", "timeStr": "" })
+    property var musicData: ({ "status": "Stopped", "title": "", "artUrl": "", "timeStr": "", "source": "", "playerName": "" })
 
     property string displayTitle: ""
     property string displayTime: ""
     property string displayArtUrl: ""
+    property string displaySource: ""
+    property string displayPlayerName: ""
+
+    property int artRetryCount: 0
 
     onMusicDataChanged: {
         if (musicData && musicData.status !== "Stopped" && musicData.title !== "") {
+            if (displayTitle !== musicData.title) {
+                artRetryCount = 0;
+            }
             displayTitle = musicData.title;
             displayTime = musicData.timeStr;
             displayArtUrl = musicData.artUrl;
+            displaySource = musicData.source || "";
+            displayPlayerName = musicData.playerName || "";
         }
     }
 
@@ -348,10 +357,11 @@ Item {
 
     Timer {
         id: artRetryTimer
-        interval: 500
+        interval: 1000
         repeat: true
-        running: state.displayArtUrl && state.displayArtUrl.indexOf("placeholder_blank.png") !== -1
+        running: state.artRetryCount < 3 && state.displayArtUrl && state.displayArtUrl.indexOf("placeholder_blank.png") !== -1
         onTriggered: {
+            state.artRetryCount++;
             musicForceRefresh.running = false;
             musicForceRefresh.running = true;
         }
