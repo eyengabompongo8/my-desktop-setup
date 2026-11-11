@@ -42,6 +42,9 @@ playerctl
 easyeffects
 lsp-plugins
 ffmpeg
+mpv
+mpv-mpris
+yt-dlp
 
 # --- Display, Theming & UI ---
 quickshell
