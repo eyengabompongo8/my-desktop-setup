@@ -118,6 +118,40 @@ function buildSideIsland(pillWidth, pillHeight, effectiveEar, effectiveCorner, t
     return { fill: fill, stroke: stroke };
 }
 
+function buildTierTransition(xTop, xBottom, yJunction, rCorner, rEar, prevY, nextY) {
+    let dx = xBottom - xTop;
+    let W = Math.abs(dx);
+    if (W < 1.0) {
+        return line(xTop, yJunction);
+    }
+
+    let availTop = Math.max(1.0, yJunction - prevY);
+    let availBottom = Math.max(1.0, nextY - yJunction);
+
+    let maxRc = Math.min(rCorner, availTop);
+    let maxRe = Math.min(rEar, availBottom);
+
+    let scale = Math.min(1.0, W / (maxRc + maxRe));
+    let rc = maxRc * scale;
+    let re = maxRe * scale;
+
+    if (dx < 0) {
+        // Step to the left (lower tier is wider)
+        let midX = (W < (maxRc + maxRe)) ? (xTop - re) : (xBottom + rc);
+        return line(xTop, yJunction - re)
+            + arc(re, re, true, xTop - re, yJunction)
+            + line(midX, yJunction)
+            + arc(rc, rc, false, xBottom, yJunction + rc);
+    } else {
+        // Step to the right (lower tier is narrower)
+        let midX = (W < (maxRc + maxRe)) ? (xTop + rc) : (xBottom - re);
+        return line(xTop, yJunction - rc)
+            + arc(rc, rc, false, xTop + rc, yJunction)
+            + line(midX, yJunction)
+            + arc(re, re, true, xBottom, yJunction + re);
+    }
+}
+
 function buildLivingRightIsland(p) {
     if (p.currentBoxW <= 4 || (!p.isStandalone && p.topBarHeight <= 4) || (p.isStandalone && p.widgetHeight <= 4)) {
         return { fill: "", stroke: "" };
@@ -136,85 +170,50 @@ function buildLivingRightIsland(p) {
     let yWidgetBottom = p.yWidgetBottom;
     let yToastBottom = p.yToastBottom;
 
+    let hasWidget = p.widgetHeight > 4;
+    let hasToast = p.toastHeight > 4;
+
+    let wallPill = xPillLeft + re;
+    let wallWidget = xWidgetLeft + re;
+    let wallToast = xToastLeft + re;
+
     let startX = p.isStandalone ? xWidgetLeft : xPillLeft;
     let stroke = "M " + startX + " " + (-topExt) + line(startX, 0);
 
+    let currentWall, currentY;
+
     if (p.isStandalone) {
-        stroke += arc(re, re, true, xWidgetLeft + re, re)
-            + line(xWidgetLeft + re, yWidgetBottom - rb)
-            + arc(rb, rb, false, xWidgetLeft + re + rb, yWidgetBottom)
-            + line(xRight, yWidgetBottom)
-            + arc(re, re, true, xRight + re, yWidgetBottom + re)
-            + line(xRight + re + rightExt, yWidgetBottom + re);
-    } else if (p.isCollapsed) {
-        stroke += arc(re, re, true, xPillLeft + re, re)
-            + line(xPillLeft + re, topBarHeight - rb)
-            + arc(rb, rb, false, xPillLeft + re + rb, topBarHeight)
-            + line(xRight, topBarHeight)
-            + arc(re, re, true, xRight + re, topBarHeight + re)
-            + line(xRight + re + rightExt, topBarHeight + re);
-    } else if (p.isNarrower) {
-        let xWEdge = Math.min(xRight, Math.max(xPillLeft + re, xWidgetLeft + re));
-        let xWCorner = Math.min(xRight, Math.max(xPillLeft + re + rb, xWidgetLeft + re + rb));
-        stroke += arc(re, re, true, xPillLeft + re, re)
-            + line(xPillLeft + re, topBarHeight - rb)
-            + arc(rb, rb, false, xPillLeft + re + rb, topBarHeight)
-            + line(Math.min(xRight, Math.max(xPillLeft + re + rb, xWidgetLeft)), topBarHeight)
-            + arc(re, re, true, xWEdge, topBarHeight + re)
-            + line(xWEdge, Math.max(topBarHeight + re, yWidgetBottom - rb))
-            + arc(rb, rb, false, xWCorner, yWidgetBottom)
-            + line(xRight, yWidgetBottom)
-            + arc(re, re, true, xRight + re, yWidgetBottom + re)
-            + line(xRight + re + rightExt, yWidgetBottom + re);
-    } else if (p.isWider) {
-        stroke += arc(re, re, true, xPillLeft + re, re)
-            + line(xPillLeft + re, Math.max(re, topBarHeight - re))
-            + arc(re, re, true, xPillLeft, topBarHeight)
-            + line(xWidgetLeft + re + rb, topBarHeight)
-            + arc(rb, rb, false, xWidgetLeft + re, topBarHeight + rb)
-            + line(xWidgetLeft + re, Math.max(topBarHeight + rb, yWidgetBottom - rb))
-            + arc(rb, rb, false, xWidgetLeft + re + rb, yWidgetBottom)
-            + line(xRight, yWidgetBottom)
-            + arc(re, re, true, xRight + re, yWidgetBottom + re)
-            + line(xRight + re + rightExt, yWidgetBottom + re);
-    } else if (p.hasSteppedToastWide) {
-        let xTEdge = Math.min(xRight, Math.max(xWidgetLeft + re, xToastLeft + re));
-        let xTCorner = Math.min(xRight, Math.max(xWidgetLeft + re + rb, xToastLeft + re + rb));
-        stroke += arc(re, re, true, xPillLeft + re, re)
-            + line(xPillLeft + re, Math.max(re, topBarHeight - re))
-            + arc(re, re, true, xPillLeft, topBarHeight)
-            + line(xWidgetLeft + re + rb, topBarHeight)
-            + arc(rb, rb, false, xWidgetLeft + re, topBarHeight + rb)
-            + line(xWidgetLeft + re, Math.max(topBarHeight + rb, yWidgetBottom - rb))
-            + arc(rb, rb, false, xWidgetLeft + re + rb, yWidgetBottom)
-            + line(Math.min(xRight, Math.max(xWidgetLeft + re + rb, xToastLeft)), yWidgetBottom)
-            + arc(re, re, true, xTEdge, yWidgetBottom + re)
-            + line(xTEdge, Math.max(yWidgetBottom + re, yToastBottom - rb))
-            + arc(rb, rb, false, xTCorner, yToastBottom)
-            + line(xRight, yToastBottom)
-            + arc(re, re, true, xRight + re, yToastBottom + re)
-            + line(xRight + re + rightExt, yToastBottom + re);
+        stroke += arc(re, re, true, wallWidget, re);
+        currentWall = wallWidget;
+        currentY = yWidgetBottom;
+        if (hasToast) {
+            stroke += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, re, yToastBottom);
+            currentWall = wallToast;
+            currentY = yToastBottom;
+        }
+    } else if (!hasWidget && !hasToast) {
+        // Collapsed pill
+        stroke += arc(re, re, true, wallPill, re);
+        currentWall = wallPill;
+        currentY = topBarHeight;
     } else {
-        // hasSteppedToastNarrow
-        let xWEdge = Math.min(xRight, Math.max(xPillLeft + re, xWidgetLeft + re));
-        let xWCorner = Math.min(xRight, Math.max(xPillLeft + re + rb, xWidgetLeft + re + rb));
-        let xTEdge = Math.min(xRight, Math.max(xWidgetLeft + re, xToastLeft + re));
-        let xTCorner = Math.min(xRight, Math.max(xWidgetLeft + re + rb, xToastLeft + re + rb));
-        stroke += arc(re, re, true, xPillLeft + re, re)
-            + line(xPillLeft + re, topBarHeight - rb)
-            + arc(rb, rb, false, xPillLeft + re + rb, topBarHeight)
-            + line(Math.min(xRight, Math.max(xPillLeft + re + rb, xWidgetLeft)), topBarHeight)
-            + arc(re, re, true, xWEdge, topBarHeight + re)
-            + line(xWEdge, Math.max(topBarHeight + re, yWidgetBottom - rb))
-            + arc(rb, rb, false, xWCorner, yWidgetBottom)
-            + line(Math.min(xRight, Math.max(xWidgetLeft + re + rb, xToastLeft)), yWidgetBottom)
-            + arc(re, re, true, xTEdge, yWidgetBottom + re)
-            + line(xTEdge, Math.max(yWidgetBottom + re, yToastBottom - rb))
-            + arc(rb, rb, false, xTCorner, yToastBottom)
-            + line(xRight, yToastBottom)
-            + arc(re, re, true, xRight + re, yToastBottom + re)
-            + line(xRight + re + rightExt, yToastBottom + re);
+        // TopBar + Widget (and optional Toast)
+        stroke += arc(re, re, true, wallPill, re);
+        stroke += buildTierTransition(wallPill, wallWidget, topBarHeight, rb, re, re, yWidgetBottom);
+        currentWall = wallWidget;
+        currentY = yWidgetBottom;
+        if (hasToast) {
+            stroke += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, topBarHeight, yToastBottom);
+            currentWall = wallToast;
+            currentY = yToastBottom;
+        }
     }
+
+    stroke += line(currentWall, currentY - rb)
+        + arc(rb, rb, false, currentWall + rb, currentY)
+        + line(xRight, currentY)
+        + arc(re, re, true, xRight + re, currentY + re)
+        + line(xRight + re + rightExt, currentY + re);
 
     let fill = stroke
         + line(xRight + re + rightExt, -topExt)
