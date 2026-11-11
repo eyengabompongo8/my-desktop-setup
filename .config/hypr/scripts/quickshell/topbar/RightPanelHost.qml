@@ -50,6 +50,12 @@ Item {
         scale: 0.94 + 0.06 * opacity
         transformOrigin: Item.TopRight
 
+        // Consume background clicks so they do not leak through to the outside-dismiss MouseArea
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        }
+
         Loader {
             id: panelWidgetLoader
             anchors.fill: parent

@@ -76,8 +76,9 @@ Item {
         onHoveredChanged: {
             if (hovered) {
                 autoCloseGraceTimer.stop();
-                Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "topbar", "cancelCenterClose", ""]);
+                Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "topbar", "setWidgetHovered", "true"]);
             } else {
+                Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "topbar", "setWidgetHovered", "false"]);
                 if (masterWindow.isVisible && (masterWindow.currentActive === "music" || masterWindow.currentActive === "calendar")) {
                     autoCloseGraceTimer.restart();
                 }
@@ -87,7 +88,7 @@ Item {
 
     Timer {
         id: autoCloseGraceTimer
-        interval: 400
+        interval: 500
         repeat: false
         onTriggered: {
             if (!mainMorphHoverTracker.hovered && masterWindow.isVisible && (masterWindow.currentActive === "music" || masterWindow.currentActive === "calendar")) {
