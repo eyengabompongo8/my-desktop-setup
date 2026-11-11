@@ -146,56 +146,6 @@ Item {
                     onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle guide"])
                 }
             }
-
-            Rectangle {
-                property bool isHovered: searchMouse.containsMouse
-                color: isHovered ? Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.6) : "transparent"
-                radius: leftBox.barWindow.s(10)
-                height: leftRow.pillHeight; width: leftBox.barWindow.s(32)
-
-                Behavior on color { ColorAnimation { duration: 200 } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰍉"
-                    font.family: "SF Pro "; font.pixelSize: leftBox.barWindow.s(20)
-                    color: mocha.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
-                    scale: parent.isHovered ? 1.15 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                }
-                MouseArea {
-                    id: searchMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle applauncher"])
-                }
-            }
-
-            Rectangle {
-                property bool isHovered: settingsMouse.containsMouse
-                color: isHovered ? Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.6) : "transparent"
-                radius: leftBox.barWindow.s(10)
-                height: leftRow.pillHeight; width: leftBox.barWindow.s(32)
-
-                Behavior on color { ColorAnimation { duration: 200 } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: ""
-                    font.family: "SF Pro "; font.pixelSize: leftBox.barWindow.s(20)
-                    color: mocha.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
-                    scale: parent.isHovered ? 1.15 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                }
-                MouseArea {
-                    id: settingsMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle settings"])
-                }
-            }
         }
 
         // Divider between tools and workspaces
@@ -204,7 +154,7 @@ Item {
             width: 1
             height: leftBox.barWindow.s(18)
             color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)
-            visible: leftBox.state && leftBox.state.workspacesModel.count > 0
+            visible: (leftBox.state && leftBox.state.showHelpIcon) && (leftBox.state && leftBox.state.workspacesModel.count > 0)
         }
 
         // Workspaces Sub-Container
