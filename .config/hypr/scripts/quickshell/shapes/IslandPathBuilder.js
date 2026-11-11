@@ -10,10 +10,14 @@ function line(x, y) {
 }
 
 function buildTopIsland(hasBottomLeftEar, hasBottomRightEar, pillWidth, pillHeight, earRadius, bottomRadius, topExtension, leftBezelExtension, rightBezelExtension) {
+    if (pillHeight <= 4 || pillWidth <= 4) {
+        return { fill: "", stroke: "" };
+    }
+
     let w = pillWidth;
     let h = pillHeight;
-    let re = earRadius;
-    let rb = bottomRadius;
+    let re = (w < 2 * earRadius) ? Math.min(earRadius, Math.max(1, w / 2)) : earRadius;
+    let rb = (w < 2 * bottomRadius) ? Math.min(bottomRadius, Math.max(1, w / 2)) : bottomRadius;
     let topExt = topExtension;
     let leftExt = leftBezelExtension;
     let rightExt = rightBezelExtension;
@@ -115,8 +119,13 @@ function buildSideIsland(pillWidth, pillHeight, effectiveEar, effectiveCorner, t
 }
 
 function buildLivingRightIsland(p) {
-    let re = p.earRadius;
-    let rb = p.bottomRadius;
+    if (p.currentBoxW <= 4 || (!p.isStandalone && p.topBarHeight <= 4) || (p.isStandalone && p.widgetHeight <= 4)) {
+        return { fill: "", stroke: "" };
+    }
+
+    let pillW = p.isStandalone ? p.widgetWidth : p.pillWidth;
+    let re = (pillW < 2 * p.earRadius) ? Math.min(p.earRadius, Math.max(1, pillW / 2)) : p.earRadius;
+    let rb = (pillW < 2 * p.bottomRadius) ? Math.min(p.bottomRadius, Math.max(1, pillW / 2)) : p.bottomRadius;
     let topExt = p.topExtension;
     let rightExt = p.rightBezelExtension;
     let xRight = p.xRight;

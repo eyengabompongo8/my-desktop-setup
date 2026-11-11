@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 # GLOBAL VARS
 # -----------------------------------------------------------------------------
-echo "qs_manager called with args: $@" >> /tmp/hypr_qs_debug.log
+echo "qs_manager called with args: $*" >> /tmp/hypr_qs_debug.log
 SCRIPTS_DIR="$HOME/.config/hypr/scripts/quickshell"
 SHELL_QML_PATH="$SCRIPTS_DIR/Shell.qml"
 

@@ -25,7 +25,17 @@ Item {
 
     MatugenColors { id: mocha }
 
-    height: centerBox.barWindow.barHeight
+    readonly property real targetHeight: (centerBox.barWindow.isCenterHidden || !showLayout) ? 0 : centerBox.barWindow.barHeight
+    property real animHeight: targetHeight
+    Behavior on animHeight {
+        SpringAnimation {
+            spring: 3.6
+            damping: 0.32
+            epsilon: 0.25
+        }
+    }
+
+    height: animHeight
     width: centerRow.implicitWidth + centerBox.barWindow.s(28)
     Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutExpo } }
 
@@ -83,20 +93,10 @@ Item {
     Behavior on x { enabled: !centerBox.barWindow.isCenterHidden; NumberAnimation { duration: 400; easing.type: Easing.OutExpo } }
 
     property bool showLayout: false
-    opacity: centerBox.barWindow.isCenterHidden ? 0.0 : (showLayout ? 1 : 0)
-    scale: centerBox.barWindow.isCenterHidden ? 0.94 : 1.0
+    opacity: showLayout ? Math.max(0, Math.min(1.0, animHeight / centerBox.barWindow.s(30))) : 0.0
+    scale: 0.94 + 0.06 * opacity
     transformOrigin: Item.Top
-    Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutQuart } }
-    transform: Translate {
-        y: centerBox.barWindow.isCenterHidden ? -(centerBox.barWindow.barHeight + centerBox.barWindow.s(20)) : (centerBox.showLayout ? 0 : centerBox.barWindow.s(-30))
-        Behavior on y {
-            SpringAnimation {
-                spring: 3.8
-                damping: 0.32
-                epsilon: 0.25
-            }
-        }
-    }
+    visible: animHeight > 1
 
     Timer {
         running: centerBox.state && centerBox.state.isStartupReady
@@ -104,12 +104,17 @@ Item {
         onTriggered: centerBox.showLayout = true
     }
 
-    Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+    Item {
+        id: centerContentContainer
+        anchors.fill: parent
+        clip: true
 
-    Row {
-        id: centerRow
-        anchors.centerIn: parent
-        spacing: centerBox.barWindow.s(12)
+        Row {
+            id: centerRow
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            height: centerBox.barWindow.barHeight
+            spacing: centerBox.barWindow.s(12)
 
         // 1. Dynamic Media Section
         Row {
@@ -445,4 +450,5 @@ Item {
             }
         }
     }
+}
 }

@@ -15,9 +15,29 @@ Item {
 
     MatugenColors { id: mocha }
 
-    height: leftBox.barWindow.barHeight
-    width: leftRow.implicitWidth + leftBox.barWindow.s(22)
-    Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutExpo } }
+    readonly property real settledWidth: leftRow.implicitWidth + leftBox.barWindow.s(22)
+    readonly property real targetWidth: (leftBox.barWindow.isLeftHidden || !showLayout || leftBox.barWindow.isSettingsOpen) ? 0 : settledWidth
+    property real animWidth: targetWidth
+    Behavior on animWidth {
+        SpringAnimation {
+            spring: 3.4
+            damping: 0.30
+            epsilon: 0.25
+        }
+    }
+
+    readonly property real targetHeight: (leftBox.barWindow.isLeftHidden || !showLayout || leftBox.barWindow.isSettingsOpen) ? 0 : leftBox.barWindow.barHeight
+    property real animHeight: targetHeight
+    Behavior on animHeight {
+        SpringAnimation {
+            spring: 3.6
+            damping: 0.32
+            epsilon: 0.25
+        }
+    }
+
+    height: animHeight
+    width: animWidth
 
     HoverHandler {
         id: leftHoverTracker
@@ -62,31 +82,12 @@ Item {
 
     property bool showLayout: false
 
-    opacity: leftBox.barWindow.isLeftHidden ? 0.0 : ((showLayout && !leftBox.barWindow.isSettingsOpen) ? 1 : 0)
-    Behavior on opacity { NumberAnimation { duration: leftBox.barWindow.isLeftHidden ? 500 : 300; easing.type: Easing.OutCubic } }
-    scale: leftBox.barWindow.isLeftHidden ? 0.94 : 1.0
+    readonly property real progress: Math.min(animHeight / leftBox.barWindow.s(30), animWidth / leftBox.barWindow.s(60))
+    opacity: (showLayout && !leftBox.barWindow.isSettingsOpen) ? Math.max(0, Math.min(1.0, progress)) : 0.0
+    scale: 0.94 + 0.06 * opacity
     transformOrigin: Item.TopLeft
-    Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutQuart } }
-    enabled: !leftBox.barWindow.isSettingsOpen
-
-    property real targetX: (showLayout && !leftBox.barWindow.isSettingsOpen) ? 0 : leftBox.barWindow.s(-400)
-    x: targetX
-    Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
-
-    transform: Translate {
-        x: leftBox.barWindow.isLeftHidden ? -(leftBox.width + leftBox.barWindow.s(20)) : 0
-        y: leftBox.barWindow.isLeftHidden ? -(leftBox.barWindow.barHeight + leftBox.barWindow.s(20)) : (leftBox.showLayout ? 0 : leftBox.barWindow.s(-30))
-        Behavior on x {
-            NumberAnimation { duration: 320; easing.type: Easing.OutExpo }
-        }
-        Behavior on y {
-            SpringAnimation {
-                spring: 3.8
-                damping: 0.32
-                epsilon: 0.25
-            }
-        }
-    }
+    enabled: !leftBox.barWindow.isSettingsOpen && animHeight > 2 && animWidth > 2
+    visible: animHeight > 1 && animWidth > 1
 
     Timer {
         running: leftBox.state && leftBox.state.isStartupReady
@@ -94,14 +95,19 @@ Item {
         onTriggered: leftBox.showLayout = true
     }
 
-    Row {
-        id: leftRow
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: parent.left
-        anchors.leftMargin: leftBox.barWindow.s(10)
-        spacing: leftBox.barWindow.s(8)
+    Item {
+        id: leftContentContainer
+        anchors.fill: parent
+        clip: true
 
-        property int pillHeight: leftBox.barWindow.s(32)
+        Row {
+            id: leftRow
+            property int pillHeight: leftBox.barWindow.s(32)
+            anchors.top: parent.top
+            anchors.topMargin: (leftBox.barWindow.barHeight - pillHeight) / 2
+            anchors.left: parent.left
+            anchors.leftMargin: leftBox.barWindow.s(10)
+            spacing: leftBox.barWindow.s(8)
 
         // Tools Sub-Row
         Row {
@@ -330,4 +336,5 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
     }
+}
 }

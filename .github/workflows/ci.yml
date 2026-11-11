@@ -27,7 +27,8 @@ jobs:
       - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck jq qml6-tools
+          sudo apt-get install -y shellcheck jq qt6-declarative-dev-tools qt6-qmllint-plugins
+          echo "/usr/lib/qt6/bin" >> $GITHUB_PATH
           pip install ruff pyyaml
 
       - name: Run Full Validation Suite

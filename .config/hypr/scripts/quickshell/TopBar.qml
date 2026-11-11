@@ -453,24 +453,24 @@ Variants {
 
                 // 5. Fullscreen revealed islands (Left & Center)
                 Region {
-                    x: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen)) ? Math.max(0, leftBox.x - barWindow.s(10)) : 0
-                    y: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen)) ? 0 : 0
-                    width: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen)) ? (leftBox.width + barWindow.s(20)) : 0
-                    height: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen)) ? (barWindow.barHeight + barWindow.s(16)) : 0
+                    x: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen || (typeof leftBox !== "undefined" && leftBox && leftBox.animHeight > 1))) ? Math.max(0, leftBox.x - barWindow.s(10)) : 0
+                    y: 0
+                    width: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen || (typeof leftBox !== "undefined" && leftBox && leftBox.animHeight > 1))) ? (leftBox.width + barWindow.s(20)) : 0
+                    height: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen || (typeof leftBox !== "undefined" && leftBox && leftBox.animHeight > 1))) ? (barWindow.barHeight + barWindow.s(16)) : 0
                 }
                 Region {
-                    x: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen)) ? Math.max(0, centerBox.x - barWindow.s(10)) : 0
-                    y: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen)) ? 0 : 0
-                    width: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen)) ? (centerBox.width + barWindow.s(20)) : 0
-                    height: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen)) ? (barWindow.barHeight + barWindow.s(16)) : 0
+                    x: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen || (typeof centerBox !== "undefined" && centerBox && centerBox.animHeight > 1))) ? Math.max(0, centerBox.x - barWindow.s(10)) : 0
+                    y: 0
+                    width: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen || (typeof centerBox !== "undefined" && centerBox && centerBox.animHeight > 1))) ? (centerBox.width + barWindow.s(20)) : 0
+                    height: (barWindow.isBarEffectiveFullscreen && (barWindow.isCenterRevealed || barWindow.isCenterWidgetOpen || (typeof centerBox !== "undefined" && centerBox && centerBox.animHeight > 1))) ? (barWindow.barHeight + barWindow.s(16)) : 0
                 }
 
                 // 6. Fullscreen revealed right island (when status pill / panel is revealed)
                 Region {
-                    x: (barWindow.isBarEffectiveFullscreen && barWindow.isRightPillRevealed) ? Math.max(0, rightBox.x - barWindow.s(10)) : 0
+                    x: (barWindow.isBarEffectiveFullscreen && (barWindow.isRightPillRevealed || (typeof rightBox !== "undefined" && rightBox && (rightBox.effectiveTopBarHeight > 1 || rightBox.effectiveTopBarWidth > 1)))) ? Math.max(0, rightBox.x - barWindow.s(10)) : 0
                     y: 0
-                    width: (barWindow.isBarEffectiveFullscreen && barWindow.isRightPillRevealed) ? (rightBox.width + barWindow.s(20)) : 0
-                    height: (barWindow.isBarEffectiveFullscreen && barWindow.isRightPillRevealed)
+                    width: (barWindow.isBarEffectiveFullscreen && (barWindow.isRightPillRevealed || (typeof rightBox !== "undefined" && rightBox && (rightBox.effectiveTopBarHeight > 1 || rightBox.effectiveTopBarWidth > 1)))) ? (rightBox.width + barWindow.s(20)) : 0
+                    height: (barWindow.isBarEffectiveFullscreen && (barWindow.isRightPillRevealed || (typeof rightBox !== "undefined" && rightBox && (rightBox.effectiveTopBarHeight > 1 || rightBox.effectiveTopBarWidth > 1))))
                         ? (rightBox.height + barWindow.s(10))
                         : 0
                 }
@@ -727,7 +727,7 @@ Variants {
                     state: barState
                     centerHideTimer: centerHideTimer
                     centerHoverCloseTimer: centerHoverCloseTimer
-                    leftBound: leftBox.x + leftBox.width
+                    leftBound: leftBox.x + (typeof leftBox.settledWidth !== "undefined" ? leftBox.settledWidth : leftBox.width)
                     rightBound: parent.width - rightBox.basePillWidth
                 }
 
@@ -747,14 +747,28 @@ Variants {
                     readonly property real itemGap: barWindow.itemGap
                     readonly property real basePillWidth: sysLayout.implicitWidth + barWindow.s(22)
 
-                    property real effectiveTopBarHeight: barWindow.isRightPillHidden ? 0 : barWindow.barHeight
-                    Behavior on effectiveTopBarHeight { NumberAnimation { duration: 320; easing.type: Easing.OutExpo } }
+                    property real effectiveTopBarHeight: (barWindow.isRightPillHidden || !showLayout) ? 0 : barWindow.barHeight
+                    Behavior on effectiveTopBarHeight {
+                        SpringAnimation {
+                            spring: 3.6
+                            damping: 0.32
+                            epsilon: 0.25
+                        }
+                    }
+
+                    readonly property real targetTopBarWidth: (barWindow.isRightPillHidden || !showLayout) ? 0 : basePillWidth
+                    property real effectiveTopBarWidth: targetTopBarWidth
+                    Behavior on effectiveTopBarWidth {
+                        SpringAnimation {
+                            spring: 3.4
+                            damping: 0.30
+                            epsilon: 0.25
+                        }
+                    }
 
                     readonly property real currentPanelW: barWindow.animPanelWidth + 2 * padSide
                     readonly property real currentToastW: barWindow.animToastWidth + 2 * padSide
-                    readonly property real islandTargetW: barWindow.isRightPillHidden
-                        ? currentToastW
-                        : Math.max(basePillWidth, Math.max(barWindow.animPanelHeight > 2 ? currentPanelW : 0, barWindow.animToastHeight > 2 ? currentToastW : 0))
+                    readonly property real islandTargetW: Math.max(effectiveTopBarWidth, Math.max(barWindow.animPanelHeight > 2 ? currentPanelW : 0, barWindow.animToastHeight > 2 ? currentToastW : 0))
 
                     readonly property real currentPanelH: barWindow.animPanelHeight > 2 ? (barWindow.animPanelHeight + padTop + padBottom) : 0
                     readonly property real currentToastH: barWindow.animToastHeight > 2 ? (barWindow.animToastHeight + (barWindow.animPanelHeight > 2 ? (itemGap + padBottom) : (padTop + padBottom))) : 0
@@ -848,9 +862,9 @@ Variants {
                     // Single Continuous Living Dynamic Island Background
                     LivingRightIslandBackground {
                         overshootExtension: barWindow.s(40)
-                        pillWidth: barWindow.isRightPillHidden
-                            ? (barWindow.animPanelHeight > 2 ? (barWindow.animPanelWidth + 2 * rightBox.padSide) : (barWindow.animToastWidth + 2 * rightBox.padSide))
-                            : rightBox.basePillWidth
+                        pillWidth: (rightBox.effectiveTopBarWidth > 1)
+                            ? rightBox.effectiveTopBarWidth
+                            : (barWindow.animPanelHeight > 2 ? (barWindow.animPanelWidth + 2 * rightBox.padSide) : (barWindow.animToastWidth + 2 * rightBox.padSide))
                         topBarHeight: rightBox.effectiveTopBarHeight
                         widgetWidth: (barWindow.animPanelHeight > 2)
                             ? (barWindow.animPanelWidth + 2 * rightBox.padSide)
@@ -865,35 +879,21 @@ Variants {
                             ? (barWindow.animToastHeight + rightBox.itemGap + rightBox.padBottom)
                             : 0
                         isOpen: barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
-                        opacity: barWindow.isRightHidden ? 0.0 : (rightBox.showLayout ? 1.0 : 0.0)
+                        opacity: 1.0
                         earRadius: barWindow.s(14)
                         bottomRadius: barWindow.s(14)
                         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
                         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
                         strokeWidth: 1.2
-                        Behavior on opacity { NumberAnimation { duration: barWindow.isRightHidden ? 500 : 300; easing.type: Easing.OutCubic } }
                         Behavior on fillColor { ColorAnimation { duration: 200 } }
                         Behavior on strokeColor { ColorAnimation { duration: 200 } }
                     }
                     
-                    opacity: barWindow.isRightHidden ? 0.0 : (showLayout ? 1 : 0)
-                    scale: barWindow.isRightHidden ? 0.94 : 1.0
+                    readonly property real rightProgress: Math.min(effectiveTopBarHeight / barWindow.s(30), effectiveTopBarWidth / barWindow.s(60))
+                    opacity: showLayout ? Math.max(0, Math.min(1.0, (barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2) ? 1.0 : rightProgress)) : 0.0
+                    scale: 0.94 + 0.06 * opacity
                     transformOrigin: Item.TopRight
-                    Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutQuart } }
-                    transform: Translate {
-                        x: barWindow.isRightHidden ? (rightBox.width + barWindow.s(20)) : (rightBox.showLayout ? 0 : barWindow.s(400))
-                        y: barWindow.isRightHidden ? -(barWindow.barHeight + barWindow.s(20)) : (rightBox.showLayout ? 0 : barWindow.s(-30))
-                        Behavior on x {
-                            NumberAnimation { duration: 600; easing.type: Easing.OutExpo }
-                        }
-                        Behavior on y {
-                            SpringAnimation {
-                                spring: 3.8
-                                damping: 0.32
-                                epsilon: 0.25
-                            }
-                        }
-                    }
+                    visible: effectiveTopBarHeight > 1 || effectiveTopBarWidth > 1 || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
                     
                     Timer {
                         running: barWindow.isStartupReady
@@ -901,15 +901,22 @@ Variants {
                         onTriggered: rightBox.showLayout = true
                     }
 
-                    Behavior on opacity { NumberAnimation { duration: barWindow.isRightHidden ? 500 : 300; easing.type: Easing.OutCubic } }
+                    Item {
+                        id: statusRowContainer
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        width: rightBox.effectiveTopBarWidth
+                        height: rightBox.effectiveTopBarHeight
+                        clip: true
+                        visible: rightBox.effectiveTopBarHeight > 1 && rightBox.effectiveTopBarWidth > 1
 
-                    RightStatusRow {
-                        id: sysLayout
-                        barWindow: barWindow
-                        state: barState
-                        rightBox: rightBox
+                        RightStatusRow {
+                            id: sysLayout
+                            barWindow: barWindow
+                            state: barState
+                            rightBox: rightBox
+                        }
                     }
-
 
                     // Dropdown Widget Loader inside the living dynamic island
                     RightPanelHost {

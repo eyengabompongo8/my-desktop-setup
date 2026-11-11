@@ -18,24 +18,11 @@ Row {
     anchors.rightMargin: sysLayout.barWindow.s(11)
     spacing: sysLayout.barWindow.s(8)
 
-    opacity: sysLayout.barWindow.isRightPillHidden ? 0.0 : ((sysLayout.rightBox && sysLayout.rightBox.showLayout) ? 1 : 0)
+    readonly property real statusProgress: (sysLayout.rightBox && sysLayout.rightBox.showLayout)
+        ? Math.max(0, Math.min(1.0, Math.min(sysLayout.rightBox.effectiveTopBarHeight / sysLayout.barWindow.s(30), sysLayout.rightBox.effectiveTopBarWidth / sysLayout.barWindow.s(60))))
+        : 0.0
+    opacity: statusProgress
     visible: opacity > 0.01
-
-    transform: Translate {
-        x: sysLayout.barWindow.isRightPillHidden ? sysLayout.barWindow.s(100) : 0
-        y: sysLayout.barWindow.isRightPillHidden ? sysLayout.barWindow.s(-20) : 0
-        Behavior on x {
-            NumberAnimation { duration: 400; easing.type: Easing.OutExpo }
-        }
-        Behavior on y {
-            SpringAnimation {
-                spring: 3.8
-                damping: 0.32
-                epsilon: 0.25
-            }
-        }
-    }
-    Behavior on opacity { NumberAnimation { duration: sysLayout.barWindow.isRightPillHidden ? 500 : 250; easing.type: Easing.OutCubic } }
 
     // High Resource Usage Alert Pill (CPU, RAM, Disk I/O)
     Rectangle {

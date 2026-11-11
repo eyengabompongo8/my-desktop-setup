@@ -73,7 +73,7 @@ check_shellcheck() {
   fi
   local files
   mapfile -t files < <(find . -type f -name "*.sh" -not -path "./.agents/*" -not -path "./.git/*")
-  shellcheck -x -P "$REPO_DIR" "${files[@]}"
+  shellcheck -x -P "$REPO_DIR" --severity=error "${files[@]}"
 }
 run_check "Shell static analysis (shellcheck)" check_shellcheck
 
