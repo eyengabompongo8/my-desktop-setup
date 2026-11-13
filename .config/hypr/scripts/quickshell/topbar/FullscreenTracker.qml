@@ -30,6 +30,20 @@ Item {
         }
     }
 
+    Timer {
+        id: syncRetryTimer
+        interval: 50
+        repeat: false
+        onTriggered: tracker.fsTrigger++
+    }
+
+    Connections {
+        target: (typeof Hyprland !== "undefined" && Hyprland.toplevels) ? Hyprland.toplevels : null
+        function onValuesChanged() {
+            tracker.fsTrigger++;
+        }
+    }
+
     Connections {
         target: Hyprland
         function onRawEvent(event) {
@@ -55,11 +69,13 @@ Item {
                 tracker.fsTrigger++;
                 Hyprland.refreshMonitors();
                 Hyprland.refreshWorkspaces();
+                syncRetryTimer.restart();
             } else if (evName === "fullscreen" || evName === "changefloatingmode" || evName === "openwindow" || evName === "closewindow" || evName === "movewindow" || evName === "movewindowv2") {
                 tracker.fsTrigger++;
                 Hyprland.refreshMonitors();
                 Hyprland.refreshWorkspaces();
                 Hyprland.refreshToplevels();
+                syncRetryTimer.restart();
             }
         }
     }
@@ -68,18 +84,18 @@ Item {
         let _dep = fsTrigger;
         if (!hyprMon) return false;
 
+        let ipcSpecial = (hyprMon.lastIpcObject && hyprMon.lastIpcObject.specialWorkspace) ? hyprMon.lastIpcObject.specialWorkspace : null;
+        let ipcSpecialId = (ipcSpecial && typeof ipcSpecial.id === "number") ? ipcSpecial.id : 0;
+        let ipcSpecialName = (ipcSpecial && ipcSpecial.name) ? ipcSpecial.name : "";
         let isSpecialActive = (trackedSpecialWorkspaceId !== 0 || trackedSpecialWorkspaceName !== "") ||
-            (hyprMon.lastIpcObject && hyprMon.lastIpcObject.specialWorkspace &&
-             (hyprMon.lastIpcObject.specialWorkspace.id !== 0 || (hyprMon.lastIpcObject.specialWorkspace.name && hyprMon.lastIpcObject.specialWorkspace.name !== "")));
+            (ipcSpecialId !== 0 || ipcSpecialName !== "");
 
         let targetWsId = 0;
         let targetWsName = "";
 
         if (isSpecialActive) {
-            targetWsId = trackedSpecialWorkspaceId !== 0 ? trackedSpecialWorkspaceId :
-                (hyprMon.lastIpcObject && hyprMon.lastIpcObject.specialWorkspace ? (hyprMon.lastIpcObject.specialWorkspace.id || 0) : 0);
-            targetWsName = trackedSpecialWorkspaceName !== "" ? trackedSpecialWorkspaceName :
-                (hyprMon.lastIpcObject && hyprMon.lastIpcObject.specialWorkspace ? (hyprMon.lastIpcObject.specialWorkspace.name || "") : "");
+            targetWsId = trackedSpecialWorkspaceId !== 0 ? trackedSpecialWorkspaceId : ipcSpecialId;
+            targetWsName = trackedSpecialWorkspaceName !== "" ? trackedSpecialWorkspaceName : ipcSpecialName;
         } else {
             if (!hyprMon.activeWorkspace) return false;
             targetWsId = hyprMon.activeWorkspace.id;
@@ -101,7 +117,14 @@ Item {
         function isToplevelFullscreen(t) {
             if (!t) return false;
             let obj = t.lastIpcObject;
-            if ((obj && (obj.fullscreen === 2 || obj.fullscreen === true || obj.fullscreenMode === 2)) || (t.wayland && t.wayland.fullscreen)) {
+            let fs = obj ? obj.fullscreen : undefined;
+            // Hyprland fullscreen bitmask: 1 = maximized, 2 = fullscreen, 3 = maximized + fullscreen
+            let isIpcFullscreen = obj && (
+                fs === true ||
+                (fs !== undefined && fs !== null && typeof fs !== "boolean" && (parseInt(fs, 10) & 2) !== 0) ||
+                obj.fullscreenMode === 2
+            );
+            if (isIpcFullscreen || (t.wayland && t.wayland.fullscreen)) {
                 return true;
             }
             return false;
