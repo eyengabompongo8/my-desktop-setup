@@ -98,7 +98,7 @@ Item {
     Item {
         id: leftContentContainer
         anchors.fill: parent
-        clip: true
+        clip: leftBox.barWindow.isLeftHidden || !leftBox.showLayout || leftBox.barWindow.isSettingsOpen || (!appTracker.hasActivePreview && (leftBox.animHeight < leftBox.barWindow.barHeight - 1 || leftBox.animWidth < leftBox.settledWidth - 1))
 
         Row {
             id: leftRow
