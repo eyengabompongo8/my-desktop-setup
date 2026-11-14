@@ -108,6 +108,9 @@ Item {
         return key;
     }
 
+    // Per-monitor active special workspace state (updated via Hyprland raw events)
+    property var specialByMonitor: ({})
+
     // Identify active workspace on focused monitor (Normal vs Special)
     function detectActiveWorkspace() {
         let wsId = 1;
@@ -115,12 +118,31 @@ Item {
         let isSpecial = false;
 
         if (typeof Hyprland !== "undefined") {
-            if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.lastIpcObject) {
-                let mon = Hyprland.focusedMonitor.lastIpcObject;
-                if (mon.specialWorkspace && mon.specialWorkspace.id && mon.specialWorkspace.id !== 0) {
-                    wsId = mon.specialWorkspace.id;
-                    wsName = mon.specialWorkspace.name || ("special:" + wsId);
+            let focusedMon = Hyprland.focusedMonitor;
+            let monName = (focusedMon && focusedMon.name) ? focusedMon.name : "";
+            let tracked = (monName && root.specialByMonitor[monName]) ? root.specialByMonitor[monName] : null;
+
+            if (tracked && ((typeof tracked.id === "number" && tracked.id !== 0) || tracked.name !== "")) {
+                wsId = (typeof tracked.id === "number") ? tracked.id : 0;
+                wsName = tracked.name || ("special:" + wsId);
+                isSpecial = true;
+            } else if (focusedMon && focusedMon.lastIpcObject) {
+                let sp = focusedMon.lastIpcObject.specialWorkspace;
+                if (sp && ((typeof sp.id === "number" && sp.id !== 0) || (sp.name && sp.name !== "") || (sp.address && sp.address !== ""))) {
+                    wsId = (typeof sp.id === "number") ? sp.id : 0;
+                    wsName = sp.name || sp.address || ("special:" + wsId);
                     isSpecial = true;
+                }
+            }
+
+            // Resolve numeric ID from Hyprland.workspaces if only name was provided and a valid id exists
+            if (isSpecial && wsId === 0 && wsName !== "" && Hyprland.workspaces && Hyprland.workspaces.values) {
+                let wsList = Hyprland.workspaces.values;
+                for (let i = 0; i < wsList.length; i++) {
+                    if (wsList[i] && wsList[i].name === wsName && typeof wsList[i].id === "number" && wsList[i].id !== 0) {
+                        wsId = wsList[i].id;
+                        break;
+                    }
                 }
             }
 
@@ -128,9 +150,9 @@ Item {
                 if (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id) {
                     wsId = Hyprland.focusedWorkspace.id;
                     wsName = Hyprland.focusedWorkspace.name || wsId.toString();
-                } else if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace && Hyprland.focusedMonitor.activeWorkspace.id) {
-                    wsId = Hyprland.focusedMonitor.activeWorkspace.id;
-                    wsName = Hyprland.focusedMonitor.activeWorkspace.name || wsId.toString();
+                } else if (focusedMon && focusedMon.activeWorkspace && focusedMon.activeWorkspace.id) {
+                    wsId = focusedMon.activeWorkspace.id;
+                    wsName = focusedMon.activeWorkspace.name || wsId.toString();
                 }
                 if (wsName.indexOf("special:") === 0 || wsId < 0) {
                     isSpecial = true;
@@ -164,6 +186,38 @@ Item {
                 root.mruHistory = filtered;
             }
         }
+        function onRawEvent(event) {
+            if (!event) return;
+            let evName = event.name;
+            if (evName === "activespecial" || evName === "activespecialv2") {
+                let parts = event.data ? event.data.split(",") : [];
+                let monName = "";
+                let specialName = "";
+                let specialId = 0;
+                if (evName === "activespecialv2" && parts.length >= 3) {
+                    specialId = parseInt(parts[0]) || 0;
+                    specialName = parts[1] || "";
+                    monName = parts[2] || "";
+                } else if (parts.length >= 2) {
+                    specialName = parts[0] || "";
+                    monName = parts[1] || "";
+                }
+                if (!monName && Hyprland.focusedMonitor && Hyprland.focusedMonitor.name) {
+                    monName = Hyprland.focusedMonitor.name;
+                }
+                if (monName) {
+                    let next = Object.assign({}, root.specialByMonitor);
+                    if (specialName === "" && specialId === 0) {
+                        delete next[monName];
+                    } else {
+                        next[monName] = { id: specialId, name: specialName };
+                    }
+                    root.specialByMonitor = next;
+                }
+                if (typeof Hyprland.refreshMonitors === "function") Hyprland.refreshMonitors();
+                if (typeof Hyprland.refreshWorkspaces === "function") Hyprland.refreshWorkspaces();
+            }
+        }
     }
 
     // Refresh windows strictly scoped to current workspace & sort by MRU
@@ -188,13 +242,37 @@ Item {
             let ipc = t.lastIpcObject || {};
             if (ipc.mapped === false || ipc.hidden === true) continue;
 
-            // Workspace ID resolution
-            let wsId = (t.workspace && t.workspace.id !== undefined) ? t.workspace.id : (ipc.workspace ? ipc.workspace.id : 1);
-            let wsName = (t.workspace && t.workspace.name) ? t.workspace.name : (ipc.workspace ? ipc.workspace.name : wsId.toString());
+            // Workspace ID & name resolution (special workspaces may lack a numeric id)
+            let wsId = 0;
+            if (t.workspace && typeof t.workspace.id === "number") {
+                wsId = t.workspace.id;
+            } else if (ipc.workspace && typeof ipc.workspace.id === "number") {
+                wsId = ipc.workspace.id;
+            }
+
+            let wsName = "";
+            if (t.workspace && t.workspace.name) {
+                wsName = t.workspace.name;
+            } else if (ipc.workspace && (ipc.workspace.name || ipc.workspace.address)) {
+                wsName = ipc.workspace.name || ipc.workspace.address;
+            } else if (wsId !== 0) {
+                wsName = wsId.toString();
+            }
 
             // STRICT WORKSPACE SCOPE: Only include windows belonging to active workspace
-            if (wsId !== targetWsId) {
-                continue;
+            if (activeWs.isSpecial) {
+                if (activeWs.name !== "") {
+                    if (wsName !== activeWs.name) {
+                        continue;
+                    }
+                } else if (targetWsId === 0 || wsId !== targetWsId) {
+                    continue;
+                }
+            } else {
+                let isWinSpecial = (wsName.indexOf("special:") === 0 || wsId < 0 || (ipc.workspace && ipc.workspace.type === "special"));
+                if (isWinSpecial || wsId !== targetWsId) {
+                    continue;
+                }
             }
 
             let rawAddr = (ipc && ipc.address) ? ipc.address : (t && t.address ? t.address : "");
@@ -301,6 +379,10 @@ Item {
     }
 
     Component.onCompleted: {
+        if (typeof Hyprland !== "undefined") {
+            if (typeof Hyprland.refreshMonitors === "function") Hyprland.refreshMonitors();
+            if (typeof Hyprland.refreshWorkspaces === "function") Hyprland.refreshWorkspaces();
+        }
         refreshWindows();
     }
 
