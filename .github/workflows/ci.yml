@@ -19,15 +19,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Set up Lua
-        uses: leafo/gh-actions-lua@v10
-        with:
-          luaVersion: "5.4"
-
       - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck jq qt6-declarative-dev-tools qt6-qmllint-plugins
+          sudo apt-get install -y shellcheck jq lua5.4 qt6-declarative-dev-tools qt6-qmllint-plugins
           echo "/usr/lib/qt6/bin" >> $GITHUB_PATH
           pip install ruff pyyaml
 

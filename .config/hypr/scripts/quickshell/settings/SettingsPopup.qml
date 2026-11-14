@@ -3602,7 +3602,7 @@ Item {
                             Component.onCompleted: Qt.callLater(() => layoutReady = true)
 
                             width: startupListView.width
-                            height: root.s(44) + (model.isEditing ? editPanel.implicitHeight + root.s(12) : 0)
+                            height: root.s(44) + (model.isEditing ? startupEditPanel.implicitHeight + root.s(12) : 0)
                             radius: root.s(8)
 
                             HoverHandler { id: startupRowHover }
@@ -3672,7 +3672,7 @@ Item {
                                 }
 
                                 Item {
-                                    id: editPanel
+                                    id: startupEditPanel
                                     Layout.fillWidth: true
                                     implicitHeight: editPanelCol.implicitHeight
                                     visible: model.isEditing
