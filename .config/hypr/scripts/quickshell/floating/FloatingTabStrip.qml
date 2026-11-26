@@ -12,17 +12,23 @@ Item {
     property alias expandMouse: expandMouse
     property alias pinMouse: pinMouse
 
+    readonly property real iconCounterRot: floatingWidget.activeEdge === "right" ? 180 : (floatingWidget.activeEdge === "bottom" ? 90 : 0)
+
     x: 0
     anchors.verticalCenter: parent.verticalCenter
     width: floatingWidget.sidebarW
     height: floatingWidget.baseSidebarH
 
     Item {
+        id: innerRail
         anchors.fill: parent
-        anchors.margins: floatingWidget.s(8)
+        anchors.leftMargin: floatingWidget.s(7)
+        anchors.rightMargin: floatingWidget.s(7)
+        anchors.topMargin: floatingWidget.s(9)
+        anchors.bottomMargin: floatingWidget.s(9)
 
         // ---------------------------------------------------------
-        // CONTROL AREA (expand + pin buttons)
+        // CONTROL AREA (Expand/Collapse + Pin icon buttons)
         // ---------------------------------------------------------
         Item {
             id: controlArea
@@ -31,75 +37,55 @@ Item {
             x: 0
             y: floatingWidget.activeEdge === "left"
                 ? 0
-                : floatingWidget.getTargetY(floatingWidget.tabCount, floatingWidget.activeIndex)
+                : floatingWidget.getTargetY(floatingWidget.tabCount, floatingWidget.activeIndex) + floatingWidget.s(6)
 
             Behavior on y {
                 enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 350; easing.type: Easing.OutExpo }
+                SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 }
             }
 
-            // EXPAND BUTTON
-            Item {
+            // EXPAND / COLLAPSE BUTTON
+            Rectangle {
                 id: expandButton
                 width: floatingWidget.buttonSize
                 height: floatingWidget.buttonSize
+                radius: floatingWidget.s(8)
                 x: (parent.width - width) / 2
                 y: floatingWidget.activeEdge === "left"
-                    ? floatingWidget.s(6)
-                    : parent.height - height - floatingWidget.s(6)
+                    ? 0
+                    : parent.height - height
 
-                rotation: floatingWidget.isExpanded ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
+                color: floatingWidget.isExpanded
+                    ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.20)
+                    : (expandMouse.containsMouse
+                        ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.05))
+                border.width: 1
+                border.color: floatingWidget.isExpanded
+                    ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.45)
+                    : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.08)
 
-                Item {
-                    anchors.fill: parent
+                scale: expandMouse.pressed ? 0.90 : (expandMouse.containsMouse ? 1.08 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                Behavior on color { ColorAnimation { duration: 180 } }
+                Behavior on border.color { ColorAnimation { duration: 180 } }
 
-                    property color iconColor: floatingWidget.isExpanded ? mocha.mauve :
-                                              (expandMouse.pressed ? Qt.darker(mocha.mauve, 1.2) :
-                                              (expandMouse.containsMouse ? mocha.mauve :
-                                              Qt.tint(mocha.base, Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.3))))
-
-                    property real pivotX: parent.width / 2 - floatingWidget.s(4)
-
-                    Rectangle {
-                        width: floatingWidget.s(5)
-                        height: floatingWidget.s(5)
-                        radius: width / 2
-                        color: parent.iconColor
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: parent.pivotX - (width / 2)
-                        Behavior on color { ColorAnimation { duration: 200 } }
-                    }
-
-                    Rectangle {
-                        x: parent.pivotX
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: floatingWidget.s(13)
-                        height: floatingWidget.s(4.5)
-                        radius: height / 2
-                        transformOrigin: Item.Left
-                        rotation: 42
-                        color: parent.iconColor
-                        Behavior on color { ColorAnimation { duration: 200 } }
-                    }
-
-                    Rectangle {
-                        x: parent.pivotX
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: floatingWidget.s(13)
-                        height: floatingWidget.s(4.5)
-                        radius: height / 2
-                        transformOrigin: Item.Left
-                        rotation: -42
-                        color: parent.iconColor
-                        Behavior on color { ColorAnimation { duration: 200 } }
-                    }
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uF054"
+                    font.family: "Font Awesome 6 Free Solid"
+                    font.pixelSize: floatingWidget.s(11)
+                    color: floatingWidget.isExpanded ? mocha.mauve : (expandMouse.containsMouse ? mocha.text : mocha.subtext0)
+                    rotation: floatingWidget.isExpanded ? 180 : 0
+                    Behavior on rotation { SpringAnimation { spring: 4.0; damping: 0.32; epsilon: 0.5 } }
+                    Behavior on color { ColorAnimation { duration: 180 } }
                 }
 
                 MouseArea {
                     id: expandMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
 
                     property real startGlobalX: 0
                     property real startGlobalY: 0
@@ -136,7 +122,7 @@ Item {
                 id: pinButton
                 width: floatingWidget.buttonSize
                 height: floatingWidget.buttonSize
-                radius: width / 2
+                radius: floatingWidget.s(8)
                 x: (parent.width - width) / 2
                 y: floatingWidget.activeEdge === "left"
                     ? expandButton.y + expandButton.height + floatingWidget.s(8)
@@ -145,22 +131,36 @@ Item {
                 color: floatingWidget.isPinned
                     ? mocha.mauve
                     : (pinMouse.pressed
-                        ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.4)
+                        ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.35)
                         : (pinMouse.containsMouse
-                            ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25)
-                            : "transparent"))
-                border.width: floatingWidget.s(2)
+                            ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                            : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.05)))
+                border.width: 1
                 border.color: floatingWidget.isPinned
                     ? mocha.mauve
-                    : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.2)
+                    : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.08)
 
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on border.color { ColorAnimation { duration: 200 } }
+                scale: pinMouse.pressed ? 0.90 : (pinMouse.containsMouse ? 1.08 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                Behavior on color { ColorAnimation { duration: 180 } }
+                Behavior on border.color { ColorAnimation { duration: 180 } }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uF08D"
+                    font.family: "Font Awesome 6 Free Solid"
+                    font.pixelSize: floatingWidget.s(11)
+                    rotation: staticContentWrapper.iconCounterRot + (floatingWidget.isPinned ? 0 : 35)
+                    color: floatingWidget.isPinned ? mocha.crust : (pinMouse.containsMouse ? mocha.text : mocha.subtext0)
+                    Behavior on rotation { SpringAnimation { spring: 4.0; damping: 0.32; epsilon: 0.5 } }
+                    Behavior on color { ColorAnimation { duration: 180 } }
+                }
 
                 MouseArea {
                     id: pinMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
 
                     property real startGlobalX: 0
                     property real startGlobalY: 0
@@ -192,20 +192,39 @@ Item {
             }
         }
 
+        // Subtle separator between controls and tool icons
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: floatingWidget.s(18)
+            height: 1
+            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.14)
+            y: floatingWidget.activeEdge === "left"
+                ? (floatingWidget.controlAreaHeight + floatingWidget.s(6))
+                : (floatingWidget.getTargetY(floatingWidget.tabCount, floatingWidget.activeIndex) - floatingWidget.s(1))
+        }
+
+        // Liquid sliding active indicator pill (matching TopBar workspace highlight)
         Rectangle {
             id: activeHighlight
-            x: 0
-            width: parent.width
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: floatingWidget.h_in
             z: 0
-            radius: floatingWidget.s(7)
-            color: mocha.mauve
+            radius: floatingWidget.s(10)
+            color: floatingWidget.isExpanded
+                ? mocha.mauve
+                : Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.24)
+            border.width: floatingWidget.isExpanded ? 0 : 1
+            border.color: Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.55)
+
+            Behavior on color { ColorAnimation { duration: 220 } }
+            Behavior on border.color { ColorAnimation { duration: 220 } }
 
             property int prevIdx: 0
             property int curIdx: floatingWidget.activeIndex
 
             onCurIdxChanged: {
-                if (curIdx > prevIdx) { bottomAnim.duration = 200; topAnim.duration = 350; }
-                else if (curIdx < prevIdx) { topAnim.duration = 200; bottomAnim.duration = 350; }
+                if (curIdx > prevIdx) { bottomAnim.duration = 180; topAnim.duration = 320; }
+                else if (curIdx < prevIdx) { topAnim.duration = 180; bottomAnim.duration = 320; }
                 prevIdx = curIdx;
             }
 
@@ -222,6 +241,7 @@ Item {
             height: actualBottom - actualTop
         }
 
+        // Tool Icon Buttons
         Repeater {
             model: floatingWidget.tabCount
             delegate: Rectangle {
@@ -229,28 +249,48 @@ Item {
                 property bool isActive: floatingWidget.activeIndex === index
                 property bool isHovered: barMouse.containsMouse
                 property bool isPressed: barMouse.pressed
+                property var meta: (floatingWidget.tabMeta && index < floatingWidget.tabMeta.length)
+                    ? floatingWidget.tabMeta[index]
+                    : ({ icon: "\uF128", label: "" })
 
-                x: 0
-                width: parent.width
-                radius: floatingWidget.s(7)
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: floatingWidget.h_in
+                height: floatingWidget.h_in
+                radius: floatingWidget.s(10)
                 z: 1
 
                 y: floatingWidget.barOffsetY + floatingWidget.getTargetY(index, floatingWidget.activeIndex)
-                Behavior on y { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
+                Behavior on y { enabled: !floatingWidget.disableAnim; SpringAnimation { spring: 3.8; damping: 0.34; epsilon: 0.25 } }
 
-                height: isActive ? floatingWidget.h_ac : floatingWidget.h_in
-                Behavior on height { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
+                color: isActive
+                    ? "transparent"
+                    : (isPressed
+                        ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25)
+                        : (isHovered
+                            ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                            : "transparent"))
+                Behavior on color { ColorAnimation { duration: 180 } }
 
-                color: isActive ? "transparent" : (isPressed ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.4) : (isHovered ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25) : Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)))
-                Behavior on color { ColorAnimation { duration: 250 } }
+                scale: isPressed ? 0.90 : (isHovered ? 1.10 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
 
-                scale: isActive ? 1.0 : (isPressed ? 0.95 : (isHovered ? 1.05 : 1.0))
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                Text {
+                    anchors.centerIn: parent
+                    text: barPill.meta.icon
+                    font.family: "Font Awesome 6 Free Solid"
+                    font.pixelSize: floatingWidget.s(14)
+                    rotation: staticContentWrapper.iconCounterRot
+                    color: barPill.isActive
+                        ? (floatingWidget.isExpanded ? mocha.crust : mocha.mauve)
+                        : (barPill.isHovered ? mocha.text : mocha.subtext0)
+                    Behavior on color { ColorAnimation { duration: 180 } }
+                }
 
                 MouseArea {
                     id: barMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
 
                     property real startGlobalX: 0
                     property real startGlobalY: 0
@@ -275,8 +315,13 @@ Item {
                     }
                     onClicked: {
                         if (!isDragging) {
-                            if (!barPill.isActive) floatingWidget.activeIndex = index;
-                            else floatingWidget.isExpanded = !floatingWidget.isExpanded;
+                            if (!barPill.isActive) {
+                                floatingWidget.activeIndex = index;
+                                floatingWidget.isExpanded = true;
+                            } else {
+                                floatingWidget.isExpanded = !floatingWidget.isExpanded;
+                            }
+                            floatingWidget.kickTimer();
                         }
                     }
                 }

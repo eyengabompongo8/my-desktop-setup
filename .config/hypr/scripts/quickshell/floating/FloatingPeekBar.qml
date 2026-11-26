@@ -11,10 +11,10 @@ Item {
 
     property alias peekMouse: peekMouse
 
-    width: floatingWidget.s(16)
-    height: Math.max(floatingWidget.s(24), floatingWidget.baseSidebarH - floatingWidget.s(20))
+    width: floatingWidget.s(14)
+    height: floatingWidget.s(88)
 
-    property real targetPeekWidth: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? floatingWidget.s(16) : 0
+    property real targetPeekWidth: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? floatingWidget.s(14) : 0
     property real animPeekWidth: targetPeekWidth
     Behavior on animPeekWidth {
         enabled: !floatingWidget.disableAnim
@@ -38,7 +38,7 @@ Item {
 
     transformOrigin: Item.Center
     rotation: floatingWidget.targetRotation
-    Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
+    Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 220; easing.type: Easing.OutExpo } }
 
     property real visualDragOffset: {
         if (!peekMouse.pressed) return 0;
@@ -58,8 +58,9 @@ Item {
         return 0;
     }
 
-    Behavior on x { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
-    Behavior on y { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+    // Snap directly to cursor when hidden; only glide smoothly while already visible on the same edge
+    Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isPeekVisible && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+    Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isPeekVisible && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
 
     Item {
         id: peekVisual
@@ -68,8 +69,8 @@ Item {
         width: Math.max(0, peekBar.animPeekWidth)
         height: Math.max(0, peekBar.animPeekHeight)
 
-        readonly property real peekProgress: Math.max(0, Math.min(1.0, Math.min(peekBar.animPeekWidth / floatingWidget.s(12), peekBar.animPeekHeight / floatingWidget.s(30))))
-        opacity: peekProgress * (peekMouse.containsMouse || peekMouse.pressed ? 1.0 : 0.75)
+        readonly property real peekProgress: Math.max(0, Math.min(1.0, Math.min(peekBar.animPeekWidth / floatingWidget.s(10), peekBar.animPeekHeight / floatingWidget.s(30))))
+        opacity: peekProgress * (0.85 + 0.15 * floatingWidget.edgeCharge)
         scale: 0.94 + 0.06 * peekProgress
         transformOrigin: Item.Left
         visible: peekBar.animPeekWidth > 1 && peekBar.animPeekHeight > 1
@@ -81,26 +82,46 @@ Item {
             pillHeight: parent.height
             earRadius: floatingWidget.s(10)
             cornerRadius: floatingWidget.s(8)
-            fillColor: (peekMouse.containsMouse || peekMouse.pressed) ? Qt.tint(mocha.base, Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.4)) : mocha.base
-            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, (peekMouse.containsMouse || peekMouse.pressed) ? 0.22 : 0.12)
+            fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.78)
+            strokeColor: Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.18 + 0.45 * floatingWidget.edgeCharge)
             strokeWidth: floatingWidget.s(1.2)
-            Behavior on fillColor { ColorAnimation { duration: 200 } }
-            Behavior on strokeColor { ColorAnimation { duration: 200 } }
+            Behavior on fillColor { ColorAnimation { duration: 180 } }
         }
 
-        // Inner accent drag indicator pill
+        // Visual Dwell Charge Indicator (fills symmetrically from center as you hold the edge)
         Item {
             anchors.fill: parent
             clip: true
 
+            // Subtle track
             Rectangle {
+                id: chargeTrack
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: floatingWidget.s(1)
                 width: floatingWidget.s(3.5)
-                height: Math.min(parent.height * 0.45, floatingWidget.s(28))
+                height: floatingWidget.s(54)
                 radius: width / 2
-                color: (peekMouse.containsMouse || peekMouse.pressed) ? mocha.mauve : Qt.darker(mocha.mauve, 1.8)
-                Behavior on color { ColorAnimation { duration: 200 } }
+                color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.16)
+
+                // Soft glowing aura around the fill as it charges
+                Rectangle {
+                    anchors.centerIn: chargeFill
+                    width: chargeFill.width + floatingWidget.s(4)
+                    height: chargeFill.height + floatingWidget.s(4)
+                    radius: width / 2
+                    color: Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25 * floatingWidget.edgeCharge)
+                    visible: floatingWidget.edgeCharge > 0.05
+                }
+
+                // Active mauve charge bar
+                Rectangle {
+                    id: chargeFill
+                    anchors.centerIn: parent
+                    width: parent.width
+                    height: floatingWidget.s(8) + (parent.height - floatingWidget.s(8)) * Math.max(0, Math.min(1.0, floatingWidget.edgeCharge))
+                    radius: width / 2
+                    color: mocha.mauve
+                }
             }
         }
     }
@@ -108,7 +129,7 @@ Item {
     MouseArea {
         id: peekMouse
         anchors.fill: parent
-        anchors.margins: -floatingWidget.s(15)
+        anchors.margins: -floatingWidget.s(10)
         hoverEnabled: true
         enabled: floatingWidget.isPeekVisible || pressed
 
@@ -116,7 +137,14 @@ Item {
         property real startGlobalY: 0
         property real currentDragDelta: 0
 
-        onEntered: { floatingWidget.isPeekVisible = true; peekHideTimer.stop(); }
+        onEntered: {
+            floatingWidget.isPeekVisible = true;
+            peekHideTimer.stop();
+            if (mainHitArea && mainHitArea.chargeAnim && !mainHitArea.chargeAnim.running && floatingWidget.edgeCharge < 1.0 && !floatingWidget.isSidebarVisible) {
+                mainHitArea.chargeAnim.from = floatingWidget.edgeCharge;
+                mainHitArea.chargeAnim.restart();
+            }
+        }
         onExited: { if (!pressed) peekHideTimer.restart(); }
 
         onPressed: mouse => {
@@ -140,9 +168,13 @@ Item {
             currentDragDelta = delta;
 
             if (delta > floatingWidget.s(15) && !floatingWidget.isExpanded) {
+                if (mainHitArea && mainHitArea.chargeAnim) mainHitArea.chargeAnim.stop();
+                floatingWidget.edgeCharge = 0.0;
                 floatingWidget.showSidebar(floatingWidget.activeEdge, floatingWidget.currentPos);
                 floatingWidget.isExpanded = true;
             } else if (delta < -floatingWidget.s(10) && floatingWidget.isPeekVisible) {
+                if (mainHitArea && mainHitArea.chargeAnim) mainHitArea.chargeAnim.stop();
+                floatingWidget.edgeCharge = 0.0;
                 floatingWidget.isPeekVisible = false;
             }
         }
@@ -152,6 +184,10 @@ Item {
             peekHideTimer.restart();
         }
 
-        onClicked: floatingWidget.showSidebar(floatingWidget.activeEdge, floatingWidget.currentPos)
+        onClicked: {
+            if (mainHitArea && mainHitArea.chargeAnim) mainHitArea.chargeAnim.stop();
+            floatingWidget.edgeCharge = 0.0;
+            floatingWidget.showSidebar(floatingWidget.activeEdge, floatingWidget.currentPos);
+        }
     }
 }

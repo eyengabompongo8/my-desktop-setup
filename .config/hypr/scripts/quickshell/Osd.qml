@@ -18,6 +18,7 @@ Variants {
             exclusionMode: ExclusionMode.Ignore
             focusable: false
             color: "transparent"
+            mask: Region {}
 
             anchors {
                 bottom: true

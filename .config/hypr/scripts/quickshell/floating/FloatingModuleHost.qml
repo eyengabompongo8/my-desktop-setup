@@ -21,6 +21,16 @@ Item {
     transformOrigin: Item.Left
     clip: true
 
+    // Subtle hairline divider between dock rail and expanded module
+    Rectangle {
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1
+        height: Math.max(0, parent.height - floatingWidget.s(30))
+        color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+        visible: floatingWidget.expandProgress > 0.05
+    }
+
     component EmptyBlock : Rectangle {
         radius: floatingWidget.s(12)
         color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.05)

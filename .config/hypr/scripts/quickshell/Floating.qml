@@ -49,6 +49,7 @@ Variants {
             // =========================================================
             property bool isPinned: false 
             property bool useGraceTimer: false // Tracks if the 3s drag grace period is active
+            property real edgeCharge: 0.0      // 0..1 visual dwell progress while holding an edge
             
             onIsPinnedChanged: {
                 if (!isPinned) kickTimer();
@@ -63,6 +64,12 @@ Variants {
                 "quickactions/DrawAction.qml",
                 "quickactions/SystemUsage.qml",
                 "quickactions/Timer.qml"
+            ]
+
+            property var tabMeta: [
+                { icon: "\uF1FC", label: "Draw" },
+                { icon: "\uF2DB", label: "System" },
+                { icon: "\uF017", label: "Timer" }
             ]
 
             property int tabCount: Math.max(1, tabModules.length)
@@ -108,7 +115,7 @@ Variants {
                 function peek(edge: string) {
                     let targetEdge = (edge === "right" || edge === "bottom") ? edge : "left";
                     let pos = targetEdge === "bottom" ? (floatingWidget.screen.width / 2) : (floatingWidget.screen.height / 2);
-                    floatingWidget.showPeek(targetEdge, pos);
+                    floatingWidget.showSidebar(targetEdge, pos);
                 }
 
                 function close() {
@@ -202,8 +209,6 @@ Variants {
                         floatingWidget.kickTimer();
                     } else if (!floatingWidget.isPinned) {
                         floatingWidget.isSidebarVisible = false;
-                        floatingWidget.isPeekVisible = true;
-                        peekHideTimer.restart();
                     }
                 }
             }
@@ -245,20 +250,18 @@ Variants {
                     isExpanded = false;
                     if (!isPinned) {
                         isSidebarVisible = false;
-                        isPeekVisible = true;
-                        peekHideTimer.restart(); 
                     }
                 }
             }
             
-            property real h_in: s(32) 
-            property real h_ac: s(112)
-            property real itemSpacing: s(10)
+            property real h_in: s(34)
+            property real h_ac: s(34)
+            property real itemSpacing: s(8)
 
-            property real buttonSize: s(19)
-            property real controlAreaHeight: buttonSize * 2 + s(14)
+            property real buttonSize: s(26)
+            property real controlAreaHeight: buttonSize * 2 + s(8)
 
-            property real barOffsetY: activeEdge === "left" ? (controlAreaHeight + itemSpacing) : 0
+            property real barOffsetY: activeEdge === "left" ? (controlAreaHeight + s(14)) : 0
 
             function getTargetY(idx, activeIdx) {
                 return Geom.getTargetY(idx, activeIdx, h_ac, h_in, itemSpacing);
@@ -356,9 +359,9 @@ Variants {
             )
 
             mask: Region {
-                Region { x: 0; y: 0; width: 1; height: floatingWidget.height }
-                Region { x: floatingWidget.width - 1; y: 0; width: 1; height: floatingWidget.height }
-                Region { x: 0; y: floatingWidget.height - 1; width: floatingWidget.width; height: 1 }
+                Region { x: 0; y: 0; width: 4; height: floatingWidget.height }
+                Region { x: floatingWidget.width - 4; y: 0; width: 4; height: floatingWidget.height }
+                Region { x: 0; y: floatingWidget.height - 4; width: floatingWidget.width; height: 4 }
 
                 Region {
                     x: floatingWidget.isPeekVisible ? floatingWidget.peekMaskAABB.x : 0
@@ -443,17 +446,16 @@ Variants {
 
             property real baseSidebarH: {
                 let count = floatingWidget.tabCount;
-                let activeTabH = count > 0 ? floatingWidget.h_ac : 0;
-                let inactiveTabsH = Math.max(0, count - 1) * floatingWidget.h_in;
+                let tabsH = count * floatingWidget.h_in;
                 let tabsSpacing = Math.max(0, count - 1) * floatingWidget.itemSpacing;
                 
-                let controlSpacing = count > 0 ? floatingWidget.itemSpacing : 0;
-                let margins = floatingWidget.s(16); 
+                let controlSpacing = count > 0 ? floatingWidget.s(14) : 0;
+                let margins = floatingWidget.s(18); 
                 
-                return floatingWidget.controlAreaHeight + controlSpacing + activeTabH + inactiveTabsH + tabsSpacing + margins;
+                return floatingWidget.controlAreaHeight + controlSpacing + tabsH + tabsSpacing + margins;
             }
 
-            property real sidebarW: s(35)
+            property real sidebarW: s(48)
             
             property real sidebarTargetX: {
                 if (activeEdge === "left") return 0;
@@ -603,8 +605,8 @@ Variants {
                 x: floatingWidget.sidebarTargetX
                 y: floatingWidget.sidebarTargetY
 
-                Behavior on x { enabled: !floatingWidget.disableAnim; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
-                Behavior on y { enabled: !floatingWidget.disableAnim; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+                Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+                Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
 
                 Item {
                     id: morphOrigin
@@ -641,9 +643,9 @@ Variants {
                         pillWidth: parent.width
                         pillHeight: parent.height
                         earRadius: floatingWidget.s(14)
-                        cornerRadius: floatingWidget.s(14)
-                        fillColor: mocha.base
-                        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        cornerRadius: floatingWidget.s(16)
+                        fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.78)
+                        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.14)
                         strokeWidth: floatingWidget.s(1.2)
                         Behavior on fillColor { ColorAnimation { duration: 200 } }
                         Behavior on strokeColor { ColorAnimation { duration: 200 } }

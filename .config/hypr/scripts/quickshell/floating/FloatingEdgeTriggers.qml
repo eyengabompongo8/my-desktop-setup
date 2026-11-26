@@ -8,128 +8,91 @@ Item {
     required property var floatingWidget
 
     property alias peekHideTimer: peekHideTimer
-    property alias peekShowTimer: peekShowTimer
+    property alias chargeAnim: chargeAnim
     readonly property bool anyEdgeHovered: leftEdge.containsMouse || rightEdge.containsMouse || bottomEdge.containsMouse
+    readonly property bool isHoldingTrigger: anyEdgeHovered || (floatingWidget.peekMouse && (floatingWidget.peekMouse.containsMouse || floatingWidget.peekMouse.pressed))
 
-    Timer {
-        id: peekHideTimer
-        interval: 50
-        onTriggered: {
-            if (floatingWidget.peekMouse && floatingWidget.peekMouse.pressed) {
-                peekHideTimer.restart();
-                return;
+    function startCharge(edge, pos) {
+        peekHideTimer.stop();
+        if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
+            // Stay anchored in place on the current edge; only relocate if switching edges while unpinned & collapsed
+            if (floatingWidget.activeEdge !== edge && !floatingWidget.isExpanded && !floatingWidget.isPinned) {
+                floatingWidget.showSidebar(edge, pos);
             }
-            if ((!floatingWidget.peekMouse || !floatingWidget.peekMouse.containsMouse) &&
-                !leftEdge.containsMouse && !rightEdge.containsMouse && !bottomEdge.containsMouse) {
-                floatingWidget.isPeekVisible = false;
+            return;
+        }
+        // Keep the charging clue anchored where it first appeared on this edge
+        if (floatingWidget.isPeekVisible && floatingWidget.activeEdge === edge) {
+            if (!chargeAnim.running && floatingWidget.edgeCharge < 1.0) {
+                chargeAnim.from = floatingWidget.edgeCharge;
+                chargeAnim.restart();
+            }
+            return;
+        }
+        floatingWidget.showPeek(edge, pos);
+        if (!chargeAnim.running && floatingWidget.edgeCharge < 1.0) {
+            chargeAnim.from = floatingWidget.edgeCharge;
+            chargeAnim.restart();
+        }
+    }
+
+    function cancelOrRetract() {
+        peekHideTimer.restart();
+    }
+
+    NumberAnimation {
+        id: chargeAnim
+        target: floatingWidget
+        property: "edgeCharge"
+        from: 0.0
+        to: 1.0
+        duration: 580
+        easing.type: Easing.InOutQuad
+        onFinished: {
+            if (floatingWidget.edgeCharge >= 0.99 && mainHitArea.isHoldingTrigger && !floatingWidget.isSidebarVisible) {
+                floatingWidget.edgeCharge = 0.0;
+                floatingWidget.showSidebar(floatingWidget.activeEdge, floatingWidget.currentPos);
             }
         }
     }
 
     Timer {
-        id: peekShowTimer
-        interval: 300
-        property string pendingShowEdge: ""
-        property real pendingShowPos: 0
+        id: peekHideTimer
+        interval: 90
         onTriggered: {
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar(pendingShowEdge, pendingShowPos);
-            } else {
-                floatingWidget.showPeek(pendingShowEdge, pendingShowPos);
+            if (floatingWidget.peekMouse && floatingWidget.peekMouse.pressed) {
+                peekHideTimer.restart();
+                return;
+            }
+            if (!mainHitArea.isHoldingTrigger) {
+                chargeAnim.stop();
+                floatingWidget.edgeCharge = 0.0;
+                floatingWidget.isPeekVisible = false;
             }
         }
     }
 
     MouseArea {
         id: leftEdge
-        x: 0; y: 0; width: 1; height: floatingWidget.height
+        x: 0; y: 0; width: 4; height: floatingWidget.height
         hoverEnabled: true
-        onEntered: {
-            peekHideTimer.stop();
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar("left", mouseY + y);
-            } else if (floatingWidget.isPeekVisible) {
-                floatingWidget.showPeek("left", mouseY + y);
-            } else {
-                peekShowTimer.pendingShowEdge = "left";
-                peekShowTimer.pendingShowPos = mouseY + y;
-                peekShowTimer.restart();
-            }
-        }
-        onPositionChanged: mouse => {
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar("left", mouse.y + y);
-            } else if (floatingWidget.isPeekVisible) {
-                floatingWidget.showPeek("left", mouse.y + y);
-            } else {
-                peekShowTimer.pendingShowPos = mouse.y + y;
-            }
-        }
-        onExited: {
-            peekShowTimer.stop();
-            peekHideTimer.restart();
-        }
+        onEntered: mainHitArea.startCharge("left", mouseY + y)
+        onExited: mainHitArea.cancelOrRetract()
     }
 
     MouseArea {
         id: rightEdge
-        x: floatingWidget.width - 1; y: 0; width: 1; height: floatingWidget.height
+        x: floatingWidget.width - 4; y: 0; width: 4; height: floatingWidget.height
         hoverEnabled: true
-        onEntered: {
-            peekHideTimer.stop();
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar("right", mouseY + y);
-            } else if (floatingWidget.isPeekVisible) {
-                floatingWidget.showPeek("right", mouseY + y);
-            } else {
-                peekShowTimer.pendingShowEdge = "right";
-                peekShowTimer.pendingShowPos = mouseY + y;
-                peekShowTimer.restart();
-            }
-        }
-        onPositionChanged: mouse => {
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar("right", mouse.y + y);
-            } else if (floatingWidget.isPeekVisible) {
-                floatingWidget.showPeek("right", mouse.y + y);
-            } else {
-                peekShowTimer.pendingShowPos = mouse.y + y;
-            }
-        }
-        onExited: {
-            peekShowTimer.stop();
-            peekHideTimer.restart();
-        }
+        onEntered: mainHitArea.startCharge("right", mouseY + y)
+        onExited: mainHitArea.cancelOrRetract()
     }
 
     MouseArea {
         id: bottomEdge
-        x: 0; y: floatingWidget.height - 1; width: floatingWidget.width; height: 1
+        x: 0; y: floatingWidget.height - 4; width: floatingWidget.width; height: 4
         hoverEnabled: true
-        onEntered: {
-            peekHideTimer.stop();
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar("bottom", mouseX + x);
-            } else if (floatingWidget.isPeekVisible) {
-                floatingWidget.showPeek("bottom", mouseX + x);
-            } else {
-                peekShowTimer.pendingShowEdge = "bottom";
-                peekShowTimer.pendingShowPos = mouseX + x;
-                peekShowTimer.restart();
-            }
-        }
-        onPositionChanged: mouse => {
-            if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
-                floatingWidget.showSidebar("bottom", mouse.x + x);
-            } else if (floatingWidget.isPeekVisible) {
-                floatingWidget.showPeek("bottom", mouse.x + x);
-            } else {
-                peekShowTimer.pendingShowPos = mouse.x + x;
-            }
-        }
-        onExited: {
-            peekShowTimer.stop();
-            peekHideTimer.restart();
-        }
+        onEntered: mainHitArea.startCharge("bottom", mouseX + x)
+        onExited: mainHitArea.cancelOrRetract()
     }
 }
