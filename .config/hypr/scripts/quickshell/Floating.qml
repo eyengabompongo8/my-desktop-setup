@@ -276,25 +276,67 @@ Variants {
             property real expandedWidth: baseExpandedWidth
             property real expandedExtraLength: baseExpandedExtraLength
 
-            Behavior on expandedWidth { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 450; easing.type: Easing.OutQuart } }
-            Behavior on expandedExtraLength { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 450; easing.type: Easing.OutQuart } }
+            Behavior on expandedWidth {
+                enabled: !floatingWidget.disableAnim
+                SpringAnimation {
+                    spring: 3.4
+                    damping: 0.30
+                    epsilon: 0.25
+                }
+            }
+            Behavior on expandedExtraLength {
+                enabled: !floatingWidget.disableAnim
+                SpringAnimation {
+                    spring: 3.6
+                    damping: 0.32
+                    epsilon: 0.25
+                }
+            }
 
             property real expandProgress: isExpanded ? 1.0 : 0.0
             Behavior on expandProgress { 
                 enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 450; easing.type: Easing.OutQuart } 
+                SpringAnimation {
+                    spring: 3.6
+                    damping: 0.32
+                    epsilon: 0.005
+                }
+            }
+
+            property real animSidebarW: isSidebarVisible ? sidebarW : 0
+            Behavior on animSidebarW {
+                enabled: !floatingWidget.disableAnim
+                SpringAnimation {
+                    spring: 3.6
+                    damping: 0.32
+                    epsilon: 0.25
+                }
+            }
+
+            property real animSidebarH: isSidebarVisible ? baseSidebarH : 0
+            Behavior on animSidebarH {
+                enabled: !floatingWidget.disableAnim
+                SpringAnimation {
+                    spring: 3.4
+                    damping: 0.30
+                    epsilon: 0.25
+                }
             }
 
             property real visibleProgress: isSidebarVisible ? 1.0 : 0.0
             Behavior on visibleProgress { 
                 enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 300; easing.type: Easing.OutExpo } 
+                SpringAnimation {
+                    spring: 3.6
+                    damping: 0.32
+                    epsilon: 0.005
+                }
             }
 
-            property real currentExtraWidth: (expandedWidth + expandedPadding) * expandProgress
-            property real currentExtraLength: expandedExtraLength * expandProgress
+            property real currentExtraWidth: Math.max(0, (expandedWidth + expandedPadding) * expandProgress)
+            property real currentExtraLength: Math.max(0, expandedExtraLength * expandProgress)
             
-            property real totalSidebarWidth: s(35) + currentExtraWidth
+            property real totalSidebarWidth: animSidebarW + currentExtraWidth
 
             // =========================================================
             // --- PRECISE MATHEMATICAL WAYLAND INPUT MASK
@@ -558,29 +600,28 @@ Variants {
                 rotation: floatingWidget.targetRotation
                 Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
 
-                x: {
-                    if (floatingWidget.isSidebarVisible) return floatingWidget.sidebarTargetX;
-                    if (floatingWidget.activeEdge === "left") return -width - floatingWidget.s(20);
-                    if (floatingWidget.activeEdge === "right") return floatingWidget.width + floatingWidget.s(20);
-                    return floatingWidget.sidebarTargetX;
-                }
+                x: floatingWidget.sidebarTargetX
+                y: floatingWidget.sidebarTargetY
 
-                y: {
-                    if (floatingWidget.isSidebarVisible) return floatingWidget.sidebarTargetY;
-                    if (floatingWidget.activeEdge === "bottom") return floatingWidget.height + floatingWidget.s(10) - floatingWidget.baseSidebarH / 2 + floatingWidget.sidebarW / 2;
-                    return floatingWidget.sidebarTargetY; 
-                }
-
-                Behavior on x { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
-                Behavior on y { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
+                Behavior on x { enabled: !floatingWidget.disableAnim; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+                Behavior on y { enabled: !floatingWidget.disableAnim; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
 
                 Item {
                     id: morphOrigin
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     
-                    width: floatingWidget.sidebarW + floatingWidget.currentExtraWidth
-                    height: floatingWidget.baseSidebarH + floatingWidget.currentExtraLength
+                    width: Math.max(0, floatingWidget.animSidebarW) + floatingWidget.currentExtraWidth
+                    height: Math.max(0, floatingWidget.animSidebarH) + floatingWidget.currentExtraLength
+
+                    readonly property real revealProgress: Math.min(
+                        floatingWidget.animSidebarW / floatingWidget.s(24),
+                        floatingWidget.animSidebarH / floatingWidget.s(60)
+                    )
+                    opacity: Math.max(0, Math.min(1.0, revealProgress))
+                    scale: 0.94 + 0.06 * opacity
+                    transformOrigin: Item.Left
+                    visible: (floatingWidget.animSidebarW > 1 && floatingWidget.animSidebarH > 1) || floatingWidget.currentExtraWidth > 1
 
                     HoverHandler {
                         id: mainHoverTracker
@@ -642,12 +683,20 @@ Variants {
                         sidebarDragArea: sidebarDragArea
                     }
 
-                    FloatingTabStrip {
-                        id: tabStrip
-                        floatingWidget: floatingWidget
-                        mocha: mocha
-                        mainHitArea: edgeTriggers
-                        hideTimer: hideTimer
+                    Item {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, floatingWidget.animSidebarW)
+                        height: Math.max(0, floatingWidget.animSidebarH)
+                        clip: !floatingWidget.isSidebarVisible || floatingWidget.animSidebarW < floatingWidget.sidebarW - 1 || floatingWidget.animSidebarH < floatingWidget.baseSidebarH - 1
+
+                        FloatingTabStrip {
+                            id: tabStrip
+                            floatingWidget: floatingWidget
+                            mocha: mocha
+                            mainHitArea: edgeTriggers
+                            hideTimer: hideTimer
+                        }
                     }
                 }
             }

@@ -41,8 +41,8 @@ Variants {
             }
 
             property real pillHeight: s(44)
-            implicitWidth: s(340)
-            implicitHeight: pillHeight + s(14)
+            implicitWidth: s(400)
+            implicitHeight: pillHeight + s(24)
 
             // Center window at the bottom of the screen
             margins {

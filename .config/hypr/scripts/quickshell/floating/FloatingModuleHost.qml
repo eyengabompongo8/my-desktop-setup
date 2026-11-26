@@ -16,7 +16,9 @@ Item {
     y: 0
     height: parent.height
     width: floatingWidget.currentExtraWidth
-    opacity: floatingWidget.expandProgress
+    opacity: Math.max(0, Math.min(1.0, floatingWidget.expandProgress))
+    scale: 0.94 + 0.06 * opacity
+    transformOrigin: Item.Left
     clip: true
 
     component EmptyBlock : Rectangle {

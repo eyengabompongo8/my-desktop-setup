@@ -74,28 +74,40 @@ function buildTopIsland(hasBottomLeftEar, hasBottomRightEar, pillWidth, pillHeig
 }
 
 function buildBottomIsland(pillWidth, pillHeight, earRadius, topRadius, bottomExtension) {
+    if (pillHeight <= 4 || pillWidth <= 4) {
+        return { fill: "", stroke: "" };
+    }
+
     let w = pillWidth;
     let h = pillHeight;
-    let re = earRadius;
-    let rt = topRadius;
+    let vScale = (earRadius + topRadius > h) ? (h / (earRadius + topRadius)) : 1.0;
+    let hScale = (2 * topRadius > w) ? (w / (2 * topRadius)) : 1.0;
+    let rScale = Math.min(vScale, hScale);
+    let re = Math.max(1, earRadius * rScale);
+    let rt = Math.max(1, topRadius * rScale);
+    let xOff = earRadius - re;
     let botExt = bottomExtension;
 
-    let stroke = "M 0 " + (h + botExt)
-        + line(0, h)
-        + arc(re, re, false, re, h - re)
-        + line(re, rt)
-        + arc(rt, rt, true, re + rt, 0)
-        + line(Math.max(re + rt, w + re - rt), 0)
-        + arc(rt, rt, true, w + re, rt)
-        + line(w + re, h - re)
-        + arc(re, re, false, w + 2 * re, h)
-        + line(w + 2 * re, h + botExt);
+    let stroke = "M " + xOff + " " + (h + botExt)
+        + line(xOff, h)
+        + arc(re, re, false, xOff + re, h - re)
+        + line(xOff + re, rt)
+        + arc(rt, rt, true, xOff + re + rt, 0)
+        + line(Math.max(xOff + re + rt, xOff + re + w - rt), 0)
+        + arc(rt, rt, true, xOff + re + w, rt)
+        + line(xOff + re + w, h - re)
+        + arc(re, re, false, xOff + w + 2 * re, h)
+        + line(xOff + w + 2 * re, h + botExt);
 
-    let fill = stroke + line(0, h + botExt);
+    let fill = stroke + line(xOff, h + botExt);
     return { fill: fill, stroke: stroke };
 }
 
 function buildSideIsland(pillWidth, pillHeight, effectiveEar, effectiveCorner, topOffset, overshootExtension) {
+    if (pillWidth <= 4 || pillHeight <= 4) {
+        return { fill: "", stroke: "" };
+    }
+
     let w = pillWidth;
     let h = pillHeight;
     let re = effectiveEar;

@@ -14,15 +14,31 @@ Item {
     width: floatingWidget.s(16)
     height: Math.max(floatingWidget.s(24), floatingWidget.baseSidebarH - floatingWidget.s(20))
 
+    property real targetPeekWidth: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? floatingWidget.s(16) : 0
+    property real animPeekWidth: targetPeekWidth
+    Behavior on animPeekWidth {
+        enabled: !floatingWidget.disableAnim
+        SpringAnimation {
+            spring: 3.8
+            damping: 0.32
+            epsilon: 0.25
+        }
+    }
+
+    property real targetPeekHeight: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? height : 0
+    property real animPeekHeight: targetPeekHeight
+    Behavior on animPeekHeight {
+        enabled: !floatingWidget.disableAnim
+        SpringAnimation {
+            spring: 3.4
+            damping: 0.30
+            epsilon: 0.25
+        }
+    }
+
     transformOrigin: Item.Center
     rotation: floatingWidget.targetRotation
     Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-
-    opacity: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? (peekMouse.containsMouse || peekMouse.pressed ? 1.0 : 0.75) : 0.0
-    scale: floatingWidget.isPeekVisible ? 1.0 : 0.6
-
-    Behavior on opacity { NumberAnimation { duration: 250 } }
-    Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
 
     property real visualDragOffset: {
         if (!peekMouse.pressed) return 0;
@@ -30,58 +46,63 @@ Item {
     }
 
     x: {
-        let offscreen = 0, visibleX = 0;
-        if (floatingWidget.activeEdge === "left") {
-            offscreen = -width - floatingWidget.s(15);
-            visibleX = 0;
-            return (floatingWidget.isPeekVisible ? visibleX : offscreen) + visualDragOffset;
-        }
-        if (floatingWidget.activeEdge === "right") {
-            offscreen = floatingWidget.width + floatingWidget.s(15);
-            visibleX = floatingWidget.width - width;
-            return (floatingWidget.isPeekVisible ? visibleX : offscreen) - visualDragOffset;
-        }
+        if (floatingWidget.activeEdge === "left") return visualDragOffset;
+        if (floatingWidget.activeEdge === "right") return floatingWidget.width - width - visualDragOffset;
         if (floatingWidget.activeEdge === "bottom") return floatingWidget.clampedCenterX - width / 2;
         return 0;
     }
 
     y: {
-        let offscreen = 0, visibleY = 0;
-        if (floatingWidget.activeEdge === "bottom") {
-            offscreen = floatingWidget.height + floatingWidget.s(15);
-            visibleY = floatingWidget.height - height / 2 - width / 2;
-            return (floatingWidget.isPeekVisible ? visibleY : offscreen) - visualDragOffset;
-        }
+        if (floatingWidget.activeEdge === "bottom") return floatingWidget.height - height / 2 - width / 2 - visualDragOffset;
         if (floatingWidget.activeEdge === "left" || floatingWidget.activeEdge === "right") return floatingWidget.clampedCenterY - height / 2;
         return 0;
     }
 
-    Behavior on x { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
-    Behavior on y { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
+    Behavior on x { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+    Behavior on y { enabled: !floatingWidget.disableAnim && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
 
-    SideIslandBackground {
-        id: peekBg
-        overshootExtension: floatingWidget.s(40)
-        pillWidth: parent.width
-        pillHeight: parent.height
-        earRadius: floatingWidget.s(10)
-        cornerRadius: floatingWidget.s(8)
-        fillColor: (peekMouse.containsMouse || peekMouse.pressed) ? Qt.tint(mocha.base, Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.4)) : mocha.base
-        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, (peekMouse.containsMouse || peekMouse.pressed) ? 0.22 : 0.12)
-        strokeWidth: floatingWidget.s(1.2)
-        Behavior on fillColor { ColorAnimation { duration: 200 } }
-        Behavior on strokeColor { ColorAnimation { duration: 200 } }
-    }
+    Item {
+        id: peekVisual
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, peekBar.animPeekWidth)
+        height: Math.max(0, peekBar.animPeekHeight)
 
-    // Inner accent drag indicator pill
-    Rectangle {
-        anchors.centerIn: parent
-        anchors.horizontalCenterOffset: floatingWidget.s(1)
-        width: floatingWidget.s(3.5)
-        height: Math.min(parent.height * 0.45, floatingWidget.s(28))
-        radius: width / 2
-        color: (peekMouse.containsMouse || peekMouse.pressed) ? mocha.mauve : Qt.darker(mocha.mauve, 1.8)
-        Behavior on color { ColorAnimation { duration: 200 } }
+        readonly property real peekProgress: Math.max(0, Math.min(1.0, Math.min(peekBar.animPeekWidth / floatingWidget.s(12), peekBar.animPeekHeight / floatingWidget.s(30))))
+        opacity: peekProgress * (peekMouse.containsMouse || peekMouse.pressed ? 1.0 : 0.75)
+        scale: 0.94 + 0.06 * peekProgress
+        transformOrigin: Item.Left
+        visible: peekBar.animPeekWidth > 1 && peekBar.animPeekHeight > 1
+
+        SideIslandBackground {
+            id: peekBg
+            overshootExtension: floatingWidget.s(40)
+            pillWidth: parent.width
+            pillHeight: parent.height
+            earRadius: floatingWidget.s(10)
+            cornerRadius: floatingWidget.s(8)
+            fillColor: (peekMouse.containsMouse || peekMouse.pressed) ? Qt.tint(mocha.base, Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.4)) : mocha.base
+            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, (peekMouse.containsMouse || peekMouse.pressed) ? 0.22 : 0.12)
+            strokeWidth: floatingWidget.s(1.2)
+            Behavior on fillColor { ColorAnimation { duration: 200 } }
+            Behavior on strokeColor { ColorAnimation { duration: 200 } }
+        }
+
+        // Inner accent drag indicator pill
+        Item {
+            anchors.fill: parent
+            clip: true
+
+            Rectangle {
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: floatingWidget.s(1)
+                width: floatingWidget.s(3.5)
+                height: Math.min(parent.height * 0.45, floatingWidget.s(28))
+                radius: width / 2
+                color: (peekMouse.containsMouse || peekMouse.pressed) ? mocha.mauve : Qt.darker(mocha.mauve, 1.8)
+                Behavior on color { ColorAnimation { duration: 200 } }
+            }
+        }
     }
 
     MouseArea {

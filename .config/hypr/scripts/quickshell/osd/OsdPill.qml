@@ -30,16 +30,28 @@ Item {
         return s(300);
     }
 
-    width: pillWidth
-    height: pillHeight
-
-    Behavior on width {
+    readonly property real targetWidth: controller.isRevealed ? pillWidth : 0
+    property real animWidth: targetWidth
+    Behavior on animWidth {
         SpringAnimation {
-            spring: 3.5
+            spring: 3.4
+            damping: 0.30
+            epsilon: 0.25
+        }
+    }
+
+    readonly property real targetHeight: controller.isRevealed ? pillHeight : 0
+    property real animHeight: targetHeight
+    Behavior on animHeight {
+        SpringAnimation {
+            spring: 3.6
             damping: 0.32
             epsilon: 0.25
         }
     }
+
+    width: Math.max(0, animWidth)
+    height: Math.max(0, animHeight)
 
     // Inverted Island Background (matching TopBar ears)
     BottomIslandBackground {
@@ -56,38 +68,25 @@ Item {
         Behavior on strokeColor { ColorAnimation { duration: 200 } }
     }
 
-    // Fluid bottom-island slide up / down physics
-    transform: Translate {
-        y: controller.isRevealed ? 0 : (osdBox.height + osdBox.s(24))
-        Behavior on y {
-            SpringAnimation {
-                spring: 3.8
-                damping: 0.32
-                epsilon: 0.25
-            }
-        }
-    }
+    // TopBar-style 2D bezel-bloom opacity & subtle edge-anchored scale
+    readonly property real progress: Math.min(animHeight / osdBox.s(30), animWidth / osdBox.s(60))
+    opacity: Math.max(0, Math.min(1.0, progress))
+    scale: 0.94 + 0.06 * opacity
+    transformOrigin: Item.Bottom
+    visible: animHeight > 1 && animWidth > 1
 
-    scale: controller.isRevealed ? 1.0 : 0.94
-    Behavior on scale {
-        SpringAnimation {
-            spring: 3.5
-            damping: 0.32
-            epsilon: 0.01
-        }
-    }
-
-    opacity: controller.isRevealed ? 1.0 : 0.0
-    Behavior on opacity {
-        NumberAnimation { duration: controller.isRevealed ? 220 : 160; easing.type: Easing.OutCubic }
-    }
-
-    // Content Layout
-    RowLayout {
+    // Content Layout (clipped during spring bloom/collapse)
+    Item {
+        id: osdContentContainer
         anchors.fill: parent
-        anchors.leftMargin: osdBox.s(14)
-        anchors.rightMargin: osdBox.s(14)
-        spacing: osdBox.s(10)
+        clip: true
+
+        RowLayout {
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(0, osdBox.pillWidth - osdBox.s(28))
+            height: osdBox.pillHeight
+            spacing: osdBox.s(10)
 
         // Leading Icon inside subtle rounded badge
         Rectangle {
@@ -321,5 +320,6 @@ Item {
                 }
             }
         }
+    }
     }
 }
