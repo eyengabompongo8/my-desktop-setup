@@ -37,7 +37,10 @@ if not os.path.exists(DB_PATH) and os.path.exists(OLD_DB_BASE):
     except OSError:
         pass
 
-RUN_DIR = os.environ.get("QS_RUN_FOCUSTIME", "/tmp/quickshell/focustime")
+RUN_DIR = os.environ.get(
+    "QS_RUN_FOCUSTIME",
+    os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "quickshell", "focustime"),
+)
 os.makedirs(RUN_DIR, exist_ok=True)
 STATE_FILE = os.path.join(RUN_DIR, "focustime_state.json")
 

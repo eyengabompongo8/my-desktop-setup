@@ -44,7 +44,7 @@ function getLayout(name, mx, my, mw, mh, userScale) {
         "emoji": { w: s(520, scale), h: s(460, scale), rx: Math.floor((mw/2)-(s(520, scale)/2)), ry: Math.floor((mh/2)-(s(460, scale)/2)), comp: "emoji/EmojiPicker.qml" },
 
         // --- Central Large Tools ---
-        "focustime": { w: s(900, scale), h: s(700, scale), rx: Math.floor((mw/2)-(s(900, scale)/2)), ry: Math.floor((mh/2)-(s(700, scale)/2)), comp: "focustime/FocusTimePopup.qml" },
+        "focustime": { w: s(640, scale), h: s(540, scale), rx: Math.floor((mw/2)-(s(640, scale)/2)), ry: Math.floor((mh/2)-(s(540, scale)/2)), comp: "focustime/FocusTimePopup.qml" },
 
         // --- Extralarge / Custom Centered ---
         "guide":     { w: s(1200, scale), h: s(750, scale), rx: Math.floor((mw/2)-(s(1200, scale)/2)), ry: Math.floor((mh/2)-(s(750, scale)/2)), comp: "guide/GuidePopup.qml" },

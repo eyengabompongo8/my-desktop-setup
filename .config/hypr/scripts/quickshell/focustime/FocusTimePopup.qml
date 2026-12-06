@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Effects
 import QtCore
 import Quickshell
 import Quickshell.Io
@@ -13,17 +12,16 @@ Item {
 
     Caching { id: paths }
 
-    // --- Responsive Scaling Logic ---
     Scaler {
         id: scaler
         currentWidth: Screen.width
     }
-    
-    function s(val) { 
-        return scaler.s(val); 
+
+    function s(val) {
+        return scaler.s(val);
     }
 
-   // -------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
     // COLORS (Dynamic Matugen Palette)
     // -------------------------------------------------------------------------
     MatugenColors { id: _theme }
@@ -32,31 +30,37 @@ Item {
     readonly property color crust: _theme.crust
     readonly property color text: _theme.text
     readonly property color subtext0: _theme.subtext0
-    readonly property color overlay0: _theme.overlay0
+    readonly property color overlay0: _theme.overlay0 || "#6c7086"
+    readonly property color overlay1: _theme.overlay1 || "#7f849c"
     readonly property color surface0: _theme.surface0
     readonly property color surface1: _theme.surface1
     readonly property color surface2: _theme.surface2
-    
-    readonly property color mauve: _theme.mauve
+
+    readonly property color mauve: _theme.mauve || "#cba6f7"
     readonly property color pink: _theme.pink
     readonly property color red: _theme.red
     readonly property color peach: _theme.peach
     readonly property color yellow: _theme.yellow
     readonly property color green: _theme.green
     readonly property color sapphire: _theme.sapphire
-    readonly property color blue: _theme.blue
+    readonly property color blue: _theme.blue || "#89b4fa"
+
+    readonly property color cardBg: Qt.alpha(window.surface0, 0.55)
+    readonly property color cardBgHover: Qt.alpha(window.surface1, 0.65)
+    readonly property color hairline: Qt.alpha(window.text, 0.08)
+    readonly property color hairlineStrong: Qt.alpha(window.text, 0.16)
 
     readonly property var monthNames: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
     // -------------------------------------------------------------------------
-    // STATE & POLLING PATHS
+    // STATE & POLLING
     // -------------------------------------------------------------------------
     property var globalDate: new Date()
     property var appDate: new Date()
     readonly property var activeDate: window.selectedAppClass === "" ? window.globalDate : window.appDate
 
     property string selectedDateStr: ""
-    property string selectedAppClass: "" 
+    property string selectedAppClass: ""
     property string selectedAppName: ""
     property string selectedAppIcon: ""
     property int totalSeconds: 0
@@ -64,134 +68,68 @@ Item {
     property int yesterdaySeconds: 0
     property string weekRangeStr: ""
     property string liveActiveApp: "Desktop"
-    
-    // UI State for Week Overview
+
     property bool isWeekView: false
-    
     property var topApps: []
     property var weekData: []
-    property real maxWeekTotal: 1 
+    property real maxWeekTotal: 1
     property var monthData: []
     property real maxMonthTotal: 1
-    
-    // Week Overview specific data
+
     property var weekAppsData: []
-    property var weekHeatmapData: [[],[],[],[],[],[],[]]
+    property var weekHeatmapData: [[], [], [], [], [], [], []]
     property real maxWeekHour: 1
     property string peakUsageHours: "N/A"
 
-    // 48 blocks for 30-minute intervals (2 bars per hour)
     property var hourlyData: new Array(48).fill(0)
     property real maxHourlyTotal: 1
-    
-    // Animation properties
+
     property real animatedTotalSeconds: 0
     Behavior on animatedTotalSeconds {
-        NumberAnimation { duration: 850; easing.type: Easing.OutQuint }
+        NumberAnimation { duration: 450; easing.type: Easing.OutCubic }
     }
-    onTotalSecondsChanged: {
-        animatedTotalSeconds = totalSeconds;
-    }
+    onTotalSecondsChanged: animatedTotalSeconds = totalSeconds
 
-    // --- ENHANCED UI NAVIGATION FOCUS STATES ---
-    property real weekViewFocus: window.isWeekView ? 1.0 : 0.0
-    Behavior on weekViewFocus {
-        NumberAnimation { duration: 550; easing.type: Easing.OutExpo }
-    }
-
-    property real appViewFocus: window.selectedAppClass !== "" ? 1.0 : 0.0
-    Behavior on appViewFocus {
-        NumberAnimation { duration: 550; easing.type: Easing.OutExpo }
-    }
-
-    property bool isFirstLoad: true
-    readonly property bool isTodaySelected: window.selectedDateStr === getIsoDate(new Date())
-
+    readonly property bool isTodaySelected: getIsoDate(window.activeDate) === getIsoDate(new Date())
     readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/focustime"
     readonly property string stateFilePath: paths.getRunDir("focustime") + "/focustime_state.json"
 
-    // --- ENHANCED CHOREOGRAPHED STARTUP STATES ---
-    property real introMain: 0.0
-    property real introHeader: 0.0
-    property real introStats: 0.0
-    property real introMidLeft: 0.0
-    property real introMidRight: 0.0
-    property real introBottom: 0.0
-    property real introAppBars: 0.0
-
-    ParallelAnimation {
+    // --- CRISP ENTRANCE ---
+    property real introProgress: 0
+    NumberAnimation on introProgress {
+        id: introAnim
+        from: 0
+        to: 1.0
+        duration: 220
+        easing.type: Easing.OutCubic
         running: true
-
-        // Base window fades, scales slightly
-        NumberAnimation { target: window; property: "introMain"; from: 0; to: 1.0; duration: 900; easing.type: Easing.OutQuart }
-
-        // Header drops down
-        SequentialAnimation {
-            PauseAnimation { duration: 100 }
-            NumberAnimation { target: window; property: "introHeader"; from: 0; to: 1.0; duration: 800; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
-        }
-
-        // Stats Row scales and springs up
-        SequentialAnimation {
-            PauseAnimation { duration: 250 }
-            NumberAnimation { target: window; property: "introStats"; from: 0; to: 1.0; duration: 900; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
-        }
-
-        // Mid Charts slide in from opposite sides
-        SequentialAnimation {
-            PauseAnimation { duration: 350 }
-            NumberAnimation { target: window; property: "introMidLeft"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuart }
-        }
-        
-        // Universal Bar Fill starts early, runs slow and smooth
-        SequentialAnimation {
-            PauseAnimation { duration: 300 } // Starts slightly before the charts finish entering
-            NumberAnimation { target: window; property: "introAppBars"; from: 0; to: 1.0; duration: 1300; easing.type: Easing.OutQuart }
-        }
-        
-        SequentialAnimation {
-            PauseAnimation { duration: 450 }
-            NumberAnimation { target: window; property: "introMidRight"; from: 0; to: 1.0; duration: 850; easing.type: Easing.OutQuart }
-        }
-
-        // Bottom List / Chart sweeps up with internal cascading
-        SequentialAnimation {
-            PauseAnimation { duration: 550 }
-            NumberAnimation { target: window; property: "introBottom"; from: 0; to: 1.0; duration: 1000; easing.type: Easing.OutExpo }
-        }
     }
 
     Component.onCompleted: {
+        window.globalDate = new Date();
         requestDataUpdate();
     }
 
-    // Clean, unified exit animation for when an action is clicked
-    ParallelAnimation {
-        id: exitAnim
-        NumberAnimation { target: window; property: "introMain"; to: 0; duration: 400; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introHeader"; to: 0; duration: 300; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introStats"; to: 0; duration: 350; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introMidLeft"; to: 0; duration: 250; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introMidRight"; to: 0; duration: 200; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introBottom"; to: 0; duration: 150; easing.type: Easing.InQuart }
-        NumberAnimation { target: window; property: "introAppBars"; to: 0; duration: 250; easing.type: Easing.InQuart }
-    }
-
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 120000; loops: Animation.Infinite; running: true
+    onVisibleChanged: {
+        if (visible) {
+            // Ensure current date is never stale if session crossed midnight
+            if (window.selectedAppClass === "" && !window.isWeekView) {
+                window.globalDate = new Date();
+            }
+            introAnim.restart();
+            requestDataUpdate();
+        }
     }
 
     // --- SHARED DATA INGESTION ---
     function updateFromData(data) {
-        window.selectedDateStr = data.selected_date;
+        if (!data) return;
+        window.selectedDateStr = data.selected_date || getIsoDate(window.activeDate);
         window.totalSeconds = data.total || 0;
         window.averageSeconds = data.average || 0;
         window.yesterdaySeconds = data.yesterday || 0;
         window.weekRangeStr = data.week_range || "";
-        window.liveActiveApp = data.current || "Unknown";
-
-        if (window.isFirstLoad) firstLoadTimer.start();
+        window.liveActiveApp = data.current || "Desktop";
 
         window.topApps = data.apps || [];
         syncAppsModel();
@@ -199,43 +137,40 @@ Item {
         window.weekAppsData = data.week_apps || [];
         syncWeekAppsModel();
 
-        // Calculate maximum hourly segment and Peak Usage for the week heatmap
-        window.weekHeatmapData = data.week_heatmap || [[],[],[],[],[],[],[]];
+        window.weekHeatmapData = data.week_heatmap || [[], [], [], [], [], [], []];
         let mwh = 1;
         let hourSums = new Array(24).fill(0);
-        
+
         for (let i = 0; i < 7; i++) {
             if (!window.weekHeatmapData[i]) continue;
             for (let j = 0; j < 24; j++) {
-                if (window.weekHeatmapData[i][j] > mwh) mwh = window.weekHeatmapData[i][j];
-                hourSums[j] += window.weekHeatmapData[i][j];
+                let v = window.weekHeatmapData[i][j] || 0;
+                if (v > mwh) mwh = v;
+                hourSums[j] += v;
             }
         }
         window.maxWeekHour = mwh;
 
-        // Custom Peak Hours Block Calculation (One UI Style)
         let max2HourVal = -1;
         let peakStart = 0;
         for (let h = 0; h < 23; h++) {
-            let current2H = hourSums[h] + hourSums[h+1];
+            let current2H = hourSums[h] + hourSums[h + 1];
             if (current2H > max2HourVal) {
                 max2HourVal = current2H;
                 peakStart = h;
             }
         }
-        
+
         function formatAMPM(hour) {
-            let ampm = hour >= 12 ? 'PM' : 'AM';
+            let ampm = hour >= 12 ? "PM" : "AM";
             let h12 = hour % 12;
             h12 = h12 ? h12 : 12;
-            return h12 + ' ' + ampm;
+            return h12 + " " + ampm;
         }
-        
-        if (max2HourVal > 0) {
-            window.peakUsageHours = formatAMPM(peakStart) + " - " + formatAMPM(peakStart + 2);
-        } else {
-            window.peakUsageHours = "N/A";
-        }
+
+        window.peakUsageHours = max2HourVal > 0
+            ? (formatAMPM(peakStart) + " – " + formatAMPM(peakStart + 2))
+            : "N/A";
 
         let parsedWeek = data.week || [];
         if (JSON.stringify(window.weekData) !== JSON.stringify(parsedWeek)) {
@@ -251,53 +186,66 @@ Item {
 
         window.hourlyData = data.hourly || new Array(48).fill(0);
         let currentMaxHour = 1;
-        for(let i=0; i<48; i++) {
+        for (let i = 0; i < 48; i++) {
             if (window.hourlyData[i] > currentMaxHour) currentMaxHour = window.hourlyData[i];
         }
         window.maxHourlyTotal = currentMaxHour;
     }
 
-    // --- DATA FETCHING ROUTING ---
+    function runStatsPoller() {
+        let cmd = ["python3", window.scriptsDir + "/get_stats.py", getIsoDate(window.activeDate)];
+        if (window.selectedAppClass !== "") {
+            cmd.push("--app");
+            cmd.push(window.selectedAppClass);
+        }
+        cmd.push("--db-dir");
+        cmd.push(paths.getStateDir("focustime"));
+        statsPoller.command = cmd;
+        statsPoller.running = true;
+    }
+
+    // --- DATA FETCHING ROUTING (WITH ROBUST FALLBACK FOR TODAY) ---
     function requestDataUpdate() {
         if (window.selectedAppClass === "" && getIsoDate(window.activeDate) === getIsoDate(new Date())) {
             liveFileReader.running = true;
         } else {
-            let cmd = ["python3", window.scriptsDir + "/get_stats.py", getIsoDate(window.activeDate)];
-            if (window.selectedAppClass !== "") {
-                cmd.push("--app");
-                cmd.push(window.selectedAppClass);
-            }
-            cmd.push("--db-dir");
-            cmd.push(paths.getStateDir("focustime"));
-            statsPoller.command = cmd;
-            statsPoller.running = true;
+            runStatsPoller();
         }
     }
 
-    // --- LIVE FILE READER (For Global Today) ---
+    // Reads XDG runtime state file first, falls back to /tmp/quickshell/focustime, then falls back to get_stats.py
     Process {
         id: liveFileReader
-        command: ["cat", window.stateFilePath]
+        command: [
+            "bash", "-c",
+            "if [ -s '" + window.stateFilePath + "' ]; then cat '" + window.stateFilePath + "'; " +
+            "elif [ -s '/tmp/quickshell/focustime/focustime_state.json' ]; then cat '/tmp/quickshell/focustime/focustime_state.json'; fi"
+        ]
         stdout: StdioCollector {
             onStreamFinished: {
                 let raw = this.text.trim();
-                if (raw === "") return;
-                try {
-                    let data = JSON.parse(raw);
-                    window.updateFromData(data);
-                } catch(e) {}
+                if (raw !== "") {
+                    try {
+                        let data = JSON.parse(raw);
+                        if (data.selected_date === window.getIsoDate(new Date())) {
+                            window.updateFromData(data);
+                            return;
+                        }
+                    } catch (e) {}
+                }
+                // Fallback to SQLite query via get_stats.py if live state file is missing or stale
+                window.runStatsPoller();
             }
         }
     }
 
-    Timer { 
-        interval: 1000
-        running: window.isTodaySelected 
+    Timer {
+        interval: 2000
+        running: window.visible && window.isTodaySelected
         repeat: true
         onTriggered: window.requestDataUpdate()
     }
 
-    // --- PYTHON STATS FETCHER (For History & Specific Apps) ---
     Process {
         id: statsPoller
         stdout: StdioCollector {
@@ -307,7 +255,7 @@ Item {
                 try {
                     let data = JSON.parse(raw);
                     window.updateFromData(data);
-                } catch(e) {}
+                } catch (e) {}
             }
         }
     }
@@ -333,10 +281,19 @@ Item {
         } else {
             window.appDate = d;
         }
-        window.isFirstLoad = true; 
         window.requestDataUpdate();
     }
-    
+
+    function jumpToToday() {
+        let now = new Date();
+        if (window.selectedAppClass === "") {
+            window.globalDate = now;
+        } else {
+            window.appDate = now;
+        }
+        window.requestDataUpdate();
+    }
+
     function changeToDate(clickedDateStr) {
         if (!clickedDateStr) return;
         let currentIso = getIsoDate(window.activeDate);
@@ -345,12 +302,6 @@ Item {
         let dClicked = new Date(clickedDateStr + "T12:00:00");
         let diffDays = Math.round((dClicked - dCurrent) / (1000 * 60 * 60 * 24));
         if (diffDays !== 0) changeDay(diffDays);
-    }
-
-    Timer {
-        id: firstLoadTimer
-        interval: 1000
-        onTriggered: window.isFirstLoad = false
     }
 
     ListModel { id: appListModel }
@@ -373,8 +324,7 @@ Item {
                     appClass: app.class,
                     icon: app.icon || "",
                     seconds: app.seconds,
-                    percent: app.percent,
-                    idx: i
+                    percent: app.percent
                 });
             }
         }
@@ -398,8 +348,7 @@ Item {
                     appClass: app.class,
                     icon: app.icon || "",
                     seconds: app.seconds,
-                    percent: app.percent,
-                    idx: i
+                    percent: app.percent
                 });
             }
         }
@@ -472,7 +421,7 @@ Item {
     function formatTimeList(secs) {
         let h = Math.floor(secs / 3600);
         let m = Math.floor((secs % 3600) / 60);
-        if (h > 0) return h + "h " + m.toString().padStart(2, '0') + "m";
+        if (h > 0) return h + "h " + m.toString().padStart(2, "0") + "m";
         return m + "m";
     }
 
@@ -483,21 +432,134 @@ Item {
     Shortcut { sequence: "Right"; onActivated: changeDay(window.isWeekView ? 7 : 1) }
     Shortcut { sequence: "Home"; onActivated: changeDay(-7) }
     Shortcut { sequence: "End"; onActivated: changeDay(7) }
-    
-    // Escape key handling: Only intercepts if we are in a sub-view
-    Shortcut { 
+
+    Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
         enabled: window.selectedAppClass !== "" || window.isWeekView
         onActivated: {
             if (window.selectedAppClass !== "") {
-                window.selectedAppClass = ""; 
-                window.selectedAppName = ""; 
-                window.selectedAppIcon = ""; 
-                window.requestDataUpdate(); 
+                window.selectedAppClass = "";
+                window.selectedAppName = "";
+                window.selectedAppIcon = "";
+                window.requestDataUpdate();
             } else if (window.isWeekView) {
                 window.isWeekView = false;
             }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // REUSABLE APP USAGE ROW COMPONENT
+    // -------------------------------------------------------------------------
+    component AppUsageRow: Rectangle {
+        id: rowItem
+        property string appName: ""
+        property string appIcon: ""
+        property int seconds: 0
+        property real percent: 0
+        signal clicked()
+
+        height: window.s(44)
+        radius: window.s(9)
+        color: rowMa.containsMouse ? window.cardBgHover : "transparent"
+        border.width: 1
+        border.color: rowMa.containsMouse ? window.hairlineStrong : "transparent"
+        Behavior on color { ColorAnimation { duration: 130 } }
+        Behavior on border.color { ColorAnimation { duration: 130 } }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.leftMargin: window.s(10)
+            anchors.rightMargin: window.s(10)
+            anchors.topMargin: window.s(6)
+            anchors.bottomMargin: window.s(6)
+            spacing: window.s(5)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: window.s(9)
+
+                Rectangle {
+                    Layout.preferredWidth: window.s(22)
+                    Layout.preferredHeight: window.s(22)
+                    radius: window.s(6)
+                    color: Qt.alpha(window.text, 0.06)
+                    visible: rowItem.appIcon !== ""
+
+                    Image {
+                        anchors.centerIn: parent
+                        width: window.s(16)
+                        height: window.s(16)
+                        source: rowItem.appIcon.startsWith("/") ? "file://" + rowItem.appIcon : "image://icon/" + rowItem.appIcon
+                        sourceSize: Qt.size(32, 32)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        mipmap: true
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    font.family: "SF Pro Text"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: window.s(13)
+                    color: window.text
+                    text: rowItem.appName
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    font.family: "SF Mono"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: window.s(11)
+                    color: window.text
+                    text: window.formatTimeList(rowItem.seconds)
+                }
+
+                Text {
+                    Layout.preferredWidth: window.s(36)
+                    horizontalAlignment: Text.AlignRight
+                    font.family: "SF Mono"
+                    font.pixelSize: window.s(10)
+                    color: window.overlay1
+                    text: Math.round(rowItem.percent) + "%"
+                }
+            }
+
+            // Precision Recessed Meter Bar
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: window.s(6)
+                radius: window.s(3)
+                color: Qt.alpha(window.crust, 0.55)
+                border.width: 1
+                border.color: Qt.alpha(window.text, 0.08)
+
+                Rectangle {
+                    property real ratio: Math.min(1.0, Math.max(0.0, rowItem.percent / 100.0))
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: parent.height
+                    width: ratio > 0.005 ? Math.max(height, parent.width * ratio) : 0
+                    radius: parent.radius
+                    Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: window.mauve }
+                        GradientStop { position: 1.0; color: window.blue }
+                    }
+                }
+            }
+        }
+
+        MouseArea {
+            id: rowMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: rowItem.clicked()
         }
     }
 
@@ -506,477 +568,598 @@ Item {
     // -------------------------------------------------------------------------
     Item {
         anchors.fill: parent
-        scale: 0.97 + (0.03 * introMain)
-        opacity: introMain
+        opacity: window.introProgress
+        transform: Translate { y: window.s(10) * (1.0 - window.introProgress) }
 
         Rectangle {
             anchors.fill: parent
-            radius: window.s(20)
+            radius: window.s(14)
             color: window.base
-            border.color: Qt.alpha(window.surface1, 0.2)
+            border.color: window.hairlineStrong
             border.width: 1
             clip: true
 
+            // Inset Top Accent Hairline
             Rectangle {
-                width: parent.width * 1.2; height: width; radius: width / 2
-                x: (parent.width / 2 - width / 2) + Math.cos(window.globalOrbitAngle * 2) * window.s(150)
-                y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
-                opacity: 0.015
-                color: window.mauve
-            }
-            Rectangle {
-                width: parent.width * 1.1; height: width; radius: width / 2
-                x: (parent.width / 2 - width / 2) + Math.sin(window.globalOrbitAngle * 1.5) * window.s(-150)
-                y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
-                opacity: 0.010
-                color: window.blue
+                anchors.top: parent.top
+                anchors.topMargin: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: parent.radius
+                anchors.rightMargin: parent.radius
+                height: window.s(2)
+                radius: height / 2
+                opacity: 0.85
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.15; color: window.mauve }
+                    GradientStop { position: 0.85; color: Qt.alpha(window.blue, 0.50) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
             }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: window.s(24)
-                spacing: window.s(16)
+                anchors.margins: window.s(14)
+                spacing: window.s(10)
 
-                // ==========================================
-                // 1. HEADER
-                // ==========================================
+                // =============================================================
+                // 1. HEADER BAR
+                // =============================================================
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: window.s(4)
-                    Layout.preferredHeight: window.s(40)
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: window.s(36)
+                    Layout.maximumHeight: window.s(36)
+                    spacing: window.s(8)
 
-                    opacity: introHeader
-                    transform: Translate { y: window.s(-20) * (1 - introHeader) }
-                    
-                    // Left Buttons (Overlapped to prevent layout shifting)
-                    RowLayout {
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: window.s(4)
+                    // Back / Week View Toggle Button
+                    Rectangle {
+                        Layout.preferredWidth: window.s(34)
+                        Layout.preferredHeight: window.s(34)
+                        radius: window.s(9)
+                        color: navLeftMa.containsMouse ? window.cardBgHover : window.cardBg
+                        border.width: 1
+                        border.color: navLeftMa.containsMouse ? window.hairlineStrong : window.hairline
+                        Behavior on color { ColorAnimation { duration: 140 } }
 
-                        // Wrapper to hold Back and Week buttons in the exact same 40x40 footprint
-                        Item {
-                            Layout.preferredWidth: window.s(40)
-                            Layout.preferredHeight: window.s(40)
+                        Text {
+                            anchors.centerIn: parent
+                            font.family: "SF Pro "
+                            font.pixelSize: window.s(16)
+                            color: window.text
+                            text: (window.selectedAppClass !== "" || window.isWeekView) ? "󰁍" : "󰃭"
+                        }
 
-                            // Universal Return Arrow (Back to Daily / App List)
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: window.s(20)
-                                color: backMa.containsMouse ? window.surface0 : "transparent"
-                                opacity: (window.selectedAppClass !== "" || window.isWeekView) ? 1.0 : 0.0
-                                visible: opacity > 0
-                                Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                
-                                Text { anchors.centerIn: parent; font.family: "SF Pro "; text: "󰁍"; color: window.text; font.pixelSize: window.s(18) }
-                                MouseArea { 
-                                    id: backMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; 
-                                    onClicked: { 
-                                        if (window.selectedAppClass !== "") {
-                                            window.selectedAppClass = ""; 
-                                            window.selectedAppName = ""; 
-                                            window.selectedAppIcon = ""; 
-                                            window.requestDataUpdate(); 
-                                        } else if (window.isWeekView) {
-                                            window.isWeekView = false;
-                                        }
-                                    } 
-                                }
-                            }
-
-                            // Week View Open Button
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: window.s(20)
-                                color: weekMa.containsMouse ? window.surface0 : "transparent"
-                                opacity: (window.selectedAppClass === "" && !window.isWeekView) ? 1.0 : 0.0
-                                visible: opacity > 0
-                                Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                
-                                Text { anchors.centerIn: parent; font.family: "SF Pro "; text: "󰃭"; color: window.text; font.pixelSize: window.s(18) }
-                                MouseArea { 
-                                    id: weekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; 
-                                    onClicked: window.isWeekView = true 
+                        MouseArea {
+                            id: navLeftMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (window.selectedAppClass !== "") {
+                                    window.selectedAppClass = "";
+                                    window.selectedAppName = "";
+                                    window.selectedAppIcon = "";
+                                    window.requestDataUpdate();
+                                } else if (window.isWeekView) {
+                                    window.isWeekView = false;
+                                } else {
+                                    window.isWeekView = true;
                                 }
                             }
                         }
+                    }
 
-                        // Prev Week/Day Arrow
-                        Rectangle {
-                            Layout.preferredWidth: window.s(40)
-                            Layout.preferredHeight: window.s(40)
-                            radius: window.s(20)
-                            color: prevWeekMa.containsMouse ? window.surface0 : "transparent"
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Text { anchors.centerIn: parent; font.family: "SF Pro "; text: "󰅁"; color: window.text; font.pixelSize: window.s(18) }
-                            MouseArea { id: prevWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? -7 : -1) }
+                    // Jump to Today Pill (shown when browsing history)
+                    Rectangle {
+                        visible: !window.isTodaySelected && !window.isWeekView
+                        Layout.preferredHeight: window.s(34)
+                        Layout.preferredWidth: todayBtnTxt.implicitWidth + window.s(18)
+                        radius: window.s(9)
+                        color: todayBtnMa.containsMouse ? Qt.alpha(window.mauve, 0.24) : Qt.alpha(window.mauve, 0.14)
+                        border.width: 1
+                        border.color: Qt.alpha(window.mauve, 0.45)
+
+                        Text {
+                            id: todayBtnTxt
+                            anchors.centerIn: parent
+                            text: "TODAY"
+                            font.family: "SF Mono"
+                            font.weight: Font.Bold
+                            font.pixelSize: window.s(10)
+                            color: window.mauve
                         }
-                    }                   
-                    // Title Area
+
+                        MouseArea {
+                            id: todayBtnMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.jumpToToday()
+                        }
+                    }
+
+                    // Live Active Indicator (when on Today)
+                    Rectangle {
+                        visible: window.isTodaySelected && !window.isWeekView && window.selectedAppClass === ""
+                        Layout.preferredHeight: window.s(26)
+                        Layout.preferredWidth: Math.min(window.s(170), liveRow.implicitWidth + window.s(16))
+                        radius: window.s(7)
+                        color: Qt.alpha(window.crust, 0.45)
+                        border.width: 1
+                        border.color: window.hairline
+
+                        RowLayout {
+                            id: liveRow
+                            anchors.centerIn: parent
+                            spacing: window.s(6)
+
+                            Rectangle {
+                                Layout.preferredWidth: window.s(6)
+                                Layout.preferredHeight: window.s(6)
+                                radius: window.s(3)
+                                color: window.green
+                            }
+
+                            Text {
+                                Layout.maximumWidth: window.s(135)
+                                elide: Text.ElideRight
+                                text: window.liveActiveApp
+                                font.family: "SF Mono"
+                                font.weight: Font.DemiBold
+                                font.pixelSize: window.s(10)
+                                color: window.subtext0
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    // Center Title
                     RowLayout {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignHCenter
                         spacing: window.s(8)
-                        
-                        Item { Layout.fillWidth: true } // Left Spacer
 
                         Image {
-                            property bool active: window.selectedAppClass !== "" && window.selectedAppIcon !== "" && !window.isWeekView
-                            property real animWidth: active ? window.s(20) : 0
-                            Behavior on animWidth { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
-
+                            visible: window.selectedAppClass !== "" && window.selectedAppIcon !== "" && !window.isWeekView
                             source: window.selectedAppIcon.startsWith("/") ? "file://" + window.selectedAppIcon : "image://icon/" + window.selectedAppIcon
-                            sourceSize: Qt.size(window.s(20), window.s(20))
-                            Layout.preferredWidth: animWidth
+                            sourceSize: Qt.size(32, 32)
+                            Layout.preferredWidth: window.s(20)
                             Layout.preferredHeight: window.s(20)
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.rightMargin: active ? window.s(8) : 0
-                            opacity: animWidth / window.s(20.0)
-                            visible: animWidth > 0
                             fillMode: Image.PreserveAspectFit
-                            clip: true
+                            smooth: true
+                            mipmap: true
                         }
 
                         Text {
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            font.family: "SF Pro Text"
-                            font.weight: Font.DemiBold
-                            font.pixelSize: window.s(18)
+                            font.family: "SF Pro Display"
+                            font.weight: Font.Bold
+                            font.pixelSize: window.s(17)
                             color: window.text
-                            text: window.isWeekView ? (window.weekRangeStr !== "" ? window.weekRangeStr : "Week Overview") : (window.selectedAppClass !== "" ? `${window.selectedAppName} - ${window.getFancyDate(window.activeDate)}` : window.getFancyDate(window.activeDate))
+                            text: window.isWeekView
+                                ? (window.weekRangeStr !== "" ? window.weekRangeStr : "Week Overview")
+                                : (window.selectedAppClass !== ""
+                                    ? (window.selectedAppName + " · " + window.getFancyDate(window.activeDate))
+                                    : window.getFancyDate(window.activeDate))
                         }
-
-                        Item { Layout.fillWidth: true } // Right Spacer
                     }
 
-                    // Next Week/Day Arrow
+                    Item { Layout.fillWidth: true }
+
+                    // Prev / Next Segmented Pair
                     Rectangle {
-                        Layout.preferredWidth: window.s(40)
-                        Layout.preferredHeight: window.s(40)
-                        radius: window.s(20)
-                        color: nextWeekMa.containsMouse ? window.surface0 : "transparent"
-                        Behavior on color { ColorAnimation { duration: 150 } }
-                        Text { anchors.centerIn: parent; font.family: "SF Pro "; text: "󰅂"; color: window.text; font.pixelSize: window.s(18) }
-                        MouseArea { id: nextWeekMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: changeDay(window.isWeekView ? 7 : 1) }
+                        Layout.preferredHeight: window.s(34)
+                        Layout.preferredWidth: window.s(72)
+                        radius: window.s(9)
+                        color: window.cardBg
+                        border.width: 1
+                        border.color: window.hairline
+
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: 0
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                radius: window.s(8)
+                                color: prevDayMa.containsMouse ? window.cardBgHover : "transparent"
+                                Text { anchors.centerIn: parent; font.family: "SF Pro "; text: "󰅁"; color: window.text; font.pixelSize: window.s(16) }
+                                MouseArea {
+                                    id: prevDayMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: window.changeDay(window.isWeekView ? -7 : -1)
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: window.s(16)
+                                color: window.hairlineStrong
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                radius: window.s(8)
+                                color: nextDayMa.containsMouse ? window.cardBgHover : "transparent"
+                                Text { anchors.centerIn: parent; font.family: "SF Pro "; text: "󰅂"; color: window.text; font.pixelSize: window.s(16) }
+                                MouseArea {
+                                    id: nextDayMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: window.changeDay(window.isWeekView ? 7 : 1)
+                                }
+                            }
+                        }
                     }
                 }
 
-                // ==========================================
-                // MASTER VIEW CONTAINER
-                // Smoothly handles Daily vs Week layout transitions
-                // ==========================================
+                // =============================================================
+                // 2. VIEW STACK (DAILY / APP VIEW vs WEEK OVERVIEW)
+                // =============================================================
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // ==========================================
-                    // NORMAL DAILY & APP VIEW WRAPPER
-                    // ==========================================
+                    // ---------------------------------------------------------
+                    // DAILY & APP DRILL-DOWN VIEW
+                    // ---------------------------------------------------------
                     ColumnLayout {
-                        id: dailyViewWrapper
+                        visible: !window.isWeekView
                         anchors.fill: parent
-                        spacing: window.s(16)
-                        
-                        opacity: 1.0 - window.weekViewFocus
-                        visible: opacity > 0
-                        transform: Translate { x: window.s(-40) * window.weekViewFocus }
-                        scale: 0.95 + (0.05 * (1.0 - window.weekViewFocus)) // Smooth fluid scale backward
+                        spacing: window.s(10)
 
-                        // ==========================================
-                        // 1.5 TOTAL TIME DISPLAY + AVERAGES (3 BOXES)
-                        // ==========================================
+                        // 2.1 KPI METRICS ROW
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: window.s(90)
-                            Layout.maximumHeight: window.s(90) 
-                            Layout.minimumHeight: window.s(90)
-                            spacing: window.s(16)
+                            Layout.fillHeight: false
+                            Layout.preferredHeight: window.s(68)
+                            Layout.maximumHeight: window.s(68)
+                            spacing: window.s(8)
 
-                            opacity: introStats
-                            transform: Translate { y: window.s(30) * (1 - introStats) }
-
-                            // LEFT: Daily Average (2/7 weight = 200)
+                            // Daily Average
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                Layout.preferredWidth: window.s(200)
-                                radius: window.s(14)
-                                color: window.base
-                                border.color: Qt.alpha(window.surface1, 0.3)
+                                Layout.preferredWidth: window.s(190)
+                                radius: window.s(10)
+                                color: window.cardBg
                                 border.width: 1
+                                border.color: window.hairline
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
                                     spacing: window.s(2)
+
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
+                                        text: "DAILY AVERAGE"
                                         font.family: "SF Pro Text"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(14)
+                                        font.pixelSize: window.s(9)
+                                        font.letterSpacing: window.s(0.8)
                                         color: window.subtext0
-                                        text: "Daily average"
                                     }
+
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
-                                        font.family: "SF Pro Text"
-                                        font.weight: Font.Bold
-                                        font.pixelSize: window.s(20)
-                                        color: window.text
                                         text: window.formatTimeList(window.averageSeconds)
-                                    }
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        font.family: "SF Pro Text"
-                                        font.weight: Font.Medium
-                                        font.pixelSize: window.s(12)
-                                        color: window.overlay0
-                                        text: window.weekRangeStr
-                                        visible: window.weekRangeStr !== ""
-                                    }
-                                }
-                            }
-
-                            // CENTER: Usage Time (3/7 weight = 300)
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                Layout.preferredWidth: window.s(300)
-                                radius: window.s(14)
-                                color: window.base
-                                border.color: Qt.alpha(window.surface1, 0.3)
-                                border.width: 1
-
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 0
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        font.family: "SF Pro Text"
-                                        font.weight: Font.Black
-                                        font.pixelSize: window.s(36)
+                                        font.family: "SF Pro Display"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: window.s(18)
                                         color: window.text
-                                        text: window.formatTimeLarge(window.animatedTotalSeconds)
+                                    }
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        visible: window.weekRangeStr !== ""
+                                        text: window.weekRangeStr
+                                        font.family: "SF Mono"
+                                        font.pixelSize: window.s(8)
+                                        color: window.overlay1
                                     }
                                 }
                             }
 
-                            // RIGHT: vs Yesterday Increase (2/7 weight = 200)
+                            // Hero Total Time
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                Layout.preferredWidth: window.s(200)
-                                radius: window.s(14)
-                                color: window.base
-                                border.color: Qt.alpha(window.surface1, 0.3)
+                                Layout.preferredWidth: window.s(250)
+                                radius: window.s(10)
+                                color: Qt.alpha(window.mauve, 0.10)
                                 border.width: 1
+                                border.color: Qt.alpha(window.mauve, 0.35)
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
-                                    spacing: window.s(8)
-                                    
-                                    // Trend Row
+                                    spacing: window.s(1)
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: window.selectedAppClass !== "" ? "APP FOCUS TIME" : "TOTAL FOCUS"
+                                        font.family: "SF Pro Text"
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: window.s(9)
+                                        font.letterSpacing: window.s(0.9)
+                                        color: window.mauve
+                                    }
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: window.formatTimeLarge(window.animatedTotalSeconds)
+                                        font.family: "SF Pro Display"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: window.s(28)
+                                        color: window.text
+                                    }
+                                }
+                            }
+
+                            // vs Yesterday
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: window.s(190)
+                                radius: window.s(10)
+                                color: window.cardBg
+                                border.width: 1
+                                border.color: window.hairline
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    spacing: window.s(3)
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: "VS YESTERDAY"
+                                        font.family: "SF Pro Text"
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: window.s(9)
+                                        font.letterSpacing: window.s(0.8)
+                                        color: window.subtext0
+                                    }
+
                                     RowLayout {
                                         Layout.alignment: Qt.AlignHCenter
-                                        spacing: window.s(8)
+                                        spacing: window.s(4)
                                         visible: !(window.totalSeconds === 0 && window.yesterdaySeconds === 0) && window.totalSeconds !== window.yesterdaySeconds
-                                        
+
                                         Text {
-                                            font.family: "SF Pro Text"
-                                            font.weight: Font.Black
-                                            font.pixelSize: window.s(28)
-                                            color: {
-                                                let diff = window.totalSeconds - window.yesterdaySeconds;
-                                                return diff > 0 ? window.peach : window.green;
-                                            }
+                                            font.family: "SF Pro Display"
+                                            font.weight: Font.Bold
+                                            font.pixelSize: window.s(18)
+                                            color: (window.totalSeconds - window.yesterdaySeconds) > 0 ? window.peach : window.green
                                             text: (window.totalSeconds - window.yesterdaySeconds) > 0 ? "↑" : "↓"
                                         }
-                                        
+
                                         Text {
-                                            font.family: "SF Pro Text"
+                                            font.family: "SF Pro Display"
                                             font.weight: Font.Bold
-                                            font.pixelSize: window.s(28)
-                                            color: {
-                                                let diff = window.totalSeconds - window.yesterdaySeconds;
-                                                return diff > 0 ? window.peach : window.green;
-                                            }
-                                            text: {
-                                                let diff = window.totalSeconds - window.yesterdaySeconds;
-                                                return window.formatTimeList(Math.abs(diff));
-                                            }
+                                            font.pixelSize: window.s(18)
+                                            color: (window.totalSeconds - window.yesterdaySeconds) > 0 ? window.peach : window.green
+                                            text: window.formatTimeList(Math.abs(window.totalSeconds - window.yesterdaySeconds))
                                         }
                                     }
 
-                                    // No Data / Same fallback
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
+                                        visible: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) || window.totalSeconds === window.yesterdaySeconds
+                                        text: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) ? "No data" : "Same"
                                         font.family: "SF Pro Text"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(15)
-                                        color: window.overlay0
-                                        text: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) ? "No data" : "Same time"
-                                        visible: (window.totalSeconds === 0 && window.yesterdaySeconds === 0) || window.totalSeconds === window.yesterdaySeconds
+                                        font.pixelSize: window.s(13)
+                                        color: window.overlay1
                                     }
                                 }
                             }
                         }
 
-                        // ==========================================
-                        // 2. MIDDLE CHARTS (Week + Heatmap)
-                        // ==========================================
+                        // 2.2 MIDDLE ANALYTICS ROW (WEEK BARS + MONTH HEATMAP)
                         RowLayout {
-                            id: middleSection
                             Layout.fillWidth: true
-                            Layout.preferredHeight: window.s(160)
                             Layout.fillHeight: false
-                            spacing: window.s(16)
+                            Layout.preferredHeight: window.s(154)
+                            Layout.maximumHeight: window.s(154)
+                            spacing: window.s(8)
 
-                            // LEFT: Weekly Close-Knit Bar Chart
+                            // Weekly Bar Chart
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                Layout.preferredWidth: window.s(400) 
-                                radius: window.s(14)
-                                color: window.base
-                                border.color: Qt.alpha(window.surface1, 0.3)
+                                Layout.preferredWidth: window.s(380)
+                                radius: window.s(10)
+                                color: window.cardBg
                                 border.width: 1
+                                border.color: window.hairline
 
-                                opacity: introMidLeft
-                                transform: Translate { x: window.s(-30) * (1 - introMidLeft) }
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: window.s(10)
+                                    spacing: window.s(6)
 
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    height: parent.height - window.s(32)
-                                    spacing: window.s(12) 
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text {
+                                            text: "THIS WEEK"
+                                            font.family: "SF Pro Text"
+                                            font.weight: Font.DemiBold
+                                            font.pixelSize: window.s(9)
+                                            font.letterSpacing: window.s(0.8)
+                                            color: window.subtext0
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        Text {
+                                            text: window.weekRangeStr
+                                            font.family: "SF Mono"
+                                            font.pixelSize: window.s(9)
+                                            color: window.overlay1
+                                        }
+                                    }
 
-                                    Repeater {
-                                        model: weekListModel
-                                        delegate: Item {
-                                            Layout.fillHeight: true
-                                            Layout.preferredWidth: window.s(45) 
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
 
-                                            MouseArea {
-                                                id: barMa
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    window.changeToDate(model.dateStr);
-                                                }
-                                            }
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            spacing: window.s(6)
 
-                                            Item {
-                                                anchors.bottom: dayLbl.top
-                                                anchors.bottomMargin: window.s(8)
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                width: window.s(45) 
-                                                // Tied strictly to the introAppBars multiplier for fluid simultaneous fill
-                                                height: Math.max(window.s(4), (parent.height - window.s(25)) * (model.total / Math.max(window.maxWeekTotal, 1)) * window.introAppBars)
-                                                Behavior on height { 
-                                                    // ONLY enable reactive behavior after the startup cascade is fully complete
-                                                    enabled: window.introAppBars === 1.0 
-                                                    NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
-                                                }
+                                            Repeater {
+                                                model: weekListModel
+                                                delegate: Item {
+                                                    Layout.fillWidth: true
+                                                    Layout.fillHeight: true
 
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: window.s(4) 
-                                                    color: window.surface0
-                                                    visible: !model.isTarget
-                                                    opacity: barMa.containsMouse ? 0.7 : 1.0
-                                                    Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
-                                                }
+                                                    MouseArea {
+                                                        id: barMa
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: window.changeToDate(model.dateStr)
+                                                    }
 
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: window.s(4) 
-                                                    visible: model.isTarget
-                                                    opacity: barMa.containsMouse ? 0.7 : 1.0
-                                                    gradient: Gradient {
-                                                        GradientStop { position: 0.0; color: window.mauve }
-                                                        GradientStop { position: 1.0; color: window.blue }
+                                                    // Always-visible compact duration readout
+                                                    Text {
+                                                        anchors.top: parent.top
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        text: model.total > 0 ? window.formatTimeLarge(model.total) : "–"
+                                                        font.family: "SF Mono"
+                                                        font.pixelSize: window.s(8)
+                                                        font.weight: (model.isTarget || barMa.containsMouse) ? Font.Bold : Font.Medium
+                                                        color: model.isTarget ? window.mauve : (barMa.containsMouse ? window.text : window.overlay1)
+                                                    }
+
+                                                    // Bar track + fill
+                                                    Rectangle {
+                                                        anchors.top: parent.top
+                                                        anchors.topMargin: window.s(14)
+                                                        anchors.bottom: dayLbl.top
+                                                        anchors.bottomMargin: window.s(5)
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        width: parent.width
+                                                        radius: window.s(5)
+                                                        color: Qt.alpha(window.crust, 0.45)
+                                                        border.width: 1
+                                                        border.color: model.isTarget ? Qt.alpha(window.mauve, 0.45) : (barMa.containsMouse ? window.hairlineStrong : window.hairline)
+
+                                                        Rectangle {
+                                                            property real ratio: Math.min(1.0, Math.max(0.0, model.total / Math.max(window.maxWeekTotal, 1)))
+                                                            anchors.bottom: parent.bottom
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            height: ratio > 0.005 ? Math.max(window.s(6), parent.height * ratio) : 0
+                                                            radius: parent.radius
+                                                            Behavior on height { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+
+                                                            gradient: Gradient {
+                                                                GradientStop { position: 0.0; color: model.isTarget ? window.mauve : Qt.alpha(window.blue, 0.65) }
+                                                                GradientStop { position: 1.0; color: model.isTarget ? window.blue : Qt.alpha(window.mauve, 0.40) }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        id: dayLbl
+                                                        anchors.bottom: parent.bottom
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        font.family: "SF Mono"
+                                                        font.weight: model.isTarget ? Font.Bold : Font.Medium
+                                                        font.pixelSize: window.s(9)
+                                                        color: model.isTarget ? window.text : window.overlay1
+                                                        text: model.dayName
                                                     }
                                                 }
-                                            }
-
-                                            Text {
-                                                id: dayLbl
-                                                anchors.bottom: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                font.family: "SF Pro Text"
-                                                font.weight: Font.DemiBold
-                                                font.pixelSize: window.s(12)
-                                                color: model.isTarget ? window.text : window.overlay0
-                                                text: model.dayName 
-                                                Behavior on color { ColorAnimation { duration: 400 } }
                                             }
                                         }
                                     }
                                 }
                             }
 
-                            // RIGHT: Calendar Month Heatmap
+                            // Month Heatmap Card
                             Rectangle {
-                                Layout.fillWidth: true
+                                Layout.fillWidth: false
                                 Layout.fillHeight: true
-                                Layout.preferredWidth: window.s(300)
-                                radius: window.s(14)
-                                color: window.base
-                                border.color: Qt.alpha(window.surface1, 0.3)
+                                Layout.preferredWidth: window.s(190)
+                                radius: window.s(10)
+                                color: window.cardBg
                                 border.width: 1
-
-                                opacity: introMidRight
-                                transform: Translate { x: window.s(30) * (1 - introMidRight) }
+                                border.color: window.hairline
 
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: window.s(12)
-                                    spacing: window.s(8)
+                                    anchors.margins: window.s(9)
+                                    spacing: window.s(4)
 
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         font.family: "SF Pro Text"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(14)
-                                        color: window.text
-                                        text: window.monthNames[window.activeDate.getMonth()]
+                                        font.pixelSize: window.s(9)
+                                        font.letterSpacing: window.s(0.8)
+                                        color: window.subtext0
+                                        text: window.monthNames[window.activeDate.getMonth()].toUpperCase()
+                                    }
+
+                                    // Day-of-week micro headers
+                                    Row {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        spacing: window.s(3)
+                                        Repeater {
+                                            model: ["M", "T", "W", "T", "F", "S", "S"]
+                                            Text {
+                                                width: window.s(20)
+                                                horizontalAlignment: Text.AlignHCenter
+                                                text: modelData
+                                                font.family: "SF Mono"
+                                                font.pixelSize: window.s(7)
+                                                font.weight: Font.Bold
+                                                color: window.overlay0
+                                            }
+                                        }
                                     }
 
                                     Grid {
                                         Layout.alignment: Qt.AlignCenter
-                                        columns: 7 
-                                        flow: Grid.LeftToRight 
-                                        spacing: window.s(6) 
+                                        columns: 7
+                                        flow: Grid.LeftToRight
+                                        spacing: window.s(3)
 
                                         Repeater {
                                             model: monthListModel
                                             delegate: Rectangle {
-                                                width: window.s(18) 
-                                                height: window.s(18) 
+                                                readonly property real intensity: model.total > 0 ? Math.min(1.0, 0.28 + 0.72 * (model.total / Math.max(window.maxMonthTotal, 1))) : 0
+                                                width: window.s(20)
+                                                height: window.s(17)
                                                 radius: window.s(4)
-                                                color: model.total === -1 ? "transparent" : (model.total === 0 ? window.surface0 : Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, Math.min(1.0, 0.3 + 0.7 * (model.total / window.maxMonthTotal))))
-                                                Behavior on color { ColorAnimation { duration: 700; easing.type: Easing.OutQuint } }
-
-                                                border.color: model.isTarget ? window.text : "transparent"
-                                                border.width: model.isTarget ? 1 : 0
-                                                Behavior on border.color { ColorAnimation { duration: 300 } }
-                                                
                                                 visible: model.total !== -1
+                                                color: model.total <= 0
+                                                    ? Qt.alpha(window.crust, 0.55)
+                                                    : Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, intensity)
+                                                border.width: 1
+                                                border.color: model.isTarget ? window.text : window.hairline
+                                                Behavior on color { ColorAnimation { duration: 250 } }
 
-                                                // Slight animated bounce upon load
-                                                scale: 0.7 + (0.3 * introMidRight)
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: model.dateStr ? parseInt(model.dateStr.slice(8, 10), 10).toString() : ""
+                                                    font.family: "SF Mono"
+                                                    font.pixelSize: window.s(8)
+                                                    font.weight: model.isTarget ? Font.Bold : Font.Medium
+                                                    color: parent.intensity > 0.55 ? window.crust : (model.isTarget ? window.text : window.overlay1)
+                                                }
 
                                                 MouseArea {
                                                     anchors.fill: parent
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
                                                     enabled: model.total !== -1
-                                                    onClicked: {
-                                                        if (model.total !== -1) {
-                                                            window.changeToDate(model.dateStr);
-                                                        }
-                                                    }
+                                                    onClicked: window.changeToDate(model.dateStr)
                                                 }
                                             }
                                         }
@@ -985,261 +1168,183 @@ Item {
                             }
                         }
 
-                        // ==========================================
-                        // 3. BOTTOM CARD (App List OR Hourly Chart)
-                        // Uses appViewFocus to smoothly transition natively
-                        // ==========================================
+                        // 2.3 BOTTOM CARD (TOP APPS LIST OR 24H APP CHART)
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true 
-                            radius: window.s(14)
-                            color: window.base
-                            border.color: Qt.alpha(window.surface1, 0.3)
+                            Layout.fillHeight: true
+                            radius: window.s(11)
+                            color: window.cardBg
                             border.width: 1
+                            border.color: window.hairline
 
-                            opacity: introBottom
-                            transform: Translate { y: window.s(30) * (1 - introBottom) }
-                            
-                            Item {
+                            // VIEW A: Top Apps List
+                            ColumnLayout {
+                                visible: window.selectedAppClass === ""
                                 anchors.fill: parent
+                                anchors.margins: window.s(10)
+                                spacing: window.s(6)
 
-                                // --- VIEW A: App List ---
-                                ListView {
-                                    id: appList
-                                    anchors.fill: parent
-                                    anchors.margins: window.s(8)
-                                    anchors.topMargin: window.s(12)
-                                    anchors.bottomMargin: window.s(12)
-                                    
-                                    opacity: 1.0 - window.appViewFocus
-                                    visible: opacity > 0
-                                    transform: Translate { x: window.s(-30) * window.appViewFocus }
-                                    scale: 0.95 + (0.05 * (1.0 - window.appViewFocus)) // Native slide-and-scale
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: window.s(4)
+                                    Layout.rightMargin: window.s(4)
 
-                                    model: appListModel
-                                    interactive: true 
-                                    clip: true        
-                                    spacing: window.s(2)
-                                    
-                                    move: Transition { NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutQuint } }
-                                    
-                                    ScrollBar.vertical: ScrollBar {
-                                        active: appList.moving || appList.movingVertically
-                                        width: window.s(4)
-                                        policy: ScrollBar.AsNeeded
-                                        contentItem: Rectangle { implicitWidth: window.s(4); radius: window.s(2); color: window.surface2 }
+                                    Text {
+                                        text: "TOP APPLICATIONS"
+                                        font.family: "SF Pro Text"
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: window.s(9)
+                                        font.letterSpacing: window.s(0.8)
+                                        color: window.subtext0
                                     }
-                                    
-                                    delegate: Rectangle {
-                                        width: ListView.view.width
-                                        height: window.s(58) 
-                                        color: "transparent"
-                                        radius: window.s(10)
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: appListModel.count.toString()
+                                        font.family: "SF Mono"
+                                        font.pixelSize: window.s(9)
+                                        color: window.overlay1
+                                    }
+                                }
 
-                                        // Micro-staggering cascading animation inside the list
-                                        opacity: introBottom
-                                        transform: Translate { y: (index * window.s(12)) * (1 - introBottom) }
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
 
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            radius: window.s(10)
-                                            color: rowMa.containsMouse ? window.surface0 : "transparent"
-                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: appListModel.count === 0
+                                        text: "No recorded activity for this day"
+                                        font.family: "SF Pro Text"
+                                        font.pixelSize: window.s(12)
+                                        color: window.overlay1
+                                    }
+
+                                    ListView {
+                                        id: appList
+                                        anchors.fill: parent
+                                        model: appListModel
+                                        clip: true
+                                        spacing: window.s(2)
+                                        boundsBehavior: Flickable.StopAtBounds
+
+                                        ScrollBar.vertical: ScrollBar {
+                                            id: appScrollBar
+                                            policy: appList.contentHeight > appList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                                            width: window.s(6)
+                                            background: Item {}
+                                            contentItem: Rectangle {
+                                                implicitWidth: window.s(4)
+                                                radius: window.s(2)
+                                                color: appScrollBar.pressed || appScrollBar.hovered ? window.mauve : window.overlay1
+                                                opacity: appScrollBar.pressed ? 0.95 : (appScrollBar.hovered ? 0.75 : 0.40)
+                                            }
                                         }
 
-                                        MouseArea {
-                                            id: rowMa
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
+                                        readonly property real rowWidth: appList.width - (appScrollBar.visible ? window.s(10) : 0)
+
+                                        delegate: AppUsageRow {
+                                            width: appList.rowWidth
+                                            appName: model.name
+                                            appIcon: model.icon
+                                            seconds: model.seconds
+                                            percent: model.percent
                                             onClicked: {
                                                 window.selectedAppClass = model.appClass;
                                                 window.selectedAppName = model.name;
                                                 window.selectedAppIcon = model.icon;
-                                                window.appDate = new Date(); // Always start app view on today
+                                                window.appDate = new Date(window.globalDate);
                                                 window.requestDataUpdate();
                                             }
                                         }
-
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: window.s(16)
-                                            anchors.rightMargin: window.s(16)
-                                            anchors.topMargin: window.s(10)
-                                            anchors.bottomMargin: window.s(10)
-                                            spacing: window.s(6)
-
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                
-                                                Image {
-                                                    visible: model.icon !== ""
-                                                    source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
-                                                    sourceSize: Qt.size(window.s(20), window.s(20))
-                                                    Layout.preferredWidth: window.s(20)
-                                                    Layout.preferredHeight: window.s(20)
-                                                    Layout.alignment: Qt.AlignVCenter
-                                                    Layout.rightMargin: window.s(8)
-                                                    fillMode: Image.PreserveAspectFit
-                                                }
-
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    font.family: "SF Pro Display"
-                                                    font.weight: Font.DemiBold
-                                                    font.pixelSize: window.s(15)
-                                                    color: window.text
-                                                    text: model.name
-                                                    elide: Text.ElideRight
-                                                }
-                                                Text {
-                                                    font.family: "SF Pro Text"
-                                                    font.weight: Font.Medium
-                                                    font.pixelSize: window.s(14)
-                                                    color: window.subtext0
-                                                    text: window.formatTimeList(model.seconds)
-                                                }
-                                            }
-
-                                            Item {
-                                                Layout.fillWidth: true
-                                                height: window.s(10)
-                                                Rectangle { anchors.fill: parent; radius: window.s(5); color: window.crust }
-                                                Rectangle {
-                                                    height: parent.height
-                                                    // Tied to the synchronized app bars state
-                                                    width: Math.max(window.s(10), parent.width * (model.percent / 100.0) * window.introAppBars)
-                                                    radius: window.s(5)
-                                                    gradient: Gradient {
-                                                        orientation: Gradient.Horizontal
-                                                        GradientStop { position: 0.0; color: window.mauve }
-                                                        GradientStop { position: 1.0; color: window.blue }
-                                                    }
-                                                    Behavior on width { 
-                                                        enabled: window.introAppBars === 1.0
-                                                        NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // --- VIEW B: 24-Hour App Activity Chart (Now 48 chunks / 30 mins) ---
-                                ColumnLayout {
-                                    id: appChartWrapper
-                                    anchors.fill: parent
-                                    anchors.margins: window.s(16)
-                                    spacing: window.s(12)
-
-                                    opacity: window.appViewFocus
-                                    visible: opacity > 0
-                                    transform: Translate { x: window.s(30) * (1 - window.appViewFocus) }
-                                    scale: 0.95 + (0.05 * window.appViewFocus) // Native slide-and-scale zoom in
-
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        font.family: "SF Pro Text"
-                                        font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(14)
-                                        color: window.text
-                                        text: "Daily usage"
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        spacing: window.s(4) 
-
-                                        Repeater {
-                                            model: 48 // 2 bars per hour (30 min intervals)
-                                            delegate: Item {
-                                                Layout.fillWidth: true
-                                                Layout.fillHeight: true
-
-                                                Rectangle {
-                                                    anchors.bottom: parent.bottom
-                                                    width: parent.width
-                                                    // Actively grow from ground up tied to introAppBars
-                                                    height: Math.max(window.s(4), parent.height * (window.hourlyData[index] / Math.max(window.maxHourlyTotal, 1)) * window.introAppBars)
-                                                    radius: window.s(2)
-                                                    color: window.hourlyData[index] > 0 ? window.blue : window.surface0
-                                                    
-                                                    Behavior on height { 
-                                                        enabled: window.introAppBars === 1.0
-                                                        NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
-                                                    }
-                                                    Behavior on color { ColorAnimation { duration: 400 } }
-
-                                                    MouseArea {
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        onEntered: { parent.opacity = 0.7 }
-                                                        onExited: { parent.opacity = 1.0 }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // X-Axis Labels 24h
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "00:00" }
-                                        Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "06:00" }
-                                        Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "12:00" }
-                                        Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "18:00" }
-                                        Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "23:00" }
                                     }
                                 }
                             }
+
+                            // VIEW B: 24-Hour App Activity Chart (48 x 30m)
+                            ColumnLayout {
+                                visible: window.selectedAppClass !== ""
+                                anchors.fill: parent
+                                anchors.margins: window.s(14)
+                                spacing: window.s(10)
+
+                                Text {
+                                    text: "HOURLY ACTIVITY (30-MIN INTERVALS)"
+                                    font.family: "SF Pro Text"
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: window.s(9)
+                                    font.letterSpacing: window.s(0.8)
+                                    color: window.subtext0
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    spacing: window.s(3)
+
+                                    Repeater {
+                                        model: 48
+                                        delegate: Item {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+
+                                            Rectangle {
+                                                anchors.bottom: parent.bottom
+                                                width: parent.width
+                                                height: Math.max(window.s(3), parent.height * ((window.hourlyData[index] || 0) / Math.max(window.maxHourlyTotal, 1)))
+                                                radius: window.s(2)
+                                                color: (window.hourlyData[index] || 0) > 0 ? window.blue : Qt.alpha(window.crust, 0.55)
+                                                Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "00:00" }
+                                    Item { Layout.fillWidth: true }
+                                    Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "06:00" }
+                                    Item { Layout.fillWidth: true }
+                                    Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "12:00" }
+                                    Item { Layout.fillWidth: true }
+                                    Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "18:00" }
+                                    Item { Layout.fillWidth: true }
+                                    Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "23:00" }
+                                }
+                            }
                         }
-                    } // End of Daily View Wrapper
+                    }
 
-                    // ==========================================
-                    // WEEK VIEW WRAPPER
-                    // ==========================================
+                    // ---------------------------------------------------------
+                    // WEEK OVERVIEW VIEW
+                    // ---------------------------------------------------------
                     ColumnLayout {
-                        id: weekViewWrapper
+                        visible: window.isWeekView
                         anchors.fill: parent
-                        spacing: window.s(16)
+                        spacing: window.s(12)
 
-                        opacity: window.weekViewFocus
-                        visible: opacity > 0
-                        transform: Translate { x: window.s(40) * (1 - window.weekViewFocus) }
-                        scale: 0.95 + (0.05 * window.weekViewFocus) // Fluid zoom in on activation
-
-                        // ─────────────────────────────────────────
-                        // Week Heatmap Card
-                        // ─────────────────────────────────────────
+                        // Week 7x24 Heatmap Card
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: window.s(260)
-                            radius: window.s(14)
-                            color: window.base
-                            border.color: Qt.alpha(window.surface1, 0.3)
+                            Layout.fillHeight: false
+                            Layout.preferredHeight: window.s(210)
+                            Layout.maximumHeight: window.s(210)
+                            radius: window.s(10)
+                            color: window.cardBg
                             border.width: 1
+                            border.color: window.hairline
 
-                            opacity: introMidLeft
-                            transform: Translate { y: window.s(20) * (1 - introMidLeft) }
-
-                            // Outer RowLayout: splits [Heatmap+Xaxis] (left) and [Stats] (right)
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.margins: window.s(16)
-                                spacing: window.s(16)
+                                anchors.margins: window.s(12)
+                                spacing: window.s(12)
 
-                                // LEFT SIDE: Heatmap + X-Axis
+                                // 7x24 Heatmap Grid + X-Axis
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     spacing: window.s(6)
 
-                                    // 7 day rows of 24 hour cells
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
@@ -1253,59 +1358,32 @@ Item {
                                                 Layout.fillHeight: true
                                                 spacing: window.s(8)
 
-                                                opacity: introMidLeft
-                                                transform: Translate { x: window.s(-20) * (1 - introMidLeft) + (dayIndex * window.s(5) * (1 - introMidLeft)) }
-
                                                 Text {
-                                                    text: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][dayIndex]
-                                                    font.family: "SF Pro Text"
-                                                    font.weight: Font.Normal
-                                                    font.pixelSize: window.s(12)
+                                                    text: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][dayIndex]
+                                                    font.family: "SF Mono"
+                                                    font.weight: Font.DemiBold
+                                                    font.pixelSize: window.s(10)
                                                     color: window.subtext0
-                                                    Layout.preferredWidth: window.s(75)
+                                                    Layout.preferredWidth: window.s(30)
                                                     verticalAlignment: Text.AlignVCenter
                                                 }
 
-                                                // Clip wrapper for rounded edges on the unified continuous bar
-                                                Rectangle {
+                                                RowLayout {
                                                     Layout.fillWidth: true
                                                     Layout.fillHeight: true
-                                                    radius: window.s(10)
-                                                    color: "transparent"
-                                                    clip: true
+                                                    spacing: window.s(2)
 
-                                                    RowLayout {
-                                                        anchors.fill: parent
-                                                        spacing: 0
+                                                    Repeater {
+                                                        model: 24
+                                                        delegate: Rectangle {
+                                                            Layout.fillWidth: true
+                                                            Layout.fillHeight: true
+                                                            radius: window.s(3)
 
-                                                        Repeater {
-                                                            model: 24
-                                                            delegate: Rectangle {
-                                                                Layout.fillWidth: true
-                                                                Layout.fillHeight: true
-                                                                radius: 0
-                                                                
-                                                                property real val: (window.weekHeatmapData[dayIndex] && window.weekHeatmapData[dayIndex][index]) ? window.weekHeatmapData[dayIndex][index] : 0
-                                                                property real intensity: Math.min(1.0, 0.2 + 0.8 * (val / Math.max(window.maxWeekHour, 1)))
-                                                                color: val === 0 ? window.surface0 : Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, intensity)
-
-                                                                // Staggered animated popup matrix effect for the heatmap cells
-                                                                scale: window.isWeekView ? 1.0 : 0.5
-                                                                Behavior on scale {
-                                                                    NumberAnimation {
-                                                                        duration: 400 + (dayIndex * 30) + (index * 10)
-                                                                        easing.type: Easing.OutBack
-                                                                    }
-                                                                }
-                                                                Behavior on color { ColorAnimation { duration: 600; easing.type: Easing.OutQuint } }
-
-                                                                MouseArea {
-                                                                    anchors.fill: parent
-                                                                    hoverEnabled: true
-                                                                    onEntered: parent.opacity = 0.7
-                                                                    onExited: parent.opacity = 1.0
-                                                                }
-                                                            }
+                                                            property real val: (window.weekHeatmapData[dayIndex] && window.weekHeatmapData[dayIndex][index]) ? window.weekHeatmapData[dayIndex][index] : 0
+                                                            property real intensity: Math.min(1.0, 0.22 + 0.78 * (val / Math.max(window.maxWeekHour, 1)))
+                                                            color: val === 0 ? Qt.alpha(window.crust, 0.55) : Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, intensity)
+                                                            Behavior on color { ColorAnimation { duration: 250 } }
                                                         }
                                                     }
                                                 }
@@ -1313,86 +1391,86 @@ Item {
                                         }
                                     }
 
-                                    // X-axis labels
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 0 // Crucial for exact alignment with heatmap blocks
-                                        
-                                        // Spacer matches the day-name label width + spacing exactly
-                                        Item { Layout.preferredWidth: window.s(75 + 8) }
-
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "00:00"; Layout.alignment: Qt.AlignLeft }
+                                        spacing: 0
+                                        Item { Layout.preferredWidth: window.s(38) }
+                                        Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "00:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "06:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "06:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "12:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "12:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "18:00"; Layout.alignment: Qt.AlignHCenter }
+                                        Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "18:00" }
                                         Item { Layout.fillWidth: true }
-                                        Text { font.family: "SF Mono"; font.weight: Font.Medium; font.pixelSize: window.s(11); color: window.overlay0; text: "23:00"; Layout.alignment: Qt.AlignRight }
+                                        Text { font.family: "SF Mono"; font.pixelSize: window.s(10); color: window.overlay1; text: "23:00" }
                                     }
                                 }
 
-                                // RIGHT SIDE: Stats Column
+                                // Right Stats Column
                                 ColumnLayout {
-                                    Layout.preferredWidth: window.s(120)
+                                    Layout.preferredWidth: window.s(118)
                                     Layout.fillHeight: true
-                                    spacing: window.s(12)
+                                    spacing: window.s(8)
 
-                                    // Daily Average box
                                     Rectangle {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
-                                        radius: window.s(10)
-                                        color: window.surface0
+                                        radius: window.s(9)
+                                        color: Qt.alpha(window.crust, 0.40)
+                                        border.width: 1
+                                        border.color: window.hairline
 
                                         ColumnLayout {
                                             anchors.centerIn: parent
                                             spacing: window.s(4)
                                             Text {
                                                 Layout.alignment: Qt.AlignHCenter
+                                                text: "DAILY AVG"
                                                 font.family: "SF Pro Text"
-                                                font.weight: Font.Medium
-                                                font.pixelSize: window.s(12)
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: window.s(9)
+                                                font.letterSpacing: window.s(0.8)
                                                 color: window.subtext0
-                                                text: "Daily average"
                                             }
                                             Text {
                                                 Layout.alignment: Qt.AlignHCenter
-                                                font.family: "SF Pro Text"
-                                                font.weight: Font.Bold
-                                                font.pixelSize: window.s(18)
-                                                color: window.text
                                                 text: window.formatTimeList(window.averageSeconds)
+                                                font.family: "SF Pro Display"
+                                                font.weight: Font.Bold
+                                                font.pixelSize: window.s(20)
+                                                color: window.text
                                             }
                                         }
                                     }
 
-                                    // Peak Hours box
                                     Rectangle {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
-                                        radius: window.s(10)
-                                        color: window.surface0
+                                        radius: window.s(9)
+                                        color: Qt.alpha(window.crust, 0.40)
+                                        border.width: 1
+                                        border.color: window.hairline
 
                                         ColumnLayout {
                                             anchors.centerIn: parent
                                             spacing: window.s(4)
                                             Text {
                                                 Layout.alignment: Qt.AlignHCenter
+                                                text: "PEAK HOURS"
                                                 font.family: "SF Pro Text"
-                                                font.weight: Font.Medium
-                                                font.pixelSize: window.s(12)
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: window.s(9)
+                                                font.letterSpacing: window.s(0.8)
                                                 color: window.subtext0
-                                                text: "Peak hours"
                                             }
                                             Text {
                                                 Layout.alignment: Qt.AlignHCenter
-                                                font.family: "SF Pro Text"
-                                                font.weight: Font.Bold
-                                                font.pixelSize: window.s(14)
-                                                color: window.text
                                                 text: window.peakUsageHours
+                                                font.family: "SF Mono"
+                                                font.weight: Font.Bold
+                                                font.pixelSize: window.s(12)
+                                                color: window.mauve
                                             }
                                         }
                                     }
@@ -1404,130 +1482,81 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: window.s(14)
-                            color: window.base
-                            border.color: Qt.alpha(window.surface1, 0.3)
+                            radius: window.s(11)
+                            color: window.cardBg
                             border.width: 1
+                            border.color: window.hairline
 
-                            opacity: introBottom
-                            transform: Translate { y: window.s(30) * (1 - introBottom) }
-
-                            ListView {
-                                id: weekAppList
+                            ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: window.s(8)
-                                anchors.topMargin: window.s(12)
-                                anchors.bottomMargin: window.s(12)
-                                model: weekAppListModel
-                                interactive: true 
-                                clip: true        
-                                spacing: window.s(2)
-                                
-                                move: Transition { NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutQuint } }
-                                
-                                ScrollBar.vertical: ScrollBar {
-                                    active: weekAppList.moving || weekAppList.movingVertically
-                                    width: window.s(4)
-                                    policy: ScrollBar.AsNeeded
-                                    contentItem: Rectangle { implicitWidth: window.s(4); radius: window.s(2); color: window.surface2 }
+                                anchors.margins: window.s(10)
+                                spacing: window.s(6)
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: window.s(4)
+                                    Layout.rightMargin: window.s(4)
+                                    Text {
+                                        text: "WEEKLY TOP APPLICATIONS"
+                                        font.family: "SF Pro Text"
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: window.s(9)
+                                        font.letterSpacing: window.s(0.8)
+                                        color: window.subtext0
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: weekAppListModel.count.toString()
+                                        font.family: "SF Mono"
+                                        font.pixelSize: window.s(9)
+                                        color: window.overlay1
+                                    }
                                 }
-                                
-                                delegate: Rectangle {
-                                    width: ListView.view.width
-                                    height: window.s(58) 
-                                    color: "transparent"
-                                    radius: window.s(10)
 
-                                    opacity: introBottom
-                                    transform: Translate { y: (index * window.s(12)) * (1 - introBottom) }
+                                ListView {
+                                    id: weekAppList
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    model: weekAppListModel
+                                    clip: true
+                                    spacing: window.s(2)
+                                    boundsBehavior: Flickable.StopAtBounds
 
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: window.s(10)
-                                        color: weekRowMa.containsMouse ? window.surface0 : "transparent"
-                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                    ScrollBar.vertical: ScrollBar {
+                                        id: weekScrollBar
+                                        policy: weekAppList.contentHeight > weekAppList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                                        width: window.s(6)
+                                        background: Item {}
+                                        contentItem: Rectangle {
+                                            implicitWidth: window.s(4)
+                                            radius: window.s(2)
+                                            color: weekScrollBar.pressed || weekScrollBar.hovered ? window.mauve : window.overlay1
+                                            opacity: weekScrollBar.pressed ? 0.95 : (weekScrollBar.hovered ? 0.75 : 0.40)
+                                        }
                                     }
 
-                                    MouseArea {
-                                        id: weekRowMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
+                                    readonly property real rowWidth: weekAppList.width - (weekScrollBar.visible ? window.s(10) : 0)
+
+                                    delegate: AppUsageRow {
+                                        width: weekAppList.rowWidth
+                                        appName: model.name
+                                        appIcon: model.icon
+                                        seconds: model.seconds
+                                        percent: model.percent
                                         onClicked: {
                                             window.selectedAppClass = model.appClass;
                                             window.selectedAppName = model.name;
                                             window.selectedAppIcon = model.icon;
-                                            window.appDate = new Date(); 
+                                            window.appDate = new Date(window.globalDate);
                                             window.isWeekView = false;
                                             window.requestDataUpdate();
-                                        }
-                                    }
-
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: window.s(16)
-                                        anchors.rightMargin: window.s(16)
-                                        anchors.topMargin: window.s(10)
-                                        anchors.bottomMargin: window.s(10)
-                                        spacing: window.s(6)
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            
-                                            Image {
-                                                visible: model.icon !== ""
-                                                source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
-                                                sourceSize: Qt.size(window.s(20), window.s(20))
-                                                Layout.preferredWidth: window.s(20)
-                                                Layout.preferredHeight: window.s(20)
-                                                Layout.alignment: Qt.AlignVCenter
-                                                Layout.rightMargin: window.s(8)
-                                                fillMode: Image.PreserveAspectFit
-                                            }
-
-                                            Text {
-                                                Layout.fillWidth: true
-                                                font.family: "SF Pro Text"
-                                                font.weight: Font.DemiBold
-                                                font.pixelSize: window.s(15)
-                                                color: window.text
-                                                text: model.name
-                                                elide: Text.ElideRight
-                                            }
-                                            Text {
-                                                font.family: "SF Pro Text"
-                                                font.weight: Font.Medium
-                                                font.pixelSize: window.s(14)
-                                                color: window.subtext0
-                                                text: window.formatTimeList(model.seconds)
-                                            }
-                                        }
-
-                                        Item {
-                                            Layout.fillWidth: true
-                                            height: window.s(10)
-                                            Rectangle { anchors.fill: parent; radius: window.s(5); color: window.crust }
-                                            Rectangle {
-                                                height: parent.height
-                                                width: Math.max(window.s(10), parent.width * (model.percent / 100.0) * window.introAppBars)
-                                                radius: window.s(5)
-                                                gradient: Gradient {
-                                                    orientation: Gradient.Horizontal
-                                                    GradientStop { position: 0.0; color: window.mauve }
-                                                    GradientStop { position: 1.0; color: window.blue }
-                                                }
-                                                Behavior on width { 
-                                                    enabled: window.introAppBars === 1.0
-                                                    NumberAnimation { duration: 600; easing.type: Easing.OutQuint } 
-                                                }
-                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    } // End Week View Wrapper
-                } // End Container Item
+                    }
+                }
             }
         }
     }
