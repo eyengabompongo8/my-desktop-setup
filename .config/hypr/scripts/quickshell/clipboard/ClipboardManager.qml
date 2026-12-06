@@ -55,6 +55,18 @@ Item {
     // Startup state to prevent accordion layout shifts
     property bool isInitialLoad: true
 
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.visible
+        onActivated: {
+            if (window.previewMode) {
+                window.previewMode = false;
+            } else {
+                Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+            }
+        }
+    }
+
     onPreviewModeChanged: {
         if (!previewMode) {
             fullTextPreview = "";
@@ -221,15 +233,10 @@ Item {
         }
     }
 
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: true
-    }
-
     property real introPhase: 0
     NumberAnimation on introPhase {
         id: introPhaseAnim
-        from: 0; to: 1; duration: 600; easing.type: Easing.OutExpo; running: true 
+        from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic; running: true
     }
 
     Rectangle {
@@ -252,31 +259,31 @@ Item {
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
 
-        radius: window.s(16)
-        color: window.base
-        border.color: window.surface1
+        radius: window.s(12)
+        color: Qt.alpha(window.base, 0.84)
+        border.color: Qt.alpha(window.text, 0.10)
         border.width: 1
         clip: true
 
-        transform: Translate { y: (window.introPhase - 1) * window.s(60) }
+        transform: Translate { y: (window.introPhase - 1) * window.s(16) }
         opacity: window.introPhase
 
+        // Inset top accent hairline
         Rectangle {
-            width: parent.width * 0.8; height: width; radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.cos(window.globalOrbitAngle * 2) * window.s(150)
-            y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
-            opacity: 0.08
-            color: window.mauve
-            Behavior on color { ColorAnimation { duration: 1000 } }
-        }
-        
-        Rectangle {
-            width: parent.width * 0.9; height: width; radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.sin(window.globalOrbitAngle * 1.5) * window.s(-150)
-            y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
-            opacity: 0.06
-            color: window.blue
-            Behavior on color { ColorAnimation { duration: 1000 } }
+            z: 200
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.topMargin: 1
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.alpha(window.mauve, 0.65) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
         }
 
         Rectangle {
@@ -286,66 +293,73 @@ Item {
             anchors.right: parent.right
             height: mainBg.searchHeight
             color: "transparent"
-            
-            RowLayout {
+
+            Rectangle {
                 anchors.fill: parent
-                anchors.margins: window.s(15)
-                anchors.leftMargin: window.s(20)
-                anchors.rightMargin: window.s(20)
-                spacing: window.s(15)
+                anchors.topMargin: window.s(12)
+                anchors.bottomMargin: window.s(12)
+                anchors.leftMargin: window.s(14)
+                anchors.rightMargin: window.s(14)
+                radius: window.s(8)
+                color: Qt.alpha(window.crust, 0.50)
+                border.width: 1
+                border.color: searchInput.activeFocus ? Qt.alpha(window.mauve, 0.30) : Qt.alpha(window.text, 0.08)
+                Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-                Item {
-                    width: window.s(18)
-                    height: window.s(18)
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: window.s(12)
+                    anchors.rightMargin: window.s(10)
+                    spacing: window.s(10)
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰅌"
-                        font.family: "SF Pro "
-                        font.pixelSize: window.s(18)
-                        color: searchInput.activeFocus ? window.mauve : window.subtext0
-                        
-                        opacity: !window.previewMode ? 1 : 0
-                        scale: !window.previewMode ? 1 : 0.5
-                        rotation: !window.previewMode ? 0 : -90
-                        
-                        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on color { ColorAnimation { duration: 100 } }
+                    Item {
+                        Layout.preferredWidth: window.s(18)
+                        Layout.preferredHeight: window.s(18)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰅌"
+                            font.family: "SF Pro "
+                            font.pixelSize: window.s(16)
+                            color: searchInput.activeFocus ? window.mauve : window.subtext0
+
+                            opacity: !window.previewMode ? 1 : 0
+                            scale: !window.previewMode ? 1 : 0.85
+
+                            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰈈"
+                            font.family: "SF Pro "
+                            font.pixelSize: window.s(16)
+                            color: window.mauve
+
+                            opacity: window.previewMode ? 1 : 0
+                            scale: window.previewMode ? 1 : 0.85
+
+                            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        }
                     }
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰈈"
-                        font.family: "SF Pro "
-                        font.pixelSize: window.s(18)
-                        color: window.mauve
-                        
-                        opacity: window.previewMode ? 1 : 0
-                        scale: window.previewMode ? 1 : 0.5
-                        rotation: window.previewMode ? 0 : 90
-                        
-                        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                    }
-                }
+                    TextField {
+                        id: searchInput
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        background: Item {}
+                        color: window.text
+                        font.family: "SF Compact Text"
+                        font.pixelSize: window.s(14)
 
-                TextField {
-                    id: searchInput
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    background: Item {} 
-                    color: window.text
-                    font.family: "SF Pro Display"
-                    font.pixelSize: window.s(16)
-                    
-                    placeholderText: "Search"
-                    placeholderTextColor: window.subtext0 
-                    
-                    verticalAlignment: TextInput.AlignVCenter
-                    focus: true
+                        placeholderText: "Search clipboard history..."
+                        placeholderTextColor: Qt.alpha(window.subtext0, 0.7)
+
+                        verticalAlignment: TextInput.AlignVCenter
+                        focus: true
 
                     onTextChanged: {
                         if (window.previewMode) { window.previewMode = false; }
@@ -363,38 +377,36 @@ Item {
                         event.accepted = true;
                     }
 
-                    Keys.onRightPressed: {
+                    function navRight() {
                         window.previewMode = false;
-                        window.navDuration = 250; 
+                        window.navDuration = 250;
                         window.pendingIndex = -1;
-                        
+
                         let targetIdx = clipList.currentIndex + 1;
-                        if (targetIdx < clipModel.count) { 
-                            clipList.currentIndex = targetIdx; 
+                        if (targetIdx < clipModel.count) {
+                            clipList.currentIndex = targetIdx;
                         } else if (window.hasMore) {
                             window.pendingIndex = targetIdx;
                             window.loadMore();
                         }
-                        event.accepted = true;
                     }
-                    
-                    Keys.onLeftPressed: {
+
+                    function navLeft() {
                         window.previewMode = false;
                         window.navDuration = 250;
                         window.pendingIndex = -1;
-                        
+
                         if (clipList.currentIndex > 0) { clipList.currentIndex--; }
-                        event.accepted = true;
                     }
-                    
-                    Keys.onDownPressed: {
+
+                    function navDown() {
                         if (window.previewMode && textPreviewFlickable.visible) {
                             textPreviewFlickable.contentY = Math.min(textPreviewFlickable.contentY + window.s(60), Math.max(0, textPreviewFlickable.contentHeight - textPreviewFlickable.height));
                         } else {
                             window.previewMode = false;
                             window.navDuration = 250;
                             window.pendingIndex = -1;
-                            
+
                             let targetIdx = clipList.currentIndex + mainBg.cols;
                             if (targetIdx < clipModel.count) {
                                 clipList.currentIndex = targetIdx;
@@ -405,21 +417,33 @@ Item {
                                 clipList.currentIndex = clipModel.count - 1;
                             }
                         }
-                        event.accepted = true;
                     }
-                    
-                    Keys.onUpPressed: {
+
+                    function navUp() {
                         if (window.previewMode && textPreviewFlickable.visible) {
                             textPreviewFlickable.contentY = Math.max(textPreviewFlickable.contentY - window.s(60), 0);
                         } else {
                             window.previewMode = false;
                             window.navDuration = 250;
                             window.pendingIndex = -1;
-                            
+
                             if (clipList.currentIndex - mainBg.cols >= 0) { clipList.currentIndex -= mainBg.cols; }
                         }
-                        event.accepted = true;
                     }
+
+                    Keys.onPressed: (event) => {
+                        if (event.modifiers & Qt.ControlModifier) {
+                            if (event.key === Qt.Key_H) { navLeft(); event.accepted = true; }
+                            else if (event.key === Qt.Key_L) { navRight(); event.accepted = true; }
+                            else if (event.key === Qt.Key_J) { navDown(); event.accepted = true; }
+                            else if (event.key === Qt.Key_K) { navUp(); event.accepted = true; }
+                        }
+                    }
+
+                    Keys.onRightPressed: { navRight(); event.accepted = true; }
+                    Keys.onLeftPressed: { navLeft(); event.accepted = true; }
+                    Keys.onDownPressed: { navDown(); event.accepted = true; }
+                    Keys.onUpPressed: { navUp(); event.accepted = true; }
                     
                     Keys.onReturnPressed: {
                         if (clipList.currentIndex >= 0 && clipList.currentIndex < clipModel.count) {
@@ -428,13 +452,101 @@ Item {
                         event.accepted = true;
                     }
                     
-                    Keys.onEscapePressed: {
-                        if (window.previewMode) {
-                            window.previewMode = false;
-                        } else {
-                            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+                        Keys.onEscapePressed: {
+                            if (window.previewMode) {
+                                window.previewMode = false;
+                            } else {
+                                Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+                            }
+                            event.accepted = true;
                         }
-                        event.accepted = true;
+                    }
+
+                    // Compact keycap hints
+                    RowLayout {
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: window.s(8)
+
+                        RowLayout {
+                            spacing: window.s(4)
+                            Rectangle {
+                                Layout.preferredWidth: tabKeyTxt.implicitWidth + window.s(10)
+                                Layout.preferredHeight: window.s(20)
+                                radius: window.s(5)
+                                color: Qt.alpha(window.surface0, 0.55)
+                                border.width: 1
+                                border.color: Qt.alpha(window.text, 0.10)
+                                Text {
+                                    id: tabKeyTxt
+                                    anchors.centerIn: parent
+                                    text: "Tab"
+                                    font.family: "SF Compact Display"
+                                    font.pixelSize: window.s(10)
+                                    font.weight: Font.Medium
+                                    color: window.subtext0
+                                }
+                            }
+                            Text {
+                                text: window.previewMode ? "Grid" : "Preview"
+                                font.family: "SF Compact Text"
+                                font.pixelSize: window.s(11)
+                                color: Qt.alpha(window.subtext0, 0.8)
+                            }
+                        }
+
+                        RowLayout {
+                            spacing: window.s(4)
+                            Rectangle {
+                                Layout.preferredWidth: enterKeyTxt.implicitWidth + window.s(10)
+                                Layout.preferredHeight: window.s(20)
+                                radius: window.s(5)
+                                color: Qt.alpha(window.surface0, 0.55)
+                                border.width: 1
+                                border.color: Qt.alpha(window.text, 0.10)
+                                Text {
+                                    id: enterKeyTxt
+                                    anchors.centerIn: parent
+                                    text: "↵"
+                                    font.family: "SF Compact Display"
+                                    font.pixelSize: window.s(10)
+                                    font.weight: Font.Medium
+                                    color: window.subtext0
+                                }
+                            }
+                            Text {
+                                text: "Paste"
+                                font.family: "SF Compact Text"
+                                font.pixelSize: window.s(11)
+                                color: Qt.alpha(window.subtext0, 0.8)
+                            }
+                        }
+
+                        RowLayout {
+                            spacing: window.s(4)
+                            Rectangle {
+                                Layout.preferredWidth: escKeyTxt.implicitWidth + window.s(10)
+                                Layout.preferredHeight: window.s(20)
+                                radius: window.s(5)
+                                color: Qt.alpha(window.surface0, 0.55)
+                                border.width: 1
+                                border.color: Qt.alpha(window.text, 0.10)
+                                Text {
+                                    id: escKeyTxt
+                                    anchors.centerIn: parent
+                                    text: "Esc"
+                                    font.family: "SF Compact Display"
+                                    font.pixelSize: window.s(10)
+                                    font.weight: Font.Medium
+                                    color: window.subtext0
+                                }
+                            }
+                            Text {
+                                text: window.previewMode ? "Back" : "Close"
+                                font.family: "SF Compact Text"
+                                font.pixelSize: window.s(11)
+                                color: Qt.alpha(window.subtext0, 0.8)
+                            }
+                        }
                     }
                 }
             }
@@ -446,7 +558,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             height: mainBg.separatorHeight
-            color: Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.5)
+            color: Qt.alpha(window.text, 0.08)
         }
 
         GridView {
@@ -479,17 +591,17 @@ Item {
                 id: addTrans
                 SequentialAnimation {
                     PropertyAction { property: "opacity"; value: 0 }
-                    PropertyAction { property: "scale"; value: 0.8 }
+                    PropertyAction { property: "scale"; value: 0.96 }
                     PauseAnimation { duration: 10 }
                     ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 1; duration: 250; easing.type: Easing.OutCubic }
-                        NumberAnimation { property: "scale"; to: 1; duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+                        NumberAnimation { property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "scale"; to: 1; duration: 180; easing.type: Easing.OutCubic }
                     }
                 }
             }
-            
+
             displaced: Transition {
-                NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutExpo }
+                NumberAnimation { properties: "x,y"; duration: 180; easing.type: Easing.OutCubic }
             }
             
             onContentYChanged: {
@@ -500,7 +612,7 @@ Item {
 
             Behavior on contentY {
                 enabled: window.navDuration > 0
-                NumberAnimation { duration: 250; easing.type: Easing.OutExpo }
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
 
             onCurrentIndexChanged: {
@@ -537,25 +649,27 @@ Item {
             }
 
             highlight: Item {
-                z: 0 
+                z: 0
                 Rectangle {
                     id: activeHighlight
                     width: clipList.cellWidth - window.s(10)
                     height: clipList.cellHeight - window.s(10)
                     radius: window.s(8)
-                    color: window.mauve
+                    color: Qt.alpha(window.mauve, 0.16)
+                    border.width: 1
+                    border.color: Qt.alpha(window.mauve, 0.35)
 
                     property int curIdx: clipList.currentIndex
                     property real targetX: curIdx === -1 || clipList.model === null ? 0 : (curIdx % mainBg.cols) * clipList.cellWidth
                     property real targetY: curIdx === -1 || clipList.model === null ? 0 : Math.floor(curIdx / mainBg.cols) * clipList.cellHeight
 
-                    Behavior on x { NumberAnimation { duration: window.navDuration > 0 ? window.navDuration : 350; easing.type: Easing.OutExpo } }
-                    Behavior on y { NumberAnimation { duration: window.navDuration > 0 ? window.navDuration : 350; easing.type: Easing.OutExpo } }
+                    Behavior on x { NumberAnimation { duration: window.navDuration > 0 ? window.navDuration : 180; easing.type: Easing.OutCubic } }
+                    Behavior on y { NumberAnimation { duration: window.navDuration > 0 ? window.navDuration : 180; easing.type: Easing.OutCubic } }
 
                     x: targetX + window.s(5)
                     y: targetY + window.s(5)
                     opacity: clipList.count > 0 && clipList.currentIndex >= 0 && clipList.model !== null ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 300 } }
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 }
             }
 
@@ -572,11 +686,16 @@ Item {
                     y: window.s(5)
                     width: parent.width - window.s(10)
                     height: parent.height - window.s(10)
-                    
+
                     radius: window.s(8)
-                    
-                    color: ma.containsMouse && index !== clipList.currentIndex ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.4) : "transparent"
-                    Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutSine } }
+
+                    color: index === clipList.currentIndex
+                           ? "transparent"
+                           : (ma.containsMouse ? Qt.alpha(window.surface0, 0.45) : Qt.alpha(window.crust, 0.40))
+                    border.width: index === clipList.currentIndex ? 0 : 1
+                    border.color: ma.containsMouse ? Qt.alpha(window.text, 0.14) : Qt.alpha(window.text, 0.08)
+                    Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                     Rectangle {
                         z: 2
@@ -585,13 +704,15 @@ Item {
                         width: window.s(22)
                         height: window.s(22)
                         radius: window.s(6)
-                        
-                        color: index === clipList.currentIndex ? window.crust : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.85)
-                        
+
+                        color: index === clipList.currentIndex ? Qt.alpha(window.mauve, 0.22) : Qt.alpha(window.surface0, 0.70)
+                        border.width: 1
+                        border.color: index === clipList.currentIndex ? Qt.alpha(window.mauve, 0.35) : Qt.alpha(window.text, 0.10)
+
                         Text {
                             anchors.centerIn: parent
                             text: (index + 1)
-                            font.family: "SF Mono"
+                            font.family: "SF Compact Display"
                             font.pixelSize: window.s(11)
                             font.weight: Font.Bold
                             color: index === clipList.currentIndex ? window.mauve : window.text
@@ -627,19 +748,18 @@ Item {
                         Text {
                             anchors.fill: parent
                             text: model.content
-                            font.family: "SF Mono"
-                            font.pixelSize: window.s(13)
-                            font.weight: index === clipList.currentIndex ? Font.Bold : Font.Medium
-                            color: index === clipList.currentIndex ? window.base : window.text
+                            font.family: "JetBrainsMono"
+                            font.pixelSize: window.s(12)
+                            font.weight: index === clipList.currentIndex ? Font.DemiBold : Font.Medium
+                            color: window.text
                             wrapMode: Text.Wrap
                             elide: Text.ElideRight
                             verticalAlignment: Text.AlignTop
-                            maximumLineCount: 4 
-                            
-                            property real textShift: index === clipList.currentIndex ? window.s(4) : 0
+                            maximumLineCount: 4
+
+                            property real textShift: index === clipList.currentIndex ? window.s(3) : 0
                             transform: Translate { x: textShift }
-                            Behavior on textShift { NumberAnimation { duration: 500; easing.type: Easing.OutExpo } }
-                            Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutExpo } }
+                            Behavior on textShift { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         }
                     }
 
@@ -683,11 +803,30 @@ Item {
             property real startW: clipList.cellWidth - window.s(10)
             property real startH: clipList.cellHeight - window.s(10)
             
-            color: window.crust
-            border.color: window.mauve
-            border.width: window.previewMode ? window.s(2) : 0
-            Behavior on border.width { NumberAnimation { duration: 150 } }
+            color: Qt.alpha(window.crust, 0.92)
+            border.color: Qt.alpha(window.mauve, 0.32)
+            border.width: window.previewMode ? 1 : 0
+            Behavior on border.width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             clip: true
+
+            // Inset top accent hairline
+            Rectangle {
+                z: 10
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.topMargin: 1
+                anchors.leftMargin: parent.radius
+                anchors.rightMargin: parent.radius
+                height: 1
+                visible: window.previewMode
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Qt.alpha(window.mauve, 0.65) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
             
             Image {
                 anchors.top: parent.top
@@ -741,8 +880,8 @@ Item {
                     }
                     
                     color: window.text
-                    font.family: "SF Mono"
-                    font.pixelSize: window.s(14)
+                    font.family: "JetBrainsMono"
+                    font.pixelSize: window.s(13)
                     wrapMode: TextEdit.Wrap
                     readOnly: true
                     selectByMouse: true
@@ -785,8 +924,8 @@ Item {
                     from: "hidden"; to: "visible"
                     SequentialAnimation {
                         ParallelAnimation {
-                            NumberAnimation { target: previewMorph; property: "opacity"; duration: 50 } 
-                            NumberAnimation { properties: "x,y,width,height,radius"; duration: 300; easing.type: Easing.OutExpo } 
+                            NumberAnimation { target: previewMorph; property: "opacity"; duration: 120; easing.type: Easing.OutCubic }
+                            NumberAnimation { properties: "x,y,width,height,radius"; duration: 200; easing.type: Easing.OutCubic }
                         }
                         ScriptAction { script: { window.previewAnimationDone = true; } }
                     }
@@ -794,11 +933,8 @@ Item {
                 Transition {
                     from: "visible"; to: "hidden"
                     ParallelAnimation {
-                        NumberAnimation { properties: "x,y,width,height,radius"; duration: 250; easing.type: Easing.OutExpo } 
-                        SequentialAnimation {
-                            PauseAnimation { duration: 150 }
-                            NumberAnimation { target: previewMorph; property: "opacity"; to: 0; duration: 100 }
-                        }
+                        NumberAnimation { properties: "x,y,width,height,radius"; duration: 180; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: previewMorph; property: "opacity"; to: 0; duration: 140; easing.type: Easing.OutCubic }
                     }
                 }
             ]
