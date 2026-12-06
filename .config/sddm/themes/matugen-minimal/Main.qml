@@ -148,8 +148,9 @@ Rectangle {
         }
     }
 
-    // 1. BACKGROUND & DYNAMIC BLUR (Sharp on idle, blurred on login)
+    // 1. BACKGROUND & DYNAMIC BLUR (Clock-only radial blur on idle, full-screen blur on login)
     Item {
+        id: bgLayer
         anchors.fill: parent
         clip: true
 
@@ -165,22 +166,102 @@ Rectangle {
             visible: true
         }
 
+        // Soft feathered radial mask centered behind the idle clock & date
+        Item {
+            id: clockBlurMaskContainer
+            anchors.fill: bgWallpaper
+            visible: false
+            layer.enabled: true
+
+            Canvas {
+                id: clockBlurMaskCanvas
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -40 * root.sc
+                width: 960 * root.sc
+                height: 520 * root.sc
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    let ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.save();
+                    ctx.translate(width / 2, height / 2);
+                    ctx.scale(1.0, height / Math.max(1, width));
+                    let r = width / 2;
+                    let grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+                    grad.addColorStop(0.0, "rgba(0, 0, 0, 1.0)");
+                    grad.addColorStop(0.25, "rgba(0, 0, 0, 0.88)");
+                    grad.addColorStop(0.48, "rgba(0, 0, 0, 0.55)");
+                    grad.addColorStop(0.70, "rgba(0, 0, 0, 0.22)");
+                    grad.addColorStop(0.86, "rgba(0, 0, 0, 0.06)");
+                    grad.addColorStop(1.0, "rgba(0, 0, 0, 0.0)");
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(-r, -r, r * 2, r * 2);
+                    ctx.restore();
+                }
+            }
+        }
+
+        // Idle clock-only halo blur
         MultiEffect {
             anchors.fill: bgWallpaper
             source: bgWallpaper
             autoPaddingEnabled: false
-            blurEnabled: parent.bgBlur > 0.01
+            blurEnabled: true
+            blurMax: 48 * root.sc
+            blur: 0.65
+            maskEnabled: true
+            maskSource: clockBlurMaskContainer
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0.5
+            opacity: 1.0 - bgLayer.bgBlur
+            visible: opacity > 0.01
+        }
+
+        // Matching subtle radial scrim behind the idle clock & date
+        Canvas {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: -40 * root.sc
+            width: 960 * root.sc
+            height: 520 * root.sc
+            opacity: 1.0 - bgLayer.bgBlur
+            visible: opacity > 0.01
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                let ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                ctx.save();
+                ctx.translate(width / 2, height / 2);
+                ctx.scale(1.0, height / Math.max(1, width));
+                let r = width / 2;
+                let grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+                grad.addColorStop(0.0, "rgba(0, 0, 0, 0.24)");
+                grad.addColorStop(0.35, "rgba(0, 0, 0, 0.14)");
+                grad.addColorStop(0.65, "rgba(0, 0, 0, 0.05)");
+                grad.addColorStop(1.0, "rgba(0, 0, 0, 0.0)");
+                ctx.fillStyle = grad;
+                ctx.fillRect(-r, -r, r * 2, r * 2);
+                ctx.restore();
+            }
+        }
+
+        // Full-screen blur on login
+        MultiEffect {
+            anchors.fill: bgWallpaper
+            source: bgWallpaper
+            autoPaddingEnabled: false
+            blurEnabled: bgLayer.bgBlur > 0.01
             blurMax: 64 * root.sc
-            blur: parent.bgBlur
-            opacity: parent.bgBlur
-            visible: parent.bgBlur > 0.01
+            blur: bgLayer.bgBlur
+            opacity: bgLayer.bgBlur
+            visible: bgLayer.bgBlur > 0.01
         }
 
         Rectangle {
             anchors.fill: parent
             color: "black"
-            opacity: root.inputActive ? 0.34 : 0.18
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            opacity: 0.34 * bgLayer.bgBlur
         }
 
         // Subtle semantic failure tint
