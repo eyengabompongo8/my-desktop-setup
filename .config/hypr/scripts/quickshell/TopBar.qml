@@ -461,20 +461,21 @@ Variants {
 
                 // 4. Fullscreen trigger edges
                 Region {
-                    x: 0; y: 0
-                    width: barWindow.isBarEffectiveFullscreen ? Math.floor(barWindow.width / 3) : 0
+                    x: barWindow.isBarEffectiveFullscreen ? (barWindow.nbaTickerEnabled ? 0 : (typeof leftBox !== "undefined" && leftBox ? leftBox.x : 0)) : 0
+                    y: 0
+                    width: barWindow.isBarEffectiveFullscreen ? (barWindow.nbaTickerEnabled ? Math.floor(barWindow.width / 3) : (typeof leftBox !== "undefined" && leftBox ? leftBox.settledWidth : 0)) : 0
                     height: barWindow.isBarEffectiveFullscreen ? barWindow.s(6) : 0
                 }
                 Region {
-                    x: barWindow.isBarEffectiveFullscreen ? Math.floor(barWindow.width / 3) : 0
+                    x: barWindow.isBarEffectiveFullscreen ? (barWindow.nbaTickerEnabled ? Math.floor(barWindow.width / 3) : (typeof centerBox !== "undefined" && centerBox ? centerBox.x : 0)) : 0
                     y: 0
-                    width: barWindow.isBarEffectiveFullscreen ? Math.floor(barWindow.width / 3) : 0
+                    width: barWindow.isBarEffectiveFullscreen ? (barWindow.nbaTickerEnabled ? Math.floor(barWindow.width / 3) : (typeof centerBox !== "undefined" && centerBox ? centerBox.width : 0)) : 0
                     height: barWindow.isBarEffectiveFullscreen ? barWindow.s(6) : 0
                 }
                 Region {
-                    x: barWindow.isBarEffectiveFullscreen ? Math.floor(barWindow.width * 2 / 3) : 0
+                    x: barWindow.isBarEffectiveFullscreen ? (barWindow.nbaTickerEnabled ? Math.floor(barWindow.width * 2 / 3) : (typeof rightBox !== "undefined" && rightBox ? (barWindow.width - rightBox.basePillWidth) : 0)) : 0
                     y: 0
-                    width: barWindow.isBarEffectiveFullscreen ? (barWindow.width - Math.floor(barWindow.width * 2 / 3)) : 0
+                    width: barWindow.isBarEffectiveFullscreen ? (barWindow.nbaTickerEnabled ? (barWindow.width - Math.floor(barWindow.width * 2 / 3)) : (typeof rightBox !== "undefined" && rightBox ? rightBox.basePillWidth : 0)) : 0
                     height: barWindow.isBarEffectiveFullscreen ? barWindow.s(6) : 0
                 }
 
@@ -676,12 +677,12 @@ Variants {
             }
 
 
-            // Edge Triggers for Fullscreen Autohide (Top 6 pixels, divided into left, center, and right thirds)
+            // Edge Triggers for Fullscreen Autohide (Top 6 pixels: full thirds in unified mode, or only under each pill in 3-pills mode)
             MouseArea {
                 id: leftEdgeTrigger
-                x: 0
+                x: barWindow.nbaTickerEnabled ? 0 : leftBox.x
                 y: 0
-                width: Math.floor(parent.width / 3)
+                width: barWindow.nbaTickerEnabled ? Math.floor(parent.width / 3) : leftBox.settledWidth
                 height: barWindow.s(6)
                 hoverEnabled: true
                 z: 100
@@ -697,9 +698,9 @@ Variants {
             }
             MouseArea {
                 id: centerEdgeTrigger
-                x: Math.floor(parent.width / 3)
+                x: barWindow.nbaTickerEnabled ? Math.floor(parent.width / 3) : centerBox.x
                 y: 0
-                width: Math.floor(parent.width / 3)
+                width: barWindow.nbaTickerEnabled ? Math.floor(parent.width / 3) : centerBox.width
                 height: barWindow.s(6)
                 hoverEnabled: true
                 z: 100
@@ -715,9 +716,9 @@ Variants {
             }
             MouseArea {
                 id: rightEdgeTrigger
-                x: Math.floor(parent.width * 2 / 3)
+                x: barWindow.nbaTickerEnabled ? Math.floor(parent.width * 2 / 3) : (parent.width - rightBox.basePillWidth)
                 y: 0
-                width: parent.width - Math.floor(parent.width * 2 / 3)
+                width: barWindow.nbaTickerEnabled ? (parent.width - Math.floor(parent.width * 2 / 3)) : rightBox.basePillWidth
                 height: barWindow.s(6)
                 hoverEnabled: true
                 z: 100
