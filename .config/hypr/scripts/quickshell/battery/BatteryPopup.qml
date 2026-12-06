@@ -681,17 +681,23 @@ Item {
                 clip: true
                 Behavior on border.color { ColorAnimation { duration: 300 } }
 
-                // Subtle top edge accent hairline
+                // Subtle top edge accent hairline (inset inside rounded corners)
                 Rectangle {
                     anchors.top: parent.top
+                    anchors.topMargin: 1
                     anchors.left: parent.left
                     anchors.right: parent.right
+                    anchors.leftMargin: parent.radius
+                    anchors.rightMargin: parent.radius
                     height: window.s(2)
+                    radius: height / 2
                     opacity: 0.85
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: window.batAccent; Behavior on color { ColorAnimation { duration: 350 } } }
-                        GradientStop { position: 1.0; color: Qt.alpha(window.batAccentEnd, 0.15); Behavior on color { ColorAnimation { duration: 350 } } }
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.15; color: window.batAccent; Behavior on color { ColorAnimation { duration: 350 } } }
+                        GradientStop { position: 0.85; color: Qt.alpha(window.batAccentEnd, 0.45); Behavior on color { ColorAnimation { duration: 350 } } }
+                        GradientStop { position: 1.0; color: "transparent" }
                     }
                 }
 

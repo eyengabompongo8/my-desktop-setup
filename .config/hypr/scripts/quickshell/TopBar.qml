@@ -273,7 +273,7 @@ Variants {
 
             function getRightPanelTargetWidth(widget) {
                 switch (widget) {
-                    case "volume":              return barWindow.s(450);
+                    case "volume":              return barWindow.s(390);
                     case "battery":             return barWindow.s(480);
                     case "hardware":            return barWindow.s(420);
                     case "network":             return barWindow.s(900);
