@@ -57,7 +57,7 @@ Item {
         }
     }
 
-    opacity: (root.active && root.width >= root.barWindow.s(110)) ? 1.0 : 0.0
+    opacity: (root.active && root.isBarVisible && root.width >= root.barWindow.s(110)) ? 1.0 : 0.0
     visible: opacity > 0.01
     Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
