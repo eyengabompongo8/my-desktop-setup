@@ -707,8 +707,8 @@ Item {
                 id: batteryCard
                 Layout.fillWidth: true
                 Layout.fillHeight: false
-                Layout.preferredHeight: window.hasBattery ? window.s(134) : window.s(56)
-                Layout.maximumHeight: window.hasBattery ? window.s(134) : window.s(56)
+                Layout.preferredHeight: window.hasBattery ? window.s(92) : window.s(56)
+                Layout.maximumHeight: window.hasBattery ? window.s(92) : window.s(56)
                 radius: window.s(12)
                 color: window.cardBg
                 border.width: 1
@@ -784,21 +784,21 @@ Item {
                 ColumnLayout {
                     visible: window.hasBattery
                     anchors.fill: parent
-                    anchors.leftMargin: window.s(18)
-                    anchors.rightMargin: window.s(18)
-                    anchors.topMargin: window.s(16)
-                    anchors.bottomMargin: window.s(16)
-                    spacing: window.s(14)
+                    anchors.leftMargin: window.s(14)
+                    anchors.rightMargin: window.s(14)
+                    anchors.topMargin: window.s(11)
+                    anchors.bottomMargin: window.s(11)
+                    spacing: window.s(8)
 
                     // Top Row: Percentage + Status Badge (Left) | Time Remaining (Right)
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: window.s(12)
+                        spacing: window.s(10)
 
                         // Left: Big crisp percentage + status pill
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: window.s(4)
+                            spacing: window.s(2)
 
                             RowLayout {
                                 spacing: window.s(8)
@@ -807,7 +807,7 @@ Item {
                                     text: Math.round(window.animCapacity) + "%"
                                     font.family: "SF Pro Display"
                                     font.weight: Font.Bold
-                                    font.pixelSize: window.s(40)
+                                    font.pixelSize: window.s(28)
                                     color: window.text
                                     lineHeight: 0.95
                                 }
@@ -815,9 +815,9 @@ Item {
                                 // Status micro-badge
                                 Rectangle {
                                     Layout.alignment: Qt.AlignVCenter
-                                    Layout.preferredHeight: window.s(22)
-                                    Layout.preferredWidth: statusBadgeRow.implicitWidth + window.s(14)
-                                    radius: window.s(6)
+                                    Layout.preferredHeight: window.s(19)
+                                    Layout.preferredWidth: statusBadgeRow.implicitWidth + window.s(12)
+                                    radius: window.s(5)
                                     color: Qt.alpha(window.batAccent, 0.14)
                                     border.width: 1
                                     border.color: Qt.alpha(window.batAccent, 0.35)
@@ -868,16 +868,16 @@ Item {
                         // Right: Time Remaining Readout
                         ColumnLayout {
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            spacing: window.s(3)
+                            spacing: window.s(1)
 
                             RowLayout {
                                 Layout.alignment: Qt.AlignRight
-                                spacing: window.s(6)
+                                spacing: window.s(5)
 
                                 Text {
                                     text: "󰅐"
                                     font.family: "SF Pro "
-                                    font.pixelSize: window.s(14)
+                                    font.pixelSize: window.s(12)
                                     color: window.batAccent
                                     Behavior on color { ColorAnimation { duration: 300 } }
                                 }
@@ -886,7 +886,7 @@ Item {
                                     text: window.batTime
                                     font.family: "SF Mono"
                                     font.weight: Font.Bold
-                                    font.pixelSize: window.s(20)
+                                    font.pixelSize: window.s(16)
                                     color: window.text
                                 }
                             }
@@ -903,45 +903,27 @@ Item {
                         }
                     }
 
-                    // Bottom: Precision Segmented Battery Bar (20 cells)
-                    Item {
+                    // Bottom: Single Continuous Battery Bar
+                    Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: window.s(16)
+                        Layout.preferredHeight: window.s(10)
+                        radius: window.s(5)
+                        color: Qt.alpha(window.crust, 0.55)
+                        border.width: 1
+                        border.color: Qt.alpha(window.text, 0.08)
+                        clip: true
 
-                        RowLayout {
-                            anchors.fill: parent
-                            spacing: window.s(3)
-
-                            Repeater {
-                                model: 20
-
-                                delegate: Rectangle {
-                                    id: batCell
-                                    required property int index
-                                    readonly property real cellStart: index * 5.0
-                                    readonly property real cellFill: Math.max(0.0, Math.min(1.0, (window.animCapacity - cellStart) / 5.0))
-
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    radius: window.s(3)
-                                    color: Qt.alpha(window.crust, 0.55)
-                                    border.width: 1
-                                    border.color: Qt.alpha(window.text, 0.08)
-
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.top: parent.top
-                                        anchors.bottom: parent.bottom
-                                        width: parent.width * batCell.cellFill
-                                        radius: window.s(3)
-                                        color: window.batAccent
-                                        Behavior on color { ColorAnimation { duration: 350 } }
-                                    }
-                                }
-                            }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: parent.width * Math.max(0.0, Math.min(1.0, window.animCapacity / 100.0))
+                            radius: parent.radius
+                            color: window.batAccent
+                            Behavior on color { ColorAnimation { duration: 350 } }
                         }
 
-                        // Subtle charging sweep highlight across the bar
+                        // Subtle charging sweep highlight clipped to the bar
                         Rectangle {
                             visible: window.isCharging
                             property real sweepPos: -0.25
@@ -949,16 +931,16 @@ Item {
                                 running: window.isCharging
                                 loops: Animation.Infinite
                                 from: -0.25
-                                to: 1.25
-                                duration: 2200
+                                to: 1.0
+                                duration: 2000
                                 easing.type: Easing.InOutQuad
                             }
 
                             x: parent.width * sweepPos
                             y: 0
-                            width: parent.width * 0.22
+                            width: parent.width * 0.25
                             height: parent.height
-                            radius: window.s(4)
+                            radius: parent.radius
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
                                 GradientStop { position: 0.0; color: "transparent" }
