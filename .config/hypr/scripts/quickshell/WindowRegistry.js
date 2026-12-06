@@ -34,7 +34,7 @@ function getLayout(name, mx, my, mw, mh, userScale) {
         // --- Top Right Popups ---
         "notifications": { w: s(400, scale), h: s(760, scale), rx: mw - s(414, scale), ry: s(60, scale), comp: "notifications/NotificationsPopup.qml", topbarOnly: true },
         "battery":   { w: s(480, scale), h: s(760, scale), rx: mw - s(494, scale), ry: s(60, scale), comp: "battery/BatteryPopup.qml",      topbarOnly: true },
-        "hardware":  { w: s(420, scale), h: s(285, scale), rx: mw - s(434, scale), ry: s(60, scale), comp: "hardware/HardwarePopup.qml",     topbarOnly: true },
+        "hardware":  { w: s(350, scale), h: s(222, scale), rx: mw - s(364, scale), ry: s(60, scale), comp: "hardware/HardwarePopup.qml",     topbarOnly: true },
         "network":   { w: s(400, scale), h: s(560, scale), rx: mw - s(414, scale), ry: s(60, scale), comp: "network/NetworkPopup.qml",       topbarOnly: true },
         "volume":    { w: s(390, scale), h: s(700, scale), rx: mw - s(404, scale), ry: s(60, scale), comp: "volume/VolumePopup.qml",         topbarOnly: true },
         
