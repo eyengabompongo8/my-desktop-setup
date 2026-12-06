@@ -276,7 +276,7 @@ Variants {
                     case "volume":              return barWindow.s(390);
                     case "battery":             return barWindow.s(480);
                     case "hardware":            return barWindow.s(420);
-                    case "network":             return barWindow.s(900);
+                    case "network":             return barWindow.s(400);
                     case "notifications":       return barWindow.s(400);
                     default:                    return 0;
                 }
@@ -292,7 +292,7 @@ Variants {
                         if (count === 1) return barWindow.s(205);
                         return barWindow.s(155);
                     }
-                    case "network":             return barWindow.s(700);
+                    case "network":             return barWindow.s(560);
                     case "notifications":       return barWindow.s(760);
                     default:                    return 0;
                 }
