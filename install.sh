@@ -316,13 +316,13 @@ setup_grub() {
 
   if [ "$DRY_RUN" = true ]; then
     log_ok "[DRY RUN] Would install GRUB theme to $theme_dst"
-    log_ok "[DRY RUN] Would set GRUB_THEME & GRUB_GFXMODE=1920x1080,auto in $grub_default"
+    log_ok "[DRY RUN] Would set GRUB_THEME & GRUB_GFXMODE in $grub_default"
     log_ok "[DRY RUN] Would run grub-mkconfig -o /boot/grub/grub.cfg"
     return 0
   fi
 
   sudo mkdir -p "$theme_dst/icons"
-  sudo cp "$theme_src/theme.txt" "$theme_src/"*.pf2 "$theme_dst/"
+  sudo cp "$theme_src/theme.txt" "$theme_src/"*.pf2 "$theme_src/"*.png "$theme_dst/"
   sudo cp "$theme_src/icons/"*.png "$theme_dst/icons/"
 
   # Copy neutral fallback frame for non-Arch/Windows classes (FAT32-safe, no symlinks)
@@ -338,15 +338,29 @@ setup_grub() {
     printf '\nGRUB_THEME="%s/theme.txt"\n' "$theme_dst" | sudo tee -a "$grub_default" >/dev/null
   fi
 
-  # Lock 1920x1080 (with auto fallback) so 1920x1080 Giant Icons align cleanly
+  # Prefer native 1080p on modern/Intel UEFI GOP, fall back cleanly to 1280x1024x32 on Pascal NVIDIA GOP
+  local gfxmode="1920x1080x32,1920x1080,1280x1024x32,1280x720x32,auto"
   if grep -qE '^#?GRUB_GFXMODE=' "$grub_default"; then
-    sudo sed -i -E 's|^#?GRUB_GFXMODE=.*|GRUB_GFXMODE=1920x1080,auto|' "$grub_default"
+    sudo sed -i -E "s|^#?GRUB_GFXMODE=.*|GRUB_GFXMODE=${gfxmode}|" "$grub_default"
   else
-    printf 'GRUB_GFXMODE=1920x1080,auto\n' | sudo tee -a "$grub_default" >/dev/null
+    printf 'GRUB_GFXMODE=%s\n' "$gfxmode" | sudo tee -a "$grub_default" >/dev/null
   fi
 
   # Ensure graphical terminal output is not forced to plain console
   sudo sed -i -E 's|^GRUB_TERMINAL_OUTPUT=console|#GRUB_TERMINAL_OUTPUT=console|' "$grub_default"
+
+  # Hide the unused "Advanced options / recovery" submenu so Arch -> Windows are adjacent
+  if grep -qE '^#?GRUB_DISABLE_RECOVERY=' "$grub_default"; then
+    sudo sed -i -E 's|^#?GRUB_DISABLE_RECOVERY=.*|GRUB_DISABLE_RECOVERY=true|' "$grub_default"
+  else
+    printf 'GRUB_DISABLE_RECOVERY=true\n' | sudo tee -a "$grub_default" >/dev/null
+  fi
+
+  if grep -qE '^#?GRUB_DISABLE_SUBMENU=' "$grub_default"; then
+    sudo sed -i -E 's|^#?GRUB_DISABLE_SUBMENU=.*|GRUB_DISABLE_SUBMENU=y|' "$grub_default"
+  else
+    printf 'GRUB_DISABLE_SUBMENU=y\n' | sudo tee -a "$grub_default" >/dev/null
+  fi
 
   if sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1; then
     log_ok "GRUB morpheus-arch theme enabled (/boot/grub/grub.cfg updated)"

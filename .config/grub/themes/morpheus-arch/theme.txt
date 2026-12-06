@@ -1,8 +1,10 @@
-# Morpheus Red-Pill / Blue-Pill GRUB2 Theme (1920x1080 Giant-Icon layout)
+# Morpheus Red-Pill / Blue-Pill GRUB2 Theme (Universal 1260x720 Giant-Icon layout)
+# Works cleanly on 1280x1024 (NVIDIA GOP), 1366x768, 1920x1080, and HiDPI screens.
 # Arch Linux vs. Microslop — part of imperative-dots
 
 title-text: ""
 desktop-color: "#000000"
+desktop-image: "background.png"
 
 terminal-font: "JetBrains Mono Regular 16"
 terminal-left: "10%"
@@ -11,19 +13,20 @@ terminal-width: "80%"
 terminal-height: "76%"
 terminal-border: "0"
 
-# Full-screen 1-item Giant-Icon boot menu:
-# Pressing UP/DOWN swaps the full 1920x1080 OS icon (icons/arch.png, icons/windows.png, etc.)
+# Centered 1-item Giant-Icon boot menu:
+# width=1280 (>1260) and height=740 (>720) guarantee exactly 1 item fits on any
+# display >= 1280x768, blending seamlessly into the #000000 background.
 + boot_menu {
-    left = 0
-    top = 0
-    width = 1920
-    height = 1080
+    left = 50%-640
+    top = 50%-390
+    width = 1280
+    height = 740
     item_font = "JetBrains Mono Regular 14"
     item_color = "#000000"
     selected_item_color = "#000000"
-    icon_width = 1920
-    icon_height = 1080
-    item_height = 1080
+    icon_width = 1260
+    icon_height = 720
+    item_height = 720
     item_padding = 0
     item_spacing = 0
     item_icon_space = 0
@@ -34,7 +37,7 @@ terminal-border: "0"
 + label {
     id = "__timeout__"
     left = 0
-    top = 924
+    top = 87%
     width = 100%
     height = 24
     align = "center"
@@ -46,9 +49,9 @@ terminal-border: "0"
 # Minimal crimson countdown progress bar
 + progress_bar {
     id = "__timeout__"
-    left = 50%-155
-    top = 958
-    width = 310
+    left = 50%-140
+    top = 91%
+    width = 280
     height = 4
     fg_color = "#e63946"
     bg_color = "#1c1c22"
@@ -59,7 +62,7 @@ terminal-border: "0"
 # Keybind hint footer
 + label {
     left = 0
-    top = 984
+    top = 94%
     width = 100%
     height = 24
     align = "center"
