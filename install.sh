@@ -349,7 +349,7 @@ deploy_dotfiles() {
     return 0
   fi
 
-  mkdir -p "$TARGET_CONFIG_DIR" "$HOME/.local/bin" "$HOME/.local/share"
+  mkdir -p "$TARGET_CONFIG_DIR" "$HOME/.local/bin" "$HOME/.local/share" "$HOME/.local/share/kitty/sessions"
 
   # Backup hypr/settings.json if it exists
   if [ -f "$TARGET_CONFIG_DIR/hypr/settings.json" ]; then
