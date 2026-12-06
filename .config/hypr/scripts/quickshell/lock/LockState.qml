@@ -10,6 +10,7 @@ Item {
     Caching { id: paths }
 
     property string staticWallpaperPath: "file://" + paths.getCacheDir("wallpaper_picker") + "/current_wallpaper.png"
+    property string videoWallpaperPath: ""
 
     property string batPct: "100"
     property string batStatus: "AC"
@@ -44,6 +45,31 @@ Item {
 
     Component.onDestruction: {
         SysData.unsubscribe();
+    }
+
+    Process {
+        id: videoDetector
+        running: true
+        command: [
+            "bash",
+            "-c",
+            "VID=$(ps -eo args= | awk '/^mpvpaper[[:space:]]/ {print $NF; exit}'); " +
+            "if [ -n \"$VID\" ] && [ -f \"$VID\" ]; then echo -n \"$VID\"; " +
+            "elif [ -f \"" + paths.getCacheDir("wallpaper_picker") + "/current_wallpaper_video\" ]; then " +
+            "  VID=$(cat \"" + paths.getCacheDir("wallpaper_picker") + "/current_wallpaper_video\"); " +
+            "  [ -f \"$VID\" ] && echo -n \"$VID\"; " +
+            "fi"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let p = this.text.trim();
+                if (p !== "") {
+                    state.videoWallpaperPath = p.startsWith("file://") ? p : "file://" + p;
+                } else {
+                    state.videoWallpaperPath = "";
+                }
+            }
+        }
     }
 
     Process {

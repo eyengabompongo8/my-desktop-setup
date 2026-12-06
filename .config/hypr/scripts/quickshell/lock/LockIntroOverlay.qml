@@ -16,7 +16,6 @@ Item {
     function start() {
         if (screenRoot) {
             screenRoot.desktopFade = 0.0;
-            screenRoot.bgBlur = 0.0;
         }
         introSequence.restart();
     }
@@ -84,7 +83,6 @@ Item {
 
         ParallelAnimation {
             NumberAnimation { target: introOverlay.screenRoot; property: "desktopFade"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
-            NumberAnimation { target: introOverlay.screenRoot; property: "bgBlur"; from: 0.0; to: 1.0; duration: 240; easing.type: Easing.OutCubic }
 
             NumberAnimation { target: introLockBadge; property: "scale"; from: 0.92; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
             NumberAnimation { target: introLockBadge; property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }

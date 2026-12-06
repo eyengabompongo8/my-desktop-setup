@@ -98,8 +98,9 @@ ShellRoot {
                 property bool isPlayingIntro: true
                 property real introState: isPlayingIntro ? 0.0 : 1.0
                 property real desktopFade: 0.0
-                property real bgBlur: 0.0
+                property real bgBlur: (!isPlayingIntro && !_lockUI.unlocked && inputActive) ? 1.0 : 0.0
                 Behavior on introState { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on bgBlur { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
                 Keys.onPressed: (event) => {
                     if (screenRoot.isPlayingIntro || _lockUI.unlocked) return;
@@ -119,7 +120,6 @@ ShellRoot {
                         if (screenRoot.isPlayingIntro) {
                             screenRoot.isPlayingIntro = false;
                             screenRoot.desktopFade = 1.0;
-                            screenRoot.bgBlur = 1.0;
                             introOverlay.visible = false;
                             if (authView) authView.resetInputAndFocus();
                         }
@@ -150,13 +150,6 @@ ShellRoot {
                         NumberAnimation {
                             target: screenRoot
                             property: "desktopFade"
-                            to: 0.0
-                            duration: 220
-                            easing.type: Easing.OutCubic
-                        }
-                        NumberAnimation {
-                            target: screenRoot
-                            property: "bgBlur"
                             to: 0.0
                             duration: 220
                             easing.type: Easing.OutCubic
@@ -202,11 +195,12 @@ ShellRoot {
                     id: lockState
                 }
 
-                // 1. LIVING BACKGROUND (Remains visible throughout; smoothly blurs on intro, unblurs on exit)
+                // 1. LIVING BACKGROUND (Sharp with clock-halo blur on idle; full-screen blur when typing)
                 LockBackground {
                     id: lockBackground
                     sc: screenRoot.sc
                     staticWallpaperPath: lockState.staticWallpaperPath
+                    videoWallpaperPath: lockState.videoWallpaperPath
                     inputActive: screenRoot.inputActive
                     introState: screenRoot.introState
                     bgBlur: screenRoot.bgBlur
@@ -286,7 +280,6 @@ ShellRoot {
                     onIntroFinished: {
                         screenRoot.isPlayingIntro = false;
                         screenRoot.desktopFade = 1.0;
-                        screenRoot.bgBlur = 1.0;
                         if (authView) authView.resetInputAndFocus();
                     }
                 }

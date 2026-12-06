@@ -175,6 +175,7 @@ Item {
                     export TARGET_MONITORS="${escOutputs}"
                     
                     cp "$DEST_FILE" ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper.png || true
+                    rm -f ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper_video || true
                     pkill mpvpaper || true
                     
                     echo "" >> ${logFile}
@@ -217,6 +218,7 @@ Item {
                         magick "$DEST_FILE" -resize x420 -quality 70 "$FINAL_THUMB" || true
                         
                         cp "$DEST_FILE" ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper.png || true
+                        rm -f ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper_video || true
                         pkill mpvpaper || true
                         
                         echo "" >> ${logFile}
@@ -279,6 +281,7 @@ Item {
 
         const fullScript = `
             cp "${isVideo ? escThumb : escOriginal}" ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper.png || true
+            ${isVideo ? `printf '%s' "${escOriginal}" > ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper_video` : `rm -f ${paths.getCacheDir("wallpaper_picker")}/current_wallpaper_video || true`}
             pkill mpvpaper || true
             
             ${wallpaperCmd}
