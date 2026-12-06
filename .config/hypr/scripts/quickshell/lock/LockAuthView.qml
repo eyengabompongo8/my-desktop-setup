@@ -61,6 +61,8 @@ Item {
     }
 
     MatugenColors { id: _theme }
+    readonly property color base: _theme ? _theme.base : "#0b0f12"
+    readonly property color crust: _theme ? _theme.crust : "#101418"
     readonly property color text: _theme ? _theme.text : "#e0e2e8"
     readonly property color subtext0: _theme ? _theme.subtext0 : "#c2c7ce"
     readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
@@ -76,204 +78,252 @@ Item {
         running: authRoot.screenRoot ? (authRoot.screenRoot.inputActive && inputField.text.length === 0) : false
         repeat: false
         onTriggered: {
+            if (authRoot.lockUI && authRoot.lockUI.pendingPowerAction !== "") {
+                authRoot.lockUI.pendingPowerAction = "";
+                if (!authRoot.lockUI.failed) authRoot.lockUI.statusText = "Locked";
+            }
             if (authRoot.screenRoot) authRoot.screenRoot.inputActive = false;
         }
     }
 
     // --- AUTHENTICATION MODULE (Input State) ---
-    RowLayout {
+    Rectangle {
         id: authModule
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? (-40 * authRoot.sc) : (40 * authRoot.sc)
-        spacing: 32 * authRoot.sc
+        anchors.verticalCenterOffset: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? (-24 * authRoot.sc) : (16 * authRoot.sc)
+        width: authRow.implicitWidth + (48 * authRoot.sc)
+        height: authRow.implicitHeight + (40 * authRoot.sc)
+        radius: 13 * authRoot.sc
+        clip: true
+
+        color: Qt.alpha(authRoot.base, 0.42)
+        border.width: Math.max(1, 1 * authRoot.sc)
+        border.color: authRoot.isFailed
+            ? Qt.alpha(authRoot.red, 0.35)
+            : (authRoot.isUnlocked
+                ? Qt.alpha(authRoot.green, 0.35)
+                : (authRoot.isAuthenticating ? Qt.alpha(authRoot.peach, 0.35) : Qt.alpha(authRoot.text, 0.10)))
 
         opacity: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? 1.0 : 0.0
-        scale: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? 1.0 : 0.9
+        scale: (authRoot.screenRoot && authRoot.screenRoot.inputActive) ? 1.0 : 0.96
         visible: opacity > 0.001 || (authRoot.screenRoot && authRoot.screenRoot.inputActive)
 
-        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
-        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutBack } }
+        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
 
-        // Left: Enlarged Avatar
-        Item {
-            Layout.alignment: Qt.AlignVCenter
-            width: 170 * authRoot.sc
-            height: width // Force square aspect ratio
-
-            Rectangle {
-                id: avatarMask
-                anchors.fill: parent
-                radius: height / 2 // Dynamic perfect radius
-                color: "black"
-                visible: false
-                layer.enabled: true
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: Qt.rgba(authRoot.surface0.r, authRoot.surface0.g, authRoot.surface0.b, 0.5)
-                visible: avatarImg.status !== Image.Ready
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰄽"
-                    font.family: "SF Pro "
-                    font.pixelSize: 64 * authRoot.sc
-                    color: authRoot.subtext0
+        // Inset top accent hairline
+        Rectangle {
+            height: 1
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop {
+                    position: 0.5
+                    color: authRoot.isFailed
+                        ? Qt.alpha(authRoot.red, 0.55)
+                        : (authRoot.isUnlocked
+                            ? Qt.alpha(authRoot.green, 0.55)
+                            : (authRoot.isAuthenticating ? Qt.alpha(authRoot.peach, 0.55) : Qt.alpha(authRoot.mauve, 0.45)))
                 }
-            }
-
-            Image {
-                id: avatarImg
-                anchors.fill: parent
-                source: authRoot.faceIconPath !== "" ? authRoot.faceIconPath : ""
-                fillMode: Image.PreserveAspectCrop
-                visible: false
-                cache: false
-                asynchronous: true
-            }
-
-            MultiEffect {
-                source: avatarImg
-                anchors.fill: avatarImg
-                maskEnabled: true
-                maskSource: avatarMask
-                visible: avatarImg.status === Image.Ready
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: "transparent"
-                border.color: authRoot.isFailed ? authRoot.red : (authRoot.isUnlocked ? authRoot.green : (authRoot.isAuthenticating ? authRoot.peach : Qt.rgba(authRoot.text.r, authRoot.text.g, authRoot.text.b, 0.5)))
-                border.width: Math.max(1, 3 * authRoot.sc)
-                Behavior on border.color { ColorAnimation { duration: 300 } }
+                GradientStop { position: 1.0; color: "transparent" }
             }
         }
 
-        // Right: Text Details & Input
-        ColumnLayout {
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 16 * authRoot.sc
+        RowLayout {
+            id: authRow
+            anchors.centerIn: parent
+            spacing: 24 * authRoot.sc
 
-            Text {
-                Layout.alignment: Qt.AlignLeft
-                text: authRoot.currentUser
-                font.family: "SF Pro Display"
-                font.pixelSize: 28 * authRoot.sc
-                font.weight: Font.Bold
-                color: authRoot.text
-            }
-
-            RowLayout {
-                Layout.alignment: Qt.AlignLeft
-                spacing: 12 * authRoot.sc
+            // Left: Avatar
+            Item {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 108 * authRoot.sc
+                Layout.preferredHeight: 108 * authRoot.sc
 
                 Rectangle {
-                    width: 36 * authRoot.sc
-                    height: width // Force square
-                    radius: height / 2 // Perfect circle
+                    id: avatarMask
+                    anchors.fill: parent
+                    radius: 10 * authRoot.sc
+                    color: "black"
+                    visible: false
+                    layer.enabled: true
+                }
 
-                    color: authRoot.isFailed
-                        ? Qt.rgba(authRoot.red.r,   authRoot.red.g,   authRoot.red.b,   0.2)
-                        : (authRoot.isUnlocked
-                            ? Qt.rgba(authRoot.green.r, authRoot.green.g, authRoot.green.b, 0.25)
-                            : (authRoot.isAuthenticating
-                                ? Qt.rgba(authRoot.peach.r, authRoot.peach.g, authRoot.peach.b, 0.2)
-                                : Qt.rgba(authRoot.mauve.r, authRoot.mauve.g, authRoot.mauve.b, 0.15)))
-                    border.color: authRoot.isFailed
-                        ? authRoot.red
-                        : (authRoot.isUnlocked
-                            ? authRoot.green
-                            : (authRoot.isAuthenticating ? authRoot.peach : authRoot.mauve))
-                    border.width: Math.max(1, 1 * authRoot.sc)
-                    Behavior on color { ColorAnimation { duration: 300 } }
-                    Behavior on border.color { ColorAnimation { duration: 300 } }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 10 * authRoot.sc
+                    color: Qt.alpha(authRoot.crust, 0.55)
+                    visible: avatarImg.status !== Image.Ready
 
                     Text {
                         anchors.centerIn: parent
-                        text: authRoot.isFailed ? "󰌾" : (authRoot.isUnlocked ? "󰌿" : (authRoot.isAuthenticating ? "󰌿" : "󰌾"))
+                        text: "󰄽"
                         font.family: "SF Pro "
-                        font.pixelSize: 18 * authRoot.sc
-                        color: authRoot.isFailed
-                            ? authRoot.red
-                            : (authRoot.isUnlocked
-                                ? authRoot.green
-                                : (authRoot.isAuthenticating ? authRoot.peach : authRoot.mauve))
-                        Behavior on color { ColorAnimation { duration: 300 } }
+                        font.pixelSize: 44 * authRoot.sc
+                        color: authRoot.subtext0
                     }
                 }
 
-                Text {
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * authRoot.sc
-                    font.weight: Font.Medium
-                    font.letterSpacing: 2.0
-                    color: authRoot.isFailed
-                        ? authRoot.red
+                Image {
+                    id: avatarImg
+                    anchors.fill: parent
+                    source: authRoot.faceIconPath !== "" ? authRoot.faceIconPath : ""
+                    fillMode: Image.PreserveAspectCrop
+                    visible: false
+                    cache: false
+                    asynchronous: true
+                }
+
+                MultiEffect {
+                    source: avatarImg
+                    anchors.fill: avatarImg
+                    maskEnabled: true
+                    maskSource: avatarMask
+                    visible: avatarImg.status === Image.Ready
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 10 * authRoot.sc
+                    color: "transparent"
+                    border.color: authRoot.isFailed
+                        ? Qt.alpha(authRoot.red, 0.55)
                         : (authRoot.isUnlocked
-                            ? authRoot.green
-                            : (authRoot.isAuthenticating ? authRoot.peach : authRoot.text))
-                    text: authRoot.isUnlocked ? "UNLOCKED" : authRoot.statusTextStr.toUpperCase()
-                    Behavior on color { ColorAnimation { duration: 300 } }
+                            ? Qt.alpha(authRoot.green, 0.55)
+                            : (authRoot.isAuthenticating ? Qt.alpha(authRoot.peach, 0.55) : Qt.alpha(authRoot.text, 0.14)))
+                    border.width: Math.max(1, 1 * authRoot.sc)
+                    Behavior on border.color { ColorAnimation { duration: 160 } }
                 }
             }
 
-            Rectangle {
-                id: pinPill
-                Layout.alignment: Qt.AlignLeft
-                width: 280 * authRoot.sc
-                height: 60 * authRoot.sc
-                radius: height / 2 // Perfect pill shape natively!
-                clip: true
+            // Right: Text Details & Input
+            ColumnLayout {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 10 * authRoot.sc
 
-                color: authRoot.isFailed
-                    ? Qt.rgba(authRoot.red.r, authRoot.red.g, authRoot.red.b, 0.15)
-                    : (authRoot.isUnlocked
-                        ? Qt.rgba(authRoot.green.r, authRoot.green.g, authRoot.green.b, 0.2)
-                        : Qt.rgba(authRoot.surface0.r, authRoot.surface0.g, authRoot.surface0.b, 0.5))
-                border.width: Math.max(1, 2 * authRoot.sc)
-                border.color: {
-                    if (authRoot.isFailed) return authRoot.red;
-                    if (authRoot.isUnlocked) return authRoot.green;
-                    if (authRoot.isAuthenticating) return authRoot.peach;
-                    if (inputField.text.length > 0) return authRoot.text;
-                    return Qt.rgba(authRoot.text.r, authRoot.text.g, authRoot.text.b, 0.15);
-                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    spacing: 10 * authRoot.sc
 
-                Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                Behavior on border.color { ColorAnimation { duration: 250; easing.type: Easing.OutExpo } }
+                    Text {
+                        text: authRoot.currentUser
+                        font.family: "SF Compact Display"
+                        font.pixelSize: 22 * authRoot.sc
+                        font.weight: Font.Bold
+                        color: authRoot.text
+                    }
 
-                scale: authRoot.isFailed ? 1.05 : (authRoot.isAuthenticating ? 0.98 : 1.0)
-                Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
+                    Rectangle {
+                        Layout.preferredHeight: 22 * authRoot.sc
+                        Layout.preferredWidth: statusRow.implicitWidth + (14 * authRoot.sc)
+                        radius: 6 * authRoot.sc
+                        color: authRoot.isFailed
+                            ? Qt.alpha(authRoot.red, 0.14)
+                            : (authRoot.isUnlocked
+                                ? Qt.alpha(authRoot.green, 0.16)
+                                : (authRoot.isAuthenticating ? Qt.alpha(authRoot.peach, 0.14) : Qt.alpha(authRoot.mauve, 0.12)))
+                        border.width: Math.max(1, 1 * authRoot.sc)
+                        border.color: authRoot.isFailed
+                            ? Qt.alpha(authRoot.red, 0.35)
+                            : (authRoot.isUnlocked
+                                ? Qt.alpha(authRoot.green, 0.35)
+                                : (authRoot.isAuthenticating ? Qt.alpha(authRoot.peach, 0.35) : Qt.alpha(authRoot.mauve, 0.25)))
+                        Behavior on color { ColorAnimation { duration: 160 } }
+                        Behavior on border.color { ColorAnimation { duration: 160 } }
 
-                transform: Translate { id: shakeTranslate; x: 0 }
+                        RowLayout {
+                            id: statusRow
+                            anchors.centerIn: parent
+                            spacing: 5 * authRoot.sc
 
-                SequentialAnimation {
-                    id: shakeAnim
-                    NumberAnimation { target: shakeTranslate; property: "x"; from: 0; to: -8 * authRoot.sc; duration: 120; easing.type: Easing.InOutSine }
-                    NumberAnimation { target: shakeTranslate; property: "x"; from: -8 * authRoot.sc; to: 8 * authRoot.sc; duration: 120; easing.type: Easing.InOutSine }
-                    NumberAnimation { target: shakeTranslate; property: "x"; from: 8 * authRoot.sc; to: 0; duration: 120; easing.type: Easing.InOutSine }
-                }
+                            Text {
+                                text: authRoot.isFailed ? "󰌾" : (authRoot.isUnlocked ? "󰌿" : (authRoot.isAuthenticating ? "󰌿" : "󰌾"))
+                                font.family: "SF Pro "
+                                font.pixelSize: 11 * authRoot.sc
+                                color: authRoot.isFailed
+                                    ? authRoot.red
+                                    : (authRoot.isUnlocked
+                                        ? authRoot.green
+                                        : (authRoot.isAuthenticating ? authRoot.peach : authRoot.mauve))
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                            }
 
-                Connections {
-                    target: authRoot.lockUI ? authRoot.lockUI : null
-                    function onFailedChanged() {
-                        if (authRoot.lockUI && authRoot.lockUI.failed) shakeAnim.restart();
+                            Text {
+                                font.family: "SF Compact Text"
+                                font.pixelSize: 10 * authRoot.sc
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                                color: authRoot.isFailed
+                                    ? authRoot.red
+                                    : (authRoot.isUnlocked
+                                        ? authRoot.green
+                                        : (authRoot.isAuthenticating ? authRoot.peach : authRoot.mauve))
+                                text: authRoot.isUnlocked ? "UNLOCKED" : authRoot.statusTextStr.toUpperCase()
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                            }
+                        }
                     }
                 }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: authRoot.isUnlocked ? "Welcome back!" : "Enter PIN..."
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 15 * authRoot.sc
-                    font.weight: Font.Medium
-                    color: authRoot.isUnlocked ? authRoot.green : Qt.rgba(authRoot.subtext0.r, authRoot.subtext0.g, authRoot.subtext0.b, 0.45)
-                    visible: (inputField.text.length === 0 && !authRoot.isAuthenticating) || authRoot.isUnlocked
-                }
+                Rectangle {
+                    id: pinPill
+                    Layout.alignment: Qt.AlignLeft
+                    Layout.preferredWidth: 268 * authRoot.sc
+                    Layout.preferredHeight: 44 * authRoot.sc
+                    radius: 8 * authRoot.sc
+                    clip: true
+
+                    color: authRoot.isFailed
+                        ? Qt.alpha(authRoot.red, 0.12)
+                        : (authRoot.isUnlocked
+                            ? Qt.alpha(authRoot.green, 0.14)
+                            : Qt.alpha(authRoot.crust, 0.38))
+                    border.width: Math.max(1, 1 * authRoot.sc)
+                    border.color: {
+                        if (authRoot.isFailed) return Qt.alpha(authRoot.red, 0.55);
+                        if (authRoot.isUnlocked) return Qt.alpha(authRoot.green, 0.55);
+                        if (authRoot.isAuthenticating) return Qt.alpha(authRoot.peach, 0.50);
+                        if (inputField.text.length > 0) return Qt.alpha(authRoot.mauve, 0.40);
+                        return Qt.alpha(authRoot.text, 0.12);
+                    }
+
+                    Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                    transform: Translate { id: shakeTranslate; x: 0 }
+
+                    SequentialAnimation {
+                        id: shakeAnim
+                        NumberAnimation { target: shakeTranslate; property: "x"; from: 0; to: -7 * authRoot.sc; duration: 70; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: shakeTranslate; property: "x"; from: -7 * authRoot.sc; to: 7 * authRoot.sc; duration: 70; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: shakeTranslate; property: "x"; from: 7 * authRoot.sc; to: 0; duration: 70; easing.type: Easing.OutCubic }
+                    }
+
+                    Connections {
+                        target: authRoot.lockUI ? authRoot.lockUI : null
+                        function onFailedChanged() {
+                            if (authRoot.lockUI && authRoot.lockUI.failed) shakeAnim.restart();
+                        }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: authRoot.isUnlocked ? "Welcome back" : "Enter PIN..."
+                        font.family: "SF Compact Text"
+                        font.pixelSize: 13 * authRoot.sc
+                        font.weight: Font.Medium
+                        color: authRoot.isUnlocked ? authRoot.green : Qt.alpha(authRoot.subtext0, 0.55)
+                        visible: (inputField.text.length === 0 && !authRoot.isAuthenticating) || authRoot.isUnlocked
+                    }
 
                 TextInput {
                     id: inputField
@@ -294,6 +344,11 @@ Item {
 
                     Keys.onPressed: (event) => {
                         if (event.key === Qt.Key_Escape) {
+                            if (authRoot.lockUI && authRoot.lockUI.pendingPowerAction !== "") {
+                                authRoot.lockUI.pendingPowerAction = "";
+                                authRoot.lockUI.failed = false;
+                                authRoot.lockUI.statusText = "Locked";
+                            }
                             if (authRoot.screenRoot) authRoot.screenRoot.inputActive = false;
                             text = "";
                             oldText = "";
@@ -344,11 +399,18 @@ Item {
                         }
 
                         if (authRoot.lockUI) {
+                            let pending = authRoot.lockUI.pendingPowerAction || "";
+                            let pendingLabel = pending === "suspend" ? "Confirm Suspend"
+                                : (pending === "hibernate" ? "Confirm Hibernate"
+                                    : (pending === "reboot" ? "Unlock to Reboot"
+                                        : (pending === "poweroff" ? "Unlock to Power Off" : "")));
                             if (text.length > 0) {
                                 authRoot.lockUI.failed = false;
-                                authRoot.lockUI.statusText = "Enter PIN";
+                                authRoot.lockUI.statusText = pendingLabel !== "" ? pendingLabel : "Enter PIN";
                             } else {
-                                if (!authRoot.lockUI.failed) authRoot.lockUI.statusText = "Locked";
+                                if (!authRoot.lockUI.failed) {
+                                    authRoot.lockUI.statusText = pendingLabel !== "" ? pendingLabel : "Locked";
+                                }
                             }
                         }
                     }
@@ -376,8 +438,8 @@ Item {
                             model: passModel
                             delegate: Text {
                                 text: model.isDot ? "•" : model.charStr
-                                font.family: "SF Mono"
-                                font.pixelSize: model.isDot ? (32 * authRoot.sc) : (24 * authRoot.sc)
+                                font.family: "JetBrainsMono"
+                                font.pixelSize: model.isDot ? (24 * authRoot.sc) : (18 * authRoot.sc)
                                 font.weight: Font.Bold
                                 color: authRoot.isFailed ? authRoot.red : (authRoot.isUnlocked ? authRoot.green : (authRoot.isAuthenticating ? authRoot.peach : authRoot.text))
                                 verticalAlignment: Text.AlignVCenter
@@ -395,6 +457,66 @@ Item {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                }
+
+                // Compact keycap hints
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    spacing: 12 * authRoot.sc
+
+                    RowLayout {
+                        spacing: 5 * authRoot.sc
+                        Rectangle {
+                            Layout.preferredWidth: enterKeyText.implicitWidth + (10 * authRoot.sc)
+                            Layout.preferredHeight: 18 * authRoot.sc
+                            radius: 5 * authRoot.sc
+                            color: Qt.alpha(authRoot.crust, 0.40)
+                            border.width: Math.max(1, 1 * authRoot.sc)
+                            border.color: Qt.alpha(authRoot.text, 0.12)
+                            Text {
+                                id: enterKeyText
+                                anchors.centerIn: parent
+                                text: "Enter"
+                                font.family: "JetBrainsMono"
+                                font.pixelSize: 10 * authRoot.sc
+                                color: authRoot.subtext0
+                            }
+                        }
+                        Text {
+                            text: "Unlock"
+                            font.family: "SF Compact Text"
+                            font.pixelSize: 11 * authRoot.sc
+                            color: Qt.alpha(authRoot.subtext0, 0.70)
+                        }
+                    }
+
+                    RowLayout {
+                        spacing: 5 * authRoot.sc
+                        Rectangle {
+                            Layout.preferredWidth: escKeyText.implicitWidth + (10 * authRoot.sc)
+                            Layout.preferredHeight: 18 * authRoot.sc
+                            radius: 5 * authRoot.sc
+                            color: Qt.alpha(authRoot.crust, 0.40)
+                            border.width: Math.max(1, 1 * authRoot.sc)
+                            border.color: Qt.alpha(authRoot.text, 0.12)
+                            Text {
+                                id: escKeyText
+                                anchors.centerIn: parent
+                                text: "Esc"
+                                font.family: "JetBrainsMono"
+                                font.pixelSize: 10 * authRoot.sc
+                                color: authRoot.subtext0
+                            }
+                        }
+                        Text {
+                            text: "Clear / Idle"
+                            font.family: "SF Compact Text"
+                            font.pixelSize: 11 * authRoot.sc
+                            color: Qt.alpha(authRoot.subtext0, 0.70)
                         }
                     }
                 }

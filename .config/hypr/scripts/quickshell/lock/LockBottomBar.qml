@@ -12,6 +12,7 @@ Item {
     property var lockState
 
     MatugenColors { id: _theme }
+    readonly property color base: _theme ? _theme.base : "#0b0f12"
     readonly property color text: _theme ? _theme.text : "#e0e2e8"
     readonly property color overlay2: _theme ? _theme.overlay2 : "#e0e2e8"
     readonly property color surface0: _theme ? _theme.surface0 : "#1c2024"
@@ -39,35 +40,33 @@ Item {
         Rectangle {
             id: cpuPill
             property bool isHovered: cpuMouse.containsMouse
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: cpuLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: cpuLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? (SysData.cpu >= 80 ? barRoot.red : (SysData.cpu >= 50 ? barRoot.peach : barRoot.mauve)) : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(SysData.cpu >= 80 ? barRoot.red : (SysData.cpu >= 50 ? barRoot.peach : barRoot.mauve), 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: cpuLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
+                id: cpuLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
                 Text {
                     text: "󰍛"
                     font.family: "SF Pro "
-                    font.pixelSize: 18 * barRoot.sc
+                    font.pixelSize: 15 * barRoot.sc
                     color: SysData.cpu >= 80 ? barRoot.red : (SysData.cpu >= 50 ? barRoot.peach : (cpuPill.isHovered ? barRoot.mauve : barRoot.overlay2))
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
                     text: (SysData.cpu || 0) + "%"
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * barRoot.sc
-                    font.weight: Font.Black
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 12 * barRoot.sc
+                    font.weight: Font.Bold
                     color: SysData.cpu >= 80 ? barRoot.red : barRoot.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
             }
             MouseArea { id: cpuMouse; anchors.fill: parent; hoverEnabled: true; enabled: !barRoot.isPlayingIntro }
@@ -77,35 +76,33 @@ Item {
         Rectangle {
             id: tempPill
             property bool isHovered: tempMouse.containsMouse
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: tempLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: tempLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? (SysData.temp >= 80 ? barRoot.red : (SysData.temp >= 65 ? barRoot.peach : barRoot.blue)) : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(SysData.temp >= 80 ? barRoot.red : (SysData.temp >= 65 ? barRoot.peach : barRoot.blue), 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: tempLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
+                id: tempLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
                 Text {
                     text: SysData.temp >= 80 ? "󱃂" : ""
                     font.family: "SF Pro "
-                    font.pixelSize: 18 * barRoot.sc
+                    font.pixelSize: 15 * barRoot.sc
                     color: SysData.temp >= 80 ? barRoot.red : (SysData.temp >= 65 ? barRoot.peach : (tempPill.isHovered ? barRoot.blue : barRoot.overlay2))
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
                     text: (SysData.temp || 0) + "°C"
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * barRoot.sc
-                    font.weight: Font.Black
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 12 * barRoot.sc
+                    font.weight: Font.Bold
                     color: SysData.temp >= 80 ? barRoot.red : (SysData.temp >= 65 ? barRoot.peach : barRoot.text)
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
             }
             MouseArea { id: tempMouse; anchors.fill: parent; hoverEnabled: true; enabled: !barRoot.isPlayingIntro }
@@ -115,21 +112,19 @@ Item {
         Rectangle {
             property bool isHovered: batMouse.containsMouse
             visible: barRoot.lockState && !barRoot.lockState.isDesktop
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: batLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: batLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? batLayoutRow.dynamicBatColor : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(batLayoutRow.dynamicBatColor, 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: batLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
+                id: batLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
 
                 property color dynamicBatColor: {
                     if (!barRoot.lockState) return barRoot.green;
@@ -143,9 +138,9 @@ Item {
                 Text {
                     text: (barRoot.lockState && barRoot.lockState.batStatus === "Charging") ? "󰂄" : ((barRoot.lockState && parseInt(barRoot.lockState.batPct) < 20) ? "󰂃" : "󰁹")
                     font.family: "SF Pro "
-                    font.pixelSize: 20 * barRoot.sc
+                    font.pixelSize: 16 * barRoot.sc
                     color: batLayoutRow.dynamicBatColor
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
                     text: {
@@ -162,11 +157,11 @@ Item {
                         }
                         return base;
                     }
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * barRoot.sc
-                    font.weight: Font.Black
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 12 * barRoot.sc
+                    font.weight: Font.Bold
                     color: batLayoutRow.dynamicBatColor
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
             }
             MouseArea { id: batMouse; anchors.fill: parent; hoverEnabled: true; enabled: !barRoot.isPlayingIntro }
@@ -188,23 +183,21 @@ Item {
         // KB Layout Pill
         Rectangle {
             property bool isHovered: kbMouse.containsMouse
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: kbLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2 // Dynamic pill shape
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: kbLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? barRoot.mauve : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(barRoot.mauve, 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: kbLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
-                Text { text: "󰌌"; font.family: "SF Pro "; font.pixelSize: 18 * barRoot.sc; color: parent.parent.isHovered ? barRoot.mauve : barRoot.overlay2; Behavior on color { ColorAnimation { duration: 200 } } }
-                Text { text: barRoot.lockState ? barRoot.lockState.kbLayout : "US"; font.family: "SF Pro Text"; font.pixelSize: 14 * barRoot.sc; font.weight: Font.Black; color: barRoot.text }
+                id: kbLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
+                Text { text: "󰌌"; font.family: "SF Pro "; font.pixelSize: 15 * barRoot.sc; color: parent.parent.isHovered ? barRoot.mauve : barRoot.overlay2; Behavior on color { ColorAnimation { duration: 160 } } }
+                Text { text: barRoot.lockState ? barRoot.lockState.kbLayout : "US"; font.family: "SF Compact Text"; font.pixelSize: 12 * barRoot.sc; font.weight: Font.Bold; color: barRoot.text }
             }
             MouseArea { id: kbMouse; anchors.fill: parent; hoverEnabled: true; enabled: !barRoot.isPlayingIntro }
         }
@@ -213,33 +206,31 @@ Item {
         Rectangle {
             id: netPill
             property bool isHovered: netMouse.containsMouse
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: netLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: netLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? barRoot.blue : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(barRoot.blue, 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: netLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
+                id: netLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
                 Text {
                     text: (barRoot.lockState && barRoot.lockState.ethStatus === "Connected") ? "󰈀" : ((barRoot.lockState && barRoot.lockState.wifiIcon) || "󰤮")
                     font.family: "SF Pro "
-                    font.pixelSize: 18 * barRoot.sc
+                    font.pixelSize: 15 * barRoot.sc
                     color: (barRoot.lockState && (barRoot.lockState.ethStatus === "Connected" || barRoot.lockState.wifiSsid !== "")) ? barRoot.blue : (netPill.isHovered ? barRoot.blue : barRoot.overlay2)
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
                     text: !barRoot.lockState ? "Offline" : (barRoot.lockState.ethStatus === "Connected" ? "Ethernet" : (barRoot.lockState.wifiSsid !== "" ? barRoot.lockState.wifiSsid : (barRoot.lockState.wifiStatus === "enabled" ? "Disconnected" : "Offline")))
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * barRoot.sc
-                    font.weight: Font.Black
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 12 * barRoot.sc
+                    font.weight: Font.Bold
                     color: barRoot.text
                     elide: Text.ElideRight
                     Layout.maximumWidth: 160 * barRoot.sc
@@ -252,33 +243,31 @@ Item {
         Rectangle {
             id: btPill
             property bool isHovered: btMouse.containsMouse
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: btLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: btLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? barRoot.mauve : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(barRoot.mauve, 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: btLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
+                id: btLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
                 Text {
                     text: (barRoot.lockState && barRoot.lockState.btIcon) || "󰂲"
                     font.family: "SF Pro "
-                    font.pixelSize: 18 * barRoot.sc
+                    font.pixelSize: 15 * barRoot.sc
                     color: (barRoot.lockState && barRoot.lockState.btDevice !== "" && barRoot.lockState.btDevice !== "Disconnected" && barRoot.lockState.btDevice !== "Off") ? barRoot.mauve : ((barRoot.lockState && barRoot.lockState.btStatus === "on") ? barRoot.blue : (btPill.isHovered ? barRoot.mauve : barRoot.overlay2))
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
                     text: !barRoot.lockState ? "Bluetooth Off" : ((barRoot.lockState.btDevice !== "" && barRoot.lockState.btDevice !== "Disconnected" && barRoot.lockState.btDevice !== "Off") ? barRoot.lockState.btDevice : (barRoot.lockState.btStatus === "on" ? "Bluetooth On" : "Bluetooth Off"))
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * barRoot.sc
-                    font.weight: Font.Black
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 12 * barRoot.sc
+                    font.weight: Font.Bold
                     color: barRoot.text
                     elide: Text.ElideRight
                     Layout.maximumWidth: 160 * barRoot.sc
@@ -290,35 +279,33 @@ Item {
         // Weather Pill
         Rectangle {
             property bool isHovered: weatherMouse.containsMouse
-            Layout.preferredHeight: 48 * barRoot.sc
-            Layout.preferredWidth: weatherLayoutRow.implicitWidth + (36 * barRoot.sc)
-            radius: height / 2
+            Layout.preferredHeight: 36 * barRoot.sc
+            Layout.preferredWidth: weatherLayoutRow.implicitWidth + (24 * barRoot.sc)
+            radius: 8 * barRoot.sc
 
-            color: isHovered ? Qt.rgba(barRoot.surface1.r, barRoot.surface1.g, barRoot.surface1.b, 0.6) : Qt.rgba(barRoot.surface0.r, barRoot.surface0.g, barRoot.surface0.b, 0.4)
-            border.color: isHovered ? barRoot.blue : Qt.rgba(barRoot.text.r, barRoot.text.g, barRoot.text.b, 0.08)
+            color: isHovered ? Qt.alpha(barRoot.base, 0.88) : Qt.alpha(barRoot.base, 0.80)
+            border.color: isHovered ? Qt.alpha(barRoot.blue, 0.32) : Qt.alpha(barRoot.text, 0.10)
             border.width: Math.max(1, 1 * barRoot.sc)
 
-            scale: isHovered ? 1.05 : 1.0
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-            Behavior on color { ColorAnimation { duration: 200 } }
-            Behavior on border.color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
 
             RowLayout {
-                id: weatherLayoutRow; anchors.centerIn: parent; spacing: 8 * barRoot.sc
+                id: weatherLayoutRow; anchors.centerIn: parent; spacing: 7 * barRoot.sc
                 Text {
                     text: barRoot.lockState ? barRoot.lockState.weatherIcon : ""
                     font.family: "SF Pro "
-                    font.pixelSize: 20 * barRoot.sc
+                    font.pixelSize: 16 * barRoot.sc
                     color: parent.parent.isHovered ? barRoot.blue : barRoot.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
                     text: barRoot.lockState ? barRoot.lockState.weatherTemp : "--°C"
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * barRoot.sc
-                    font.weight: Font.Black
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 12 * barRoot.sc
+                    font.weight: Font.Bold
                     color: barRoot.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
             }
             MouseArea { id: weatherMouse; anchors.fill: parent; hoverEnabled: true; enabled: !barRoot.isPlayingIntro }

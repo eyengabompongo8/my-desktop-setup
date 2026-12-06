@@ -27,6 +27,8 @@ ShellRoot {
         property bool authenticating: false
         property bool unlocked: false
         property string statusText: "Locked"
+        property string pendingPowerAction: ""
+        signal sleepAuthorized()
     }
 
     // Timer to safely decouple PAM execution from the main QML event loop
@@ -46,8 +48,22 @@ ShellRoot {
         onCompleted: (result) => {
             _lockUI.authenticating = false;
             if (result === PamResult.Success) {
-                _lockUI.unlocked = true;
-                _lockUI.statusText = "Unlocked";
+                let pending = _lockUI.pendingPowerAction;
+                if (pending === "suspend" || pending === "hibernate") {
+                    _lockUI.pendingPowerAction = "";
+                    _lockUI.failed = false;
+                    _lockUI.statusText = "Locked";
+                    _lockUI.sleepAuthorized();
+                    pamActionTimer.start();
+                    Quickshell.execDetached([
+                        "systemctl",
+                        pending === "hibernate" ? "hibernate" : "suspend-then-hibernate",
+                        "-i"
+                    ]);
+                } else {
+                    _lockUI.unlocked = true;
+                    _lockUI.statusText = "Unlocked";
+                }
             } else {
                 _lockUI.failed = true;
                 _lockUI.statusText = "Access Denied";
@@ -83,7 +99,7 @@ ShellRoot {
                 property real introState: isPlayingIntro ? 0.0 : 1.0
                 property real desktopFade: 0.0
                 property real bgBlur: 0.0
-                Behavior on introState { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                Behavior on introState { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
                 Keys.onPressed: (event) => {
                     if (screenRoot.isPlayingIntro || _lockUI.unlocked) return;
@@ -114,35 +130,35 @@ ShellRoot {
                 SequentialAnimation {
                     id: unlockSequence
 
-                    PauseAnimation { duration: 180 }
+                    PauseAnimation { duration: 120 }
 
                     ParallelAnimation {
                         NumberAnimation {
                             target: surfaceContent
                             property: "opacity"
                             to: 0.0
-                            duration: 350
+                            duration: 220
                             easing.type: Easing.OutCubic
                         }
                         NumberAnimation {
                             target: surfaceContent
                             property: "scale"
-                            to: 0.95
-                            duration: 350
+                            to: 0.97
+                            duration: 220
                             easing.type: Easing.OutCubic
                         }
                         NumberAnimation {
                             target: screenRoot
                             property: "desktopFade"
                             to: 0.0
-                            duration: 350
-                            easing.type: Easing.InOutCubic
+                            duration: 220
+                            easing.type: Easing.OutCubic
                         }
                         NumberAnimation {
                             target: screenRoot
                             property: "bgBlur"
                             to: 0.0
-                            duration: 350
+                            duration: 220
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -150,7 +166,14 @@ ShellRoot {
                     ScriptAction {
                         script: {
                             if (rootLock.locked) {
+                                let pending = _lockUI.pendingPowerAction;
+                                _lockUI.pendingPowerAction = "";
                                 rootLock.locked = false;
+                                if (pending === "reboot") {
+                                    Quickshell.execDetached(["hyprshutdown", "-t", "Restarting...", "--post-cmd", "reboot"]);
+                                } else if (pending === "poweroff") {
+                                    Quickshell.execDetached(["hyprshutdown", "-t", "Shutting down...", "--post-cmd", "shutdown -P 0"]);
+                                }
                                 Qt.quit();
                             }
                         }
@@ -163,6 +186,11 @@ ShellRoot {
                         if (root.lockUI.unlocked) {
                             unlockSequence.restart();
                         }
+                    }
+                    function onSleepAuthorized() {
+                        screenRoot.inputActive = false;
+                        screenRoot.powerMenuOpen = false;
+                        if (authView) authView.resetInputAndFocus();
                     }
                 }
 
@@ -243,6 +271,7 @@ ShellRoot {
                     LockPowerMenu {
                         sc: screenRoot.sc
                         screenRoot: screenRoot
+                        lockUI: root.lockUI
                         lockSettings: root.lockSettings
                         authView: authView
                     }

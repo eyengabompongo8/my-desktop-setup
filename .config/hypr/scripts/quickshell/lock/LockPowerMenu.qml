@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Io
 import "../"
 
@@ -10,8 +11,24 @@ Item {
 
     property real sc: 1.0
     property var screenRoot
+    property var lockUI
     property var lockSettings
     property var authView
+
+    function requestPowerAction(action, label) {
+        if (pmRoot.screenRoot) {
+            pmRoot.screenRoot.powerMenuOpen = false;
+            pmRoot.screenRoot.inputActive = true;
+        }
+        if (pmRoot.lockUI) {
+            pmRoot.lockUI.pendingPowerAction = action;
+            pmRoot.lockUI.failed = false;
+            pmRoot.lockUI.statusText = label;
+        }
+        if (pmRoot.authView) {
+            pmRoot.authView.resetInputAndFocus();
+        }
+    }
 
     readonly property bool isPasswordHidden: (pmRoot.lockSettings && pmRoot.lockSettings.hidePassword !== undefined) ? Boolean(pmRoot.lockSettings.hidePassword) : true
     readonly property int currentRevealDuration: (pmRoot.lockSettings && pmRoot.lockSettings.revealDuration !== undefined) ? pmRoot.lockSettings.revealDuration : 300
@@ -29,44 +46,46 @@ Item {
     readonly property color peach: _theme ? _theme.peach : "#d2bfe7"
     readonly property color blue: _theme ? _theme.blue : "#99ccfa"
 
-    Process {
-        id: suspendProcess
-        command: ["systemctl", "suspend-then-hibernate"]
-    }
-
-    Process {
-        id: hibernateProcess
-        command: ["systemctl", "hibernate"]
-    }
-
-    Process {
-        id: reloadProcess
-        command: ["hyprshutdown", "-t", "Restarting...", "--post-cmd", "reboot"]
-    }
-
-    Process {
-        id: poweroffProcess
-        command: ["hyprshutdown", "-t", "Shutting down...", "--post-cmd", "shutdown -P 0"]
-    }
-
     Rectangle {
         id: powerMenu
         anchors.bottom: powerBtn.top
         anchors.right: parent.right
-        anchors.bottomMargin: 15 * pmRoot.sc
+        anchors.bottomMargin: 10 * pmRoot.sc
         anchors.rightMargin: 40 * pmRoot.sc
-        width: 280 * pmRoot.sc
+        width: 264 * pmRoot.sc
         height: (pmRoot.screenRoot && pmRoot.screenRoot.powerMenuOpen) ? (menuLayout.implicitHeight + (20 * pmRoot.sc)) : 0
-        radius: 18 * pmRoot.sc
+        radius: 12 * pmRoot.sc
         clip: true
         opacity: (pmRoot.screenRoot && pmRoot.screenRoot.powerMenuOpen) ? 1 : 0
 
-        color: Qt.rgba(pmRoot.surface0.r, pmRoot.surface0.g, pmRoot.surface0.b, 0.95)
-        border.color: Qt.rgba(pmRoot.mauve.r, pmRoot.mauve.g, pmRoot.mauve.b, 0.25)
+        color: Qt.alpha(pmRoot.base, 0.86)
+        border.color: Qt.alpha(pmRoot.text, 0.10)
         border.width: Math.max(1, 1 * pmRoot.sc)
 
-        Behavior on height { NumberAnimation { duration: 350; easing.type: Easing.OutExpo } }
-        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+        // Block clicks on menu padding/headers from falling through to the lock backdrop
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        // Inset top accent hairline
+        Rectangle {
+            height: 1
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.alpha(pmRoot.mauve, 0.60) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         ColumnLayout {
             id: menuLayout
@@ -79,37 +98,39 @@ Item {
             // --- SETTINGS SECTION ---
             Text {
                 text: "SETTINGS"
-                font.family: "SF Pro Text"
-                font.weight: Font.Black
-                font.pixelSize: 12 * pmRoot.sc
-                font.letterSpacing: 1.5
+                font.family: "SF Compact Display"
+                font.weight: Font.Bold
+                font.pixelSize: 11 * pmRoot.sc
+                font.letterSpacing: 1.2
                 color: pmRoot.mauve
-                Layout.leftMargin: 18 * pmRoot.sc; Layout.topMargin: 4 * pmRoot.sc; Layout.bottomMargin: 4 * pmRoot.sc
+                Layout.leftMargin: 16 * pmRoot.sc; Layout.topMargin: 4 * pmRoot.sc; Layout.bottomMargin: 2 * pmRoot.sc
             }
 
             // Hide Password Toggle
             RowLayout {
-                Layout.fillWidth: true; Layout.leftMargin: 18 * pmRoot.sc; Layout.rightMargin: 18 * pmRoot.sc; Layout.topMargin: 4 * pmRoot.sc
+                Layout.fillWidth: true; Layout.leftMargin: 16 * pmRoot.sc; Layout.rightMargin: 16 * pmRoot.sc; Layout.topMargin: 2 * pmRoot.sc
                 Text {
                     text: "Hide password"
-                    font.family: "SF Pro Text"
-                    font.pixelSize: 14 * pmRoot.sc
+                    font.family: "SF Compact Text"
+                    font.pixelSize: 13 * pmRoot.sc
                     font.weight: Font.Medium
                     color: pmRoot.text
                     Layout.fillWidth: true
                 }
 
                 Rectangle {
-                    width: 40 * pmRoot.sc; height: 22 * pmRoot.sc; radius: height / 2
-                    color: pmRoot.isPasswordHidden ? pmRoot.mauve : pmRoot.surface2
-                    Behavior on color { ColorAnimation { duration: 250 } }
+                    Layout.preferredWidth: 36 * pmRoot.sc; Layout.preferredHeight: 20 * pmRoot.sc; radius: 6 * pmRoot.sc
+                    color: pmRoot.isPasswordHidden ? pmRoot.mauve : Qt.alpha(pmRoot.crust, 0.60)
+                    border.width: Math.max(1, 1 * pmRoot.sc)
+                    border.color: pmRoot.isPasswordHidden ? Qt.alpha(pmRoot.mauve, 0.40) : Qt.alpha(pmRoot.text, 0.12)
+                    Behavior on color { ColorAnimation { duration: 160 } }
 
                     Rectangle {
-                        width: height; height: 18 * pmRoot.sc; radius: height / 2
-                        x: pmRoot.isPasswordHidden ? parent.width - width - (2 * pmRoot.sc) : (2 * pmRoot.sc)
+                        width: 14 * pmRoot.sc; height: 14 * pmRoot.sc; radius: 4 * pmRoot.sc
+                        x: pmRoot.isPasswordHidden ? parent.width - width - (3 * pmRoot.sc) : (3 * pmRoot.sc)
                         y: (parent.height - height) / 2
                         color: pmRoot.base
-                        Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -127,63 +148,50 @@ Item {
 
             // Reveal Delay Slider
             ColumnLayout {
-                Layout.fillWidth: true; Layout.leftMargin: 18 * pmRoot.sc; Layout.rightMargin: 18 * pmRoot.sc; Layout.topMargin: 8 * pmRoot.sc; Layout.bottomMargin: 8 * pmRoot.sc; spacing: 8 * pmRoot.sc
-                opacity: pmRoot.isPasswordHidden ? 0.3 : 1.0
-                Behavior on opacity { NumberAnimation { duration: 200 } }
+                Layout.fillWidth: true; Layout.leftMargin: 16 * pmRoot.sc; Layout.rightMargin: 16 * pmRoot.sc; Layout.topMargin: 6 * pmRoot.sc; Layout.bottomMargin: 6 * pmRoot.sc; spacing: 6 * pmRoot.sc
+                opacity: pmRoot.isPasswordHidden ? 0.35 : 1.0
+                Behavior on opacity { NumberAnimation { duration: 160 } }
 
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
                         text: "Reveal delay"
-                        font.family: "SF Pro Text"
-                        font.pixelSize: 14 * pmRoot.sc
+                        font.family: "SF Compact Text"
+                        font.pixelSize: 13 * pmRoot.sc
                         font.weight: Font.Medium
-                        color: pmRoot.blue
+                        color: pmRoot.subtext0
                         Layout.fillWidth: true
                     }
                     Text {
                         text: pmRoot.currentRevealDuration >= 1000 ? (pmRoot.currentRevealDuration / 1000).toFixed(1) + " s" : pmRoot.currentRevealDuration + " ms"
-                        font.family: "SF Pro Text"
-                        font.pixelSize: 13 * pmRoot.sc
+                        font.family: "JetBrainsMono"
+                        font.pixelSize: 12 * pmRoot.sc
                         font.weight: Font.Bold
                         color: pmRoot.peach
                     }
                 }
 
                 Item {
-                    Layout.fillWidth: true; Layout.preferredHeight: 28 * pmRoot.sc
+                    Layout.fillWidth: true; Layout.preferredHeight: 22 * pmRoot.sc
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width; height: 8 * pmRoot.sc; radius: height / 2; color: pmRoot.surface2
+                        width: parent.width; height: 6 * pmRoot.sc; radius: 3 * pmRoot.sc; color: Qt.alpha(pmRoot.crust, 0.60)
                         Rectangle {
                             width: ((pmRoot.currentRevealDuration - 100) / 2900) * parent.width
-                            height: parent.height; radius: height / 2; color: pmRoot.mauve
+                            height: parent.height; radius: 3 * pmRoot.sc; color: pmRoot.mauve
                         }
                     }
 
                     Rectangle {
                         id: sliderThumb
-                        width: 20 * pmRoot.sc
-                        height: width
-                        radius: height / 2
+                        width: 14 * pmRoot.sc
+                        height: 14 * pmRoot.sc
+                        radius: 4 * pmRoot.sc
                         color: pmRoot.peach
-                        border.color: pmRoot.crust; border.width: Math.max(1, 2 * pmRoot.sc)
+                        border.color: pmRoot.base; border.width: Math.max(1, 1 * pmRoot.sc)
                         anchors.verticalCenter: parent.verticalCenter
                         x: Math.max(0, Math.min(((pmRoot.currentRevealDuration - 100) / 2900) * parent.width - (width / 2), parent.width - width))
-
-                        scale: sliderMouse.pressed ? 1.3 : (sliderMouse.containsMouse ? 1.15 : 1.0)
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                    }
-
-                    MultiEffect {
-                        source: sliderThumb
-                        anchors.fill: sliderThumb
-                        shadowEnabled: true
-                        shadowBlur: 0.5
-                        shadowColor: "#000000"
-                        shadowOpacity: 0.4
-                        shadowVerticalOffset: 2 * pmRoot.sc
                     }
 
                     MouseArea {
@@ -214,143 +222,134 @@ Item {
             // Separator
             Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * pmRoot.sc)
-                color: Qt.rgba(pmRoot.mauve.r, pmRoot.mauve.g, pmRoot.mauve.b, 0.2)
-                Layout.leftMargin: 18 * pmRoot.sc; Layout.rightMargin: 18 * pmRoot.sc; Layout.topMargin: 4 * pmRoot.sc; Layout.bottomMargin: 4 * pmRoot.sc
+                color: Qt.alpha(pmRoot.text, 0.08)
+                Layout.leftMargin: 16 * pmRoot.sc; Layout.rightMargin: 16 * pmRoot.sc; Layout.topMargin: 2 * pmRoot.sc; Layout.bottomMargin: 2 * pmRoot.sc
             }
 
             // --- SYSTEM ACTIONS SECTION ---
             Text {
                 text: "SYSTEM"
-                font.family: "SF Pro Text"
-                font.weight: Font.Black
-                font.pixelSize: 12 * pmRoot.sc
-                font.letterSpacing: 1.5
+                font.family: "SF Compact Display"
+                font.weight: Font.Bold
+                font.pixelSize: 11 * pmRoot.sc
+                font.letterSpacing: 1.2
                 color: pmRoot.mauve
-                Layout.leftMargin: 18 * pmRoot.sc; Layout.bottomMargin: 4 * pmRoot.sc
+                Layout.leftMargin: 16 * pmRoot.sc; Layout.bottomMargin: 2 * pmRoot.sc
             }
 
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 48 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; radius: 12 * pmRoot.sc
-                color: ma2.containsMouse ? Qt.rgba(pmRoot.mauve.r, pmRoot.mauve.g, pmRoot.mauve.b, 0.1) : "transparent"
-                scale: ma2.pressed ? 0.95 : (ma2.containsMouse ? 1.02 : 1.0)
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                Layout.fillWidth: true; Layout.preferredHeight: 38 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; radius: 7 * pmRoot.sc
+                color: ma2.containsMouse ? Qt.alpha(pmRoot.mauve, 0.12) : "transparent"
+                border.width: Math.max(1, 1 * pmRoot.sc)
+                border.color: ma2.containsMouse ? Qt.alpha(pmRoot.mauve, 0.25) : "transparent"
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 RowLayout {
-                    anchors.fill: parent; anchors.leftMargin: 16 * pmRoot.sc; anchors.rightMargin: 16 * pmRoot.sc; spacing: 0
-                    Text { text: "󰒲"; font.family: "SF Pro "; font.pixelSize: 18 * pmRoot.sc; color: ma2.containsMouse ? pmRoot.mauve : Qt.rgba(pmRoot.mauve.r, pmRoot.mauve.g, pmRoot.mauve.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    anchors.fill: parent; anchors.leftMargin: 12 * pmRoot.sc; anchors.rightMargin: 12 * pmRoot.sc; spacing: 0
+                    Text { text: "󰒲"; font.family: "SF Pro "; font.pixelSize: 16 * pmRoot.sc; color: ma2.containsMouse ? pmRoot.mauve : pmRoot.subtext0; Behavior on color { ColorAnimation { duration: 150 } } }
                     Item { Layout.fillWidth: true }
-                    Text { text: "Suspend"; font.family: "SF Pro Text"; font.pixelSize: 15 * pmRoot.sc; font.weight: Font.Medium; color: ma2.containsMouse ? pmRoot.mauve : Qt.rgba(pmRoot.mauve.r, pmRoot.mauve.g, pmRoot.mauve.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    Text { text: "Suspend"; font.family: "SF Compact Text"; font.pixelSize: 13 * pmRoot.sc; font.weight: Font.Medium; color: ma2.containsMouse ? pmRoot.mauve : pmRoot.text; Behavior on color { ColorAnimation { duration: 150 } } }
                 }
                 MouseArea {
                     id: ma2; anchors.fill: parent; hoverEnabled: true
-                    onClicked: {
-                        if (pmRoot.screenRoot) pmRoot.screenRoot.powerMenuOpen = false;
-                        suspendProcess.running = true;
-                    }
+                    onClicked: pmRoot.requestPowerAction("suspend", "Confirm Suspend")
                 }
             }
 
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 48 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; radius: 12 * pmRoot.sc
-                color: maHibernate.containsMouse ? Qt.rgba(pmRoot.peach.r, pmRoot.peach.g, pmRoot.peach.b, 0.1) : "transparent"
-                scale: maHibernate.pressed ? 0.95 : (maHibernate.containsMouse ? 1.02 : 1.0)
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                Layout.fillWidth: true; Layout.preferredHeight: 38 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; radius: 7 * pmRoot.sc
+                color: maHibernate.containsMouse ? Qt.alpha(pmRoot.peach, 0.12) : "transparent"
+                border.width: Math.max(1, 1 * pmRoot.sc)
+                border.color: maHibernate.containsMouse ? Qt.alpha(pmRoot.peach, 0.25) : "transparent"
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 RowLayout {
-                    anchors.fill: parent; anchors.leftMargin: 16 * pmRoot.sc; anchors.rightMargin: 16 * pmRoot.sc; spacing: 0
-                    Text { text: ""; font.family: "SF Pro "; font.pixelSize: 18 * pmRoot.sc; color: maHibernate.containsMouse ? pmRoot.peach : Qt.rgba(pmRoot.peach.r, pmRoot.peach.g, pmRoot.peach.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    anchors.fill: parent; anchors.leftMargin: 12 * pmRoot.sc; anchors.rightMargin: 12 * pmRoot.sc; spacing: 0
+                    Text { text: ""; font.family: "SF Pro "; font.pixelSize: 16 * pmRoot.sc; color: maHibernate.containsMouse ? pmRoot.peach : pmRoot.subtext0; Behavior on color { ColorAnimation { duration: 150 } } }
                     Item { Layout.fillWidth: true }
-                    Text { text: "Hibernate"; font.family: "SF Pro Text"; font.pixelSize: 15 * pmRoot.sc; font.weight: Font.Medium; color: maHibernate.containsMouse ? pmRoot.peach : Qt.rgba(pmRoot.peach.r, pmRoot.peach.g, pmRoot.peach.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    Text { text: "Hibernate"; font.family: "SF Compact Text"; font.pixelSize: 13 * pmRoot.sc; font.weight: Font.Medium; color: maHibernate.containsMouse ? pmRoot.peach : pmRoot.text; Behavior on color { ColorAnimation { duration: 150 } } }
                 }
                 MouseArea {
                     id: maHibernate; anchors.fill: parent; hoverEnabled: true
-                    onClicked: {
-                        if (pmRoot.screenRoot) pmRoot.screenRoot.powerMenuOpen = false;
-                        hibernateProcess.running = true;
-                    }
+                    onClicked: pmRoot.requestPowerAction("hibernate", "Confirm Hibernate")
                 }
             }
 
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 48 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; radius: 12 * pmRoot.sc
-                color: ma1.containsMouse ? Qt.rgba(pmRoot.blue.r, pmRoot.blue.g, pmRoot.blue.b, 0.1) : "transparent"
-                scale: ma1.pressed ? 0.95 : (ma1.containsMouse ? 1.02 : 1.0)
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                Layout.fillWidth: true; Layout.preferredHeight: 38 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; radius: 7 * pmRoot.sc
+                color: ma1.containsMouse ? Qt.alpha(pmRoot.blue, 0.12) : "transparent"
+                border.width: Math.max(1, 1 * pmRoot.sc)
+                border.color: ma1.containsMouse ? Qt.alpha(pmRoot.blue, 0.25) : "transparent"
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 RowLayout {
-                    anchors.fill: parent; anchors.leftMargin: 16 * pmRoot.sc; anchors.rightMargin: 16 * pmRoot.sc; spacing: 0
-                    Text { text: "󰜉"; font.family: "SF Pro "; font.pixelSize: 18 * pmRoot.sc; color: ma1.containsMouse ? pmRoot.blue : Qt.rgba(pmRoot.blue.r, pmRoot.blue.g, pmRoot.blue.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    anchors.fill: parent; anchors.leftMargin: 12 * pmRoot.sc; anchors.rightMargin: 12 * pmRoot.sc; spacing: 0
+                    Text { text: "󰜉"; font.family: "SF Pro "; font.pixelSize: 16 * pmRoot.sc; color: ma1.containsMouse ? pmRoot.blue : pmRoot.subtext0; Behavior on color { ColorAnimation { duration: 150 } } }
                     Item { Layout.fillWidth: true }
-                    Text { text: "Reboot"; font.family: "SF Pro Text"; font.pixelSize: 15 * pmRoot.sc; font.weight: Font.Medium; color: ma1.containsMouse ? pmRoot.blue : Qt.rgba(pmRoot.blue.r, pmRoot.blue.g, pmRoot.blue.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    Text { text: "Reboot"; font.family: "SF Compact Text"; font.pixelSize: 13 * pmRoot.sc; font.weight: Font.Medium; color: ma1.containsMouse ? pmRoot.blue : pmRoot.text; Behavior on color { ColorAnimation { duration: 150 } } }
                 }
                 MouseArea {
                     id: ma1; anchors.fill: parent; hoverEnabled: true
-                    onClicked: {
-                        if (pmRoot.screenRoot) pmRoot.screenRoot.powerMenuOpen = false;
-                        reloadProcess.running = true;
-                    }
+                    onClicked: pmRoot.requestPowerAction("reboot", "Unlock to Reboot")
                 }
             }
 
             Rectangle {
-                Layout.fillWidth: true; Layout.preferredHeight: 48 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; Layout.bottomMargin: 8 * pmRoot.sc; radius: 12 * pmRoot.sc
-                color: ma3.containsMouse ? Qt.rgba(pmRoot.red.r, pmRoot.red.g, pmRoot.red.b, 0.1) : "transparent"
-                scale: ma3.pressed ? 0.95 : (ma3.containsMouse ? 1.02 : 1.0)
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                Layout.fillWidth: true; Layout.preferredHeight: 38 * pmRoot.sc; Layout.leftMargin: 10 * pmRoot.sc; Layout.rightMargin: 10 * pmRoot.sc; Layout.bottomMargin: 6 * pmRoot.sc; radius: 7 * pmRoot.sc
+                color: ma3.containsMouse ? Qt.alpha(pmRoot.red, 0.12) : "transparent"
+                border.width: Math.max(1, 1 * pmRoot.sc)
+                border.color: ma3.containsMouse ? Qt.alpha(pmRoot.red, 0.25) : "transparent"
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 RowLayout {
-                    anchors.fill: parent; anchors.leftMargin: 16 * pmRoot.sc; anchors.rightMargin: 16 * pmRoot.sc; spacing: 0
-                    Text { text: "󰐥"; font.family: "SF Pro "; font.pixelSize: 18 * pmRoot.sc; color: ma3.containsMouse ? pmRoot.red : Qt.rgba(pmRoot.red.r, pmRoot.red.g, pmRoot.red.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    anchors.fill: parent; anchors.leftMargin: 12 * pmRoot.sc; anchors.rightMargin: 12 * pmRoot.sc; spacing: 0
+                    Text { text: "󰐥"; font.family: "SF Pro "; font.pixelSize: 16 * pmRoot.sc; color: ma3.containsMouse ? pmRoot.red : pmRoot.subtext0; Behavior on color { ColorAnimation { duration: 150 } } }
                     Item { Layout.fillWidth: true }
-                    Text { text: "Power Off"; font.family: "SF Pro Text"; font.pixelSize: 15 * pmRoot.sc; font.weight: Font.Medium; color: ma3.containsMouse ? pmRoot.red : Qt.rgba(pmRoot.red.r, pmRoot.red.g, pmRoot.red.b, 0.6); Behavior on color { ColorAnimation { duration: 200 } } }
+                    Text { text: "Power Off"; font.family: "SF Compact Text"; font.pixelSize: 13 * pmRoot.sc; font.weight: Font.Medium; color: ma3.containsMouse ? pmRoot.red : pmRoot.text; Behavior on color { ColorAnimation { duration: 150 } } }
                 }
                 MouseArea {
                     id: ma3; anchors.fill: parent; hoverEnabled: true
-                    onClicked: {
-                        if (pmRoot.screenRoot) pmRoot.screenRoot.powerMenuOpen = false;
-                        poweroffProcess.running = true;
-                    }
+                    onClicked: pmRoot.requestPowerAction("poweroff", "Unlock to Power Off")
                 }
             }
         }
     }
 
-    // Enlarged Power Button
+    // Power Button
     Rectangle {
         id: powerBtn
         anchors.bottom: parent.bottom
         anchors.right: parent.right
         anchors.margins: 40 * pmRoot.sc
-        width: 52 * pmRoot.sc
+        width: 40 * pmRoot.sc
         height: width
-        radius: height / 2
+        radius: 8 * pmRoot.sc
 
         color: (pmRoot.screenRoot && pmRoot.screenRoot.powerMenuOpen)
-                ? pmRoot.surface2
-                : (powerBtnMa.containsMouse ? Qt.rgba(pmRoot.surface1.r, pmRoot.surface1.g, pmRoot.surface1.b, 0.8) : Qt.rgba(pmRoot.surface0.r, pmRoot.surface0.g, pmRoot.surface0.b, 0.4))
-        border.color: (pmRoot.screenRoot && pmRoot.screenRoot.powerMenuOpen) ? pmRoot.text : Qt.rgba(pmRoot.text.r, pmRoot.text.g, pmRoot.text.b, 0.15)
+            ? Qt.alpha(pmRoot.base, 0.90)
+            : (powerBtnMa.containsMouse ? Qt.alpha(pmRoot.base, 0.88) : Qt.alpha(pmRoot.base, 0.80))
+        border.color: (pmRoot.screenRoot && pmRoot.screenRoot.powerMenuOpen)
+            ? Qt.alpha(pmRoot.red, 0.35)
+            : (powerBtnMa.containsMouse ? Qt.alpha(pmRoot.text, 0.22) : Qt.alpha(pmRoot.text, 0.10))
         border.width: Math.max(1, 1 * pmRoot.sc)
 
         opacity: pmRoot.screenRoot ? pmRoot.screenRoot.introState : 1.0
         transform: Translate { y: (20 * pmRoot.sc) * (1.0 - (pmRoot.screenRoot ? pmRoot.screenRoot.introState : 1.0)) }
 
-        scale: powerBtnMa.pressed ? 0.9 : (powerBtnMa.containsMouse ? 1.08 : 1.0)
-
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on border.color { ColorAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
 
         Text {
             anchors.centerIn: parent
             text: "󰐥"
             font.family: "SF Pro "
-            font.pixelSize: 22 * pmRoot.sc
+            font.pixelSize: 18 * pmRoot.sc
             color: (pmRoot.screenRoot && pmRoot.screenRoot.powerMenuOpen) ? pmRoot.red : (powerBtnMa.containsMouse ? pmRoot.text : pmRoot.subtext0)
-            Behavior on color { ColorAnimation { duration: 200 } }
+            Behavior on color { ColorAnimation { duration: 160 } }
         }
 
         MouseArea {

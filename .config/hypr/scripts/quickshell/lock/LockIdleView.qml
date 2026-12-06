@@ -19,6 +19,7 @@ Item {
 
     MatugenColors { id: _theme }
     readonly property color base: _theme ? _theme.base : "#0b0f12"
+    readonly property color crust: _theme ? _theme.crust : "#101418"
     readonly property color text: _theme ? _theme.text : "#e0e2e8"
     readonly property color subtext0: _theme ? _theme.subtext0 : "#c2c7ce"
     readonly property color overlay2: _theme ? _theme.overlay2 : "#e0e2e8"
@@ -35,12 +36,12 @@ Item {
         spacing: -10 * idleRoot.sc
 
         opacity: idleRoot.inputActive ? 0.0 : 1.0
-        scale: idleRoot.inputActive ? 0.9 : 1.0
+        scale: idleRoot.inputActive ? 0.96 : 1.0
         visible: opacity > 0.01
 
-        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
-        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutBack } }
+        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
@@ -52,7 +53,7 @@ Item {
                 font.pixelSize: 140 * idleRoot.sc
                 font.weight: Font.Bold
                 color: Qt.rgba(idleRoot.text.r, idleRoot.text.g, idleRoot.text.b, 0.8)
-                Behavior on color { ColorAnimation { duration: 300 } }
+                Behavior on color { ColorAnimation { duration: 180 } }
             }
             Text {
                 text: ":"
@@ -61,7 +62,7 @@ Item {
                 font.weight: Font.Bold
                 opacity: 0.5
                 color: Qt.rgba(idleRoot.text.r, idleRoot.text.g, idleRoot.text.b, 0.8)
-                Behavior on color { ColorAnimation { duration: 300 } }
+                Behavior on color { ColorAnimation { duration: 180 } }
             }
             Text {
                 id: clockMinutes
@@ -69,7 +70,7 @@ Item {
                 font.pixelSize: 140 * idleRoot.sc
                 font.weight: Font.Bold
                 color: Qt.rgba(idleRoot.text.r, idleRoot.text.g, idleRoot.text.b, 0.8)
-                Behavior on color { ColorAnimation { duration: 300 } }
+                Behavior on color { ColorAnimation { duration: 180 } }
             }
         }
 
@@ -97,26 +98,43 @@ Item {
     Rectangle {
         id: lockAudioPlayer
         anchors.top: clockModule.bottom
-        anchors.topMargin: 56 * idleRoot.sc
+        anchors.topMargin: 44 * idleRoot.sc
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 460 * idleRoot.sc
-        height: 84 * idleRoot.sc
-        radius: 20 * idleRoot.sc
+        width: 440 * idleRoot.sc
+        height: 76 * idleRoot.sc
+        radius: 12 * idleRoot.sc
         clip: true
 
         property bool isHovered: mediaMouseArea.containsMouse
         visible: opacity > 0.01
         opacity: (idleRoot.isMediaActive && !idleRoot.inputActive) ? idleRoot.introState : 0.0
-        scale: (idleRoot.isMediaActive && !idleRoot.inputActive) ? (isHovered ? 1.02 : 1.0) : 0.92
+        scale: (idleRoot.isMediaActive && !idleRoot.inputActive) ? 1.0 : 0.96
 
-        color: isHovered ? Qt.rgba(idleRoot.surface1.r, idleRoot.surface1.g, idleRoot.surface1.b, 0.65) : Qt.rgba(idleRoot.surface0.r, idleRoot.surface0.g, idleRoot.surface0.b, 0.5)
-        border.color: isHovered ? Qt.rgba(idleRoot.mauve.r, idleRoot.mauve.g, idleRoot.mauve.b, 0.35) : Qt.rgba(idleRoot.text.r, idleRoot.text.g, idleRoot.text.b, 0.08)
+        color: isHovered ? Qt.alpha(idleRoot.base, 0.86) : Qt.alpha(idleRoot.base, 0.80)
+        border.color: isHovered ? Qt.alpha(idleRoot.mauve, 0.30) : Qt.alpha(idleRoot.text, 0.10)
         border.width: Math.max(1, 1 * idleRoot.sc)
 
-        Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on border.color { ColorAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+        // Inset top accent hairline
+        Rectangle {
+            height: 1
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.alpha(idleRoot.mauve, 0.65) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         MouseArea {
             id: mediaMouseArea
@@ -134,32 +152,32 @@ Item {
 
             // Cover Art / Music Icon
             Item {
-                Layout.preferredWidth: 64 * idleRoot.sc
-                Layout.preferredHeight: 64 * idleRoot.sc
+                Layout.preferredWidth: 56 * idleRoot.sc
+                Layout.preferredHeight: 56 * idleRoot.sc
 
                 Rectangle {
                     id: lockArtMask
                     anchors.fill: parent
-                    radius: 12 * idleRoot.sc
+                    radius: 8 * idleRoot.sc
                     visible: false
                     layer.enabled: true
                 }
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 12 * idleRoot.sc
-                    color: idleRoot.surface1
+                    radius: 8 * idleRoot.sc
+                    color: Qt.alpha(idleRoot.crust, 0.55)
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 12 * idleRoot.sc
-                        color: Qt.rgba(idleRoot.mauve.r, idleRoot.mauve.g, idleRoot.mauve.b, 0.15)
+                        radius: 8 * idleRoot.sc
+                        color: Qt.alpha(idleRoot.mauve, 0.14)
                         visible: !lockArtImg.visible || lockArtImg.status !== Image.Ready
                         Text {
                             anchors.centerIn: parent
                             text: "󰎆"
                             font.family: "SF Pro "
-                            font.pixelSize: 26 * idleRoot.sc
+                            font.pixelSize: 24 * idleRoot.sc
                             color: idleRoot.mauve
                         }
                     }
@@ -184,10 +202,10 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 12 * idleRoot.sc
+                    radius: 8 * idleRoot.sc
                     color: "transparent"
-                    border.width: idleRoot.musicData.status === "Playing" ? Math.max(1, 1 * idleRoot.sc) : 0
-                    border.color: idleRoot.mauve
+                    border.width: Math.max(1, 1 * idleRoot.sc)
+                    border.color: idleRoot.musicData.status === "Playing" ? Qt.alpha(idleRoot.mauve, 0.45) : Qt.alpha(idleRoot.text, 0.08)
                 }
             }
 
@@ -200,7 +218,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: idleRoot.musicData.title || "No Media"
-                    font.family: "SF Pro Display"
+                    font.family: "SF Compact Display"
                     font.pixelSize: 14 * idleRoot.sc
                     font.weight: Font.Bold
                     color: idleRoot.text
@@ -211,7 +229,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: idleRoot.musicData.artist || idleRoot.musicData.playerName || "Player"
-                    font.family: "SF Pro Text"
+                    font.family: "SF Compact Text"
                     font.pixelSize: 12 * idleRoot.sc
                     font.weight: Font.Medium
                     color: idleRoot.subtext0
@@ -222,26 +240,27 @@ Item {
                 // Progress Bar & Position
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
                     spacing: 8 * idleRoot.sc
 
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 4 * idleRoot.sc
                         radius: height / 2
-                        color: Qt.rgba(idleRoot.surface2.r, idleRoot.surface2.g, idleRoot.surface2.b, 0.6)
+                        color: Qt.alpha(idleRoot.crust, 0.60)
 
                         Rectangle {
                             width: Math.max(0, Math.min(parent.width, (parent.width * (parseFloat(idleRoot.musicData.percent) || 0)) / 100))
                             height: parent.height
                             radius: height / 2
                             color: idleRoot.mauve
-                            Behavior on width { NumberAnimation { duration: 200 } }
+                            Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         }
                     }
 
                     Text {
                         text: idleRoot.musicData.positionStr || (idleRoot.musicData.timeStr ? idleRoot.musicData.timeStr.split(" / ")[0] : "00:00")
-                        font.family: "SF Pro Text"
+                        font.family: "JetBrainsMono"
                         font.pixelSize: 10 * idleRoot.sc
                         font.weight: Font.Medium
                         color: idleRoot.overlay2
@@ -256,19 +275,20 @@ Item {
 
                 // Previous
                 Rectangle {
-                    Layout.preferredWidth: 32 * idleRoot.sc
-                    Layout.preferredHeight: 32 * idleRoot.sc
-                    radius: height / 2
-                    color: prevMa.containsMouse ? Qt.rgba(idleRoot.surface1.r, idleRoot.surface1.g, idleRoot.surface1.b, 0.8) : "transparent"
-                    scale: prevMa.pressed ? 0.9 : (prevMa.containsMouse ? 1.1 : 1.0)
+                    Layout.preferredWidth: 30 * idleRoot.sc
+                    Layout.preferredHeight: 30 * idleRoot.sc
+                    radius: 7 * idleRoot.sc
+                    color: prevMa.containsMouse ? Qt.alpha(idleRoot.text, 0.08) : "transparent"
+                    border.width: Math.max(1, 1 * idleRoot.sc)
+                    border.color: prevMa.containsMouse ? Qt.alpha(idleRoot.text, 0.12) : "transparent"
                     Behavior on color { ColorAnimation { duration: 150 } }
-                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
                     Text {
                         anchors.centerIn: parent
                         text: "󰒮"
                         font.family: "SF Pro "
-                        font.pixelSize: 18 * idleRoot.sc
+                        font.pixelSize: 17 * idleRoot.sc
                         color: prevMa.containsMouse ? idleRoot.text : idleRoot.subtext0
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
@@ -286,22 +306,24 @@ Item {
 
                 // Play / Pause
                 Rectangle {
-                    Layout.preferredWidth: 38 * idleRoot.sc
-                    Layout.preferredHeight: 38 * idleRoot.sc
-                    radius: height / 2
-                    color: idleRoot.mauve
-                    scale: playMa.pressed ? 0.9 : (playMa.containsMouse ? 1.1 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                    Layout.preferredWidth: 34 * idleRoot.sc
+                    Layout.preferredHeight: 34 * idleRoot.sc
+                    radius: 7 * idleRoot.sc
+                    color: playMa.containsMouse ? Qt.alpha(idleRoot.mauve, 0.28) : Qt.alpha(idleRoot.mauve, 0.16)
+                    border.width: Math.max(1, 1 * idleRoot.sc)
+                    border.color: Qt.alpha(idleRoot.mauve, playMa.containsMouse ? 0.45 : 0.25)
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
                     Text {
                         anchors.centerIn: parent
                         anchors.horizontalCenterOffset: idleRoot.musicData.status === "Playing" ? 0 : Math.max(1, 1.5 * idleRoot.sc)
                         text: idleRoot.musicData.status === "Playing" ? "󰏤" : "󰐊"
                         font.family: "SF Pro "
-                        font.pixelSize: 20 * idleRoot.sc
+                        font.pixelSize: 18 * idleRoot.sc
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        color: idleRoot.base
+                        color: idleRoot.mauve
                     }
                     MouseArea {
                         id: playMa
@@ -317,19 +339,20 @@ Item {
 
                 // Next
                 Rectangle {
-                    Layout.preferredWidth: 32 * idleRoot.sc
-                    Layout.preferredHeight: 32 * idleRoot.sc
-                    radius: height / 2
-                    color: nextMa.containsMouse ? Qt.rgba(idleRoot.surface1.r, idleRoot.surface1.g, idleRoot.surface1.b, 0.8) : "transparent"
-                    scale: nextMa.pressed ? 0.9 : (nextMa.containsMouse ? 1.1 : 1.0)
+                    Layout.preferredWidth: 30 * idleRoot.sc
+                    Layout.preferredHeight: 30 * idleRoot.sc
+                    radius: 7 * idleRoot.sc
+                    color: nextMa.containsMouse ? Qt.alpha(idleRoot.text, 0.08) : "transparent"
+                    border.width: Math.max(1, 1 * idleRoot.sc)
+                    border.color: nextMa.containsMouse ? Qt.alpha(idleRoot.text, 0.12) : "transparent"
                     Behavior on color { ColorAnimation { duration: 150 } }
-                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
                     Text {
                         anchors.centerIn: parent
                         text: "󰒭"
                         font.family: "SF Pro "
-                        font.pixelSize: 18 * idleRoot.sc
+                        font.pixelSize: 17 * idleRoot.sc
                         color: nextMa.containsMouse ? idleRoot.text : idleRoot.subtext0
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
