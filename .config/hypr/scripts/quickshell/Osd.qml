@@ -101,6 +101,7 @@ Variants {
 
             OsdPill {
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: osdWindow.s(10)
                 anchors.horizontalCenter: parent.horizontalCenter
                 controller: controller
                 scaler: scaler
