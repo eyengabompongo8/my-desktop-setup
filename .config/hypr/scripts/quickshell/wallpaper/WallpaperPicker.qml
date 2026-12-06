@@ -551,8 +551,8 @@ Item {
 
     readonly property real itemWidth: window.s(400)
     readonly property real itemHeight: window.s(420)
-    readonly property real borderWidth: Math.max(1, window.s(1))
-    readonly property real itemRadius: window.s(16)
+    readonly property real borderWidth: 1
+    readonly property real itemRadius: window.s(12)
     readonly property real spacing: window.s(10)
     readonly property real skewFactor: -0.35
 
@@ -867,18 +867,18 @@ Item {
 
     Shortcut { 
         sequence: "Left"; 
-        enabled: !window.isScrollingBlocked && !window.isApplying
+        enabled: window.visible && !window.isScrollingBlocked && !window.isApplying
         onActivated: window.stepToNextValidIndex(-1) 
     }
     Shortcut { 
         sequence: "Right"; 
-        enabled: !window.isScrollingBlocked && !window.isApplying
+        enabled: window.visible && !window.isScrollingBlocked && !window.isApplying
         onActivated: window.stepToNextValidIndex(1) 
     }
     
     Shortcut { 
         sequence: "Return"
-        enabled: !searchInput.activeFocus && !window.isScrollingBlocked && !window.isApplying
+        enabled: window.visible && !searchInput.activeFocus && !window.isScrollingBlocked && !window.isApplying
         onActivated: { 
             let targetModel = window.getModelForFilter(window.currentFilter);
             if (view.currentIndex >= 0 && view.currentIndex < targetModel.count) {
@@ -891,9 +891,21 @@ Item {
         } 
     }
     
-    Shortcut { sequence: "Escape"; enabled: !window.isApplying; onActivated: { if (window.currentFilter === "Search") { window.currentFilter = "All"; } } }
-    Shortcut { sequence: "Tab"; enabled: !window.isApplying; onActivated: window.cycleFilter(1) }
-    Shortcut { sequence: "Backtab"; enabled: !window.isApplying; onActivated: window.cycleFilter(-1) }
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.visible && !window.isApplying
+        onActivated: {
+            if (window.currentFilter === "Search") {
+                window.currentFilter = "All";
+            } else if (window.isMonitorSelectorOpen) {
+                window.isMonitorSelectorOpen = false;
+            } else {
+                Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+            }
+        }
+    }
+    Shortcut { sequence: "Tab"; enabled: window.visible && !window.isApplying; onActivated: window.cycleFilter(1) }
+    Shortcut { sequence: "Backtab"; enabled: window.visible && !window.isApplying; onActivated: window.cycleFilter(-1) }
 
     ListModel { id: localProxyModel }
     ListModel { id: searchProxyModel }
@@ -1023,10 +1035,10 @@ Item {
         anchors.fill: parent
         
         opacity: window.isReady ? 1.0 : 0.0
-        anchors.margins: window.isReady ? 0 : window.s(40)
+        anchors.margins: window.isReady ? 0 : window.s(24)
         
-        Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.OutQuart } }
-        Behavior on anchors.margins { NumberAnimation { duration: 700; easing.type: Easing.OutExpo } }
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on anchors.margins { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
         spacing: 0
         orientation: ListView.Horizontal
@@ -1039,7 +1051,7 @@ Item {
         preferredHighlightBegin: (width / 2) - ((window.itemWidth * 1.5 + window.spacing) / 2)
         preferredHighlightEnd: (width / 2) + ((window.itemWidth * 1.5 + window.spacing) / 2)
         
-        highlightMoveDuration: window.initialFocusSet ? 500 : 0
+        highlightMoveDuration: window.initialFocusSet ? 220 : 0
         focus: true
         
         onCurrentIndexChanged: {
@@ -1063,13 +1075,13 @@ Item {
         add: Transition {
             enabled: window.allowAddAnimation
             ParallelAnimation {
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 400; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; from: 0.5; to: 1; duration: 400; easing.type: Easing.OutBack }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: 0.92; to: 1; duration: 200; easing.type: Easing.OutCubic }
             }
         }
         addDisplaced: Transition {
             enabled: window.allowAddAnimation
-            NumberAnimation { property: "x"; duration: 400; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "x"; duration: 200; easing.type: Easing.OutCubic }
         }
 
         header: Item { width: Math.max(0, (view.width / 2) - ((window.itemWidth * 1.5) / 2)) }
@@ -1157,10 +1169,10 @@ Item {
 
             z: isVisuallyEnlarged ? 10 : 1
             
-            Behavior on scale { enabled: window.initialFocusSet; NumberAnimation { duration: 500; easing.type: Easing.InOutQuad } }
-            Behavior on width { enabled: window.initialFocusSet; NumberAnimation { duration: 500; easing.type: Easing.InOutQuad } }
-            Behavior on height { enabled: window.initialFocusSet; NumberAnimation { duration: 500; easing.type: Easing.InOutQuad } }
-            Behavior on opacity { enabled: window.initialFocusSet; NumberAnimation { duration: 500; easing.type: Easing.InOutQuad } }
+            Behavior on scale { enabled: window.initialFocusSet; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on width { enabled: window.initialFocusSet; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on height { enabled: window.initialFocusSet; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity { enabled: window.initialFocusSet; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             Item {
                 anchors.centerIn: parent
@@ -1272,7 +1284,9 @@ Item {
                         width: window.s(32)
                         height: window.s(32)
                         radius: window.s(6)
-                        color: Qt.rgba(_theme.base.r, _theme.base.g, _theme.base.b, 0.6)
+                        color: Qt.alpha(_theme.crust, 0.72)
+                        border.color: Qt.alpha(_theme.text, 0.14)
+                        border.width: 1
                         transform: Matrix4x4 {
                             property real s: -window.skewFactor
                             matrix: Qt.matrix4x4(1, s, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -1306,51 +1320,67 @@ Item {
         id: filterBarBackground
         anchors.top: parent.top
         
-        anchors.topMargin: window.isReady ? window.s(40) : window.s(-100)
+        anchors.topMargin: window.isReady ? window.s(36) : window.s(-80)
         opacity: window.isReady ? 1.0 : 0.0
-        Behavior on anchors.topMargin { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
-        Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+        Behavior on anchors.topMargin { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
         anchors.horizontalCenter: parent.horizontalCenter
         z: 20
-        height: window.s(56)
-        width: filterRow.width + window.s(24)
-        radius: window.s(14)
+        height: window.s(54)
+        width: filterRow.width + window.s(20)
+        radius: window.s(12)
         
-        color: Qt.rgba(_theme.mantle.r, _theme.mantle.g, _theme.mantle.b, 0.90)
-        border.color: _theme.surface2
+        color: Qt.alpha(_theme.base, 0.84)
+        border.color: Qt.alpha(_theme.text, 0.10)
         border.width: 1
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.alpha(_theme.primary, 0.65) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         Row {
             id: filterRow
             anchors.centerIn: parent
-            spacing: window.s(12)
+            spacing: window.s(8)
 
             Rectangle {
                 id: notifDrawer
-                height: window.s(44)
-                property real paddingLeft: window.showSpinner ? window.s(40) : window.s(16)
-                property real targetWidth: window.showNotification ? Math.min(notifTextDrawer.implicitWidth + paddingLeft + window.s(20), window.s(300)) : 0
+                height: window.s(38)
+                property real paddingLeft: window.showSpinner ? window.s(36) : window.s(14)
+                property real targetWidth: window.showNotification ? Math.min(notifTextDrawer.implicitWidth + paddingLeft + window.s(16), window.s(280)) : 0
                 width: targetWidth
                 visible: width > 0.1
-                radius: window.s(10)
+                radius: window.s(8)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 
-                color: window.showNotification ? _theme.surface2 : "transparent"
-                border.color: window.showNotification ? _theme.surface1 : "transparent"
+                color: window.showNotification ? Qt.alpha(_theme.crust, 0.55) : "transparent"
+                border.color: window.showNotification ? Qt.alpha(_theme.text, 0.08) : "transparent"
                 border.width: 1
 
                 Behavior on width { 
-                    NumberAnimation { duration: 600; easing.type: Easing.OutBack; easing.overshoot: 0.5 } 
+                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic } 
                 }
-                Behavior on color { ColorAnimation { duration: 400 } }
-                Behavior on border.color { ColorAnimation { duration: 400 } }
+                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on border.color { ColorAnimation { duration: 160 } }
 
                 Item {
                     visible: window.showSpinner
-                    width: window.s(44)
-                    height: window.s(44)
+                    width: window.s(36)
+                    height: window.s(38)
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
 
@@ -1389,21 +1419,21 @@ Item {
                 Text {
                     id: notifTextDrawer
                     anchors.left: parent.left
-                    anchors.leftMargin: window.showSpinner ? window.s(40) : window.s(16)
+                    anchors.leftMargin: window.showSpinner ? window.s(36) : window.s(14)
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, window.s(300) - anchors.leftMargin - window.s(16))
+                    width: Math.min(implicitWidth, window.s(280) - anchors.leftMargin - window.s(14))
                     text: window.currentNotification
                     
                     color: _theme.text
-                    font.family: "SF Pro Text"
-                    font.pixelSize: window.s(14)
-                    font.bold: true
+                    font.family: "SF Compact Text"
+                    font.pixelSize: window.s(13)
+                    font.weight: Font.Medium
                     elide: Text.ElideRight
 
-                    opacity: window.showNotification ? 0.9 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutQuad } }
+                    opacity: window.showNotification ? 0.92 : 0.0
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     Behavior on anchors.leftMargin { 
-                        NumberAnimation { duration: 600; easing.type: Easing.OutBack; easing.overshoot: 0.5 } 
+                        NumberAnimation { duration: 180; easing.type: Easing.OutCubic } 
                     }
                 }
             }
@@ -1411,27 +1441,27 @@ Item {
             Rectangle {
                 id: monitorDrawer
                 visible: monitorModel.count > 1
-                height: window.s(44)
+                height: window.s(38)
                 
-                property real expandedWidth: window.s(44) + monitorListRow.width + window.s(8)
-                width: visible ? (window.isMonitorSelectorOpen ? expandedWidth : window.s(44)) : 0
+                property real expandedWidth: window.s(38) + monitorListRow.width + window.s(8)
+                width: visible ? (window.isMonitorSelectorOpen ? expandedWidth : window.s(38)) : 0
                 
-                radius: window.s(10)
+                radius: window.s(8)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 
-                color: window.isMonitorSelectorOpen ? _theme.surface2 : "transparent"
-                border.color: window.isMonitorSelectorOpen ? _theme.text : _theme.surface1
-                border.width: window.isMonitorSelectorOpen ? window.s(2) : 1
+                color: window.isMonitorSelectorOpen ? Qt.alpha(_theme.crust, 0.55) : (monitorIconMouse.containsMouse ? Qt.alpha(_theme.text, 0.06) : "transparent")
+                border.color: window.isMonitorSelectorOpen ? Qt.alpha(_theme.primary, 0.30) : "transparent"
+                border.width: 1
                 
-                Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutBack; easing.overshoot: 0.5 } }
-                Behavior on color { ColorAnimation { duration: 400 } }
-                Behavior on border.color { ColorAnimation { duration: 400 } }
+                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on border.color { ColorAnimation { duration: 160 } }
 
                 MouseArea {
                     id: monitorIconMouse
-                    width: window.s(44)
-                    height: window.s(44)
+                    width: window.s(38)
+                    height: window.s(38)
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     hoverEnabled: true
@@ -1491,22 +1521,22 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: window.s(6)
-                                color: model.selected ? _theme.text : _theme.surface1
-                                border.color: model.selected ? _theme.text : _theme.surface2
+                                color: model.selected ? Qt.alpha(_theme.primary, 0.22) : Qt.alpha(_theme.crust, 0.45)
+                                border.color: model.selected ? Qt.alpha(_theme.primary, 0.45) : Qt.alpha(_theme.text, 0.08)
                                 border.width: 1
                                 
-                                Behavior on color { ColorAnimation { duration: 250 } }
-                                Behavior on border.color { ColorAnimation { duration: 250 } }
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                                Behavior on border.color { ColorAnimation { duration: 160 } }
                                 
                                 Text {
                                     id: monitorText
                                     text: model.name
                                     anchors.centerIn: parent
-                                    color: model.selected ? _theme.base : _theme.text
-                                    font.family: "SF Pro Text"
+                                    color: model.selected ? _theme.text : Qt.alpha(_theme.text, 0.65)
+                                    font.family: "SF Compact Text"
                                     font.pixelSize: window.s(12)
-                                    font.bold: model.selected
-                                    Behavior on color { ColorAnimation { duration: 250 } }
+                                    font.weight: model.selected ? Font.DemiBold : Font.Normal
+                                    Behavior on color { ColorAnimation { duration: 160 } }
                                 }
                             }
 
@@ -1545,28 +1575,31 @@ Item {
                     
                     Rectangle {
                         anchors.fill: parent
-                        radius: window.s(10)
+                        radius: window.s(8)
                         color: modelData.hex === "" 
-                                ? (window.currentFilter === modelData.name ? _theme.surface2 : "transparent") 
+                                ? (window.currentFilter === modelData.name ? Qt.alpha(_theme.primary, 0.20) : (filterMouse.containsMouse ? Qt.alpha(_theme.text, 0.06) : "transparent")) 
                                 : modelData.hex
                         
-                        border.color: window.currentFilter === modelData.name ? _theme.text : _theme.surface1
-                        border.width: window.currentFilter === modelData.name ? window.s(2) : 1
-                        scale: window.currentFilter === modelData.name ? 1.15 : (filterMouse.containsMouse ? 1.08 : 1.0)
+                        border.color: modelData.hex === ""
+                                ? (window.currentFilter === modelData.name ? Qt.alpha(_theme.primary, 0.35) : "transparent")
+                                : (window.currentFilter === modelData.name ? Qt.alpha(_theme.text, 0.85) : Qt.alpha(_theme.text, 0.14))
+                        border.width: 1
+                        scale: window.currentFilter === modelData.name ? 1.06 : (filterMouse.containsMouse ? 1.03 : 1.0)
                         
-                        Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
-                        Behavior on border.color { ColorAnimation { duration: 300 } }
+                        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 160 } }
+                        Behavior on border.color { ColorAnimation { duration: 160 } }
 
                         Text {
                             id: filterText
                             visible: modelData.hex === "" && modelData.name !== "Video" && modelData.name !== "All"
                             text: modelData.label
                             anchors.centerIn: parent
-                            color: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
-                            font.family: "SF Pro Text"
-                            font.pixelSize: window.s(14)
-                            font.bold: window.currentFilter === modelData.name
-                            Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutQuart } }
+                            color: window.currentFilter === modelData.name ? _theme.text : Qt.alpha(_theme.text, 0.7)
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(13)
+                            font.weight: window.currentFilter === modelData.name ? Font.DemiBold : Font.Medium
+                            Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         }
 
                         Canvas {
@@ -1629,17 +1662,18 @@ Item {
             Rectangle {
                 id: searchControlBtn
                 visible: window.currentFilter === "Search" && window.hasSearched
-                width: visible ? window.s(44) : 0
-                height: window.s(44)
-                radius: window.s(10)
+                width: visible ? window.s(38) : 0
+                height: window.s(38)
+                radius: window.s(8)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: window.isSearchPaused ? _theme.surface2 : "transparent"
-                border.color: window.isSearchPaused ? _theme.text : _theme.surface1
-                border.width: window.isSearchPaused ? window.s(2) : 1
+                color: window.isSearchPaused ? Qt.alpha(_theme.primary, 0.20) : (scMouse.containsMouse ? Qt.alpha(_theme.text, 0.06) : "transparent")
+                border.color: window.isSearchPaused ? Qt.alpha(_theme.primary, 0.35) : "transparent"
+                border.width: 1
                 
-                Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutBack; easing.overshoot: 0.5 } }
-                Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutQuart } }
+                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on border.color { ColorAnimation { duration: 160 } }
                 
                 MouseArea {
                     id: scMouse
@@ -1682,19 +1716,19 @@ Item {
 
             Rectangle {
                 id: searchBox
-                height: window.s(44)
-                width: window.currentFilter === "Search" ? window.s(360) : window.s(44)
-                radius: window.s(10)
+                height: window.s(38)
+                width: window.currentFilter === "Search" ? window.s(340) : window.s(38)
+                radius: window.s(8)
                 clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 
-                color: window.currentFilter === "Search" ? Qt.rgba(_theme.surface2.r, _theme.surface2.g, _theme.surface2.b, 0.8) : "transparent"
-                border.color: window.currentFilter === "Search" ? _theme.text : _theme.surface1
-                border.width: window.currentFilter === "Search" ? window.s(2) : 1
+                color: window.currentFilter === "Search" ? Qt.alpha(_theme.crust, 0.55) : (searchMouseArea.containsMouse ? Qt.alpha(_theme.text, 0.06) : "transparent")
+                border.color: window.currentFilter === "Search" ? (searchInput.activeFocus ? Qt.alpha(_theme.primary, 0.35) : Qt.alpha(_theme.text, 0.12)) : "transparent"
+                border.width: 1
                 
-                Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutBack; easing.overshoot: 0.5 } }
-                Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutQuart } }
-                Behavior on border.color { ColorAnimation { duration: 400 } }
+                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on border.color { ColorAnimation { duration: 160 } }
 
                 MouseArea {
                     id: searchMouseArea
@@ -1713,12 +1747,12 @@ Item {
 
                 Canvas {
                     id: searchIcon
-                    width: window.s(44)
-                    height: window.s(44)
+                    width: window.s(38)
+                    height: window.s(38)
                     anchors.left: parent.left
-                    anchors.leftMargin: window.currentFilter === "Search" ? window.s(5) : 0
+                    anchors.leftMargin: window.currentFilter === "Search" ? window.s(4) : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    Behavior on anchors.leftMargin { NumberAnimation { duration: 500; easing.type: Easing.OutExpo } }
+                    Behavior on anchors.leftMargin { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     property string activeColor: window.currentFilter === "Search" ? _theme.text : (searchMouseArea.containsMouse ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7))
                     onActiveColorChanged: requestPaint()
                     property real scaleTrigger: window.s(1)
@@ -1749,11 +1783,11 @@ Item {
                     
                     opacity: window.currentFilter === "Search" ? 1.0 : 0.0
                     visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     
                     color: _theme.text
-                    font.family: "SF Pro Text"
-                    font.pixelSize: window.s(16)
+                    font.family: "SF Compact Text"
+                    font.pixelSize: window.s(14)
                     clip: true
                     
                     onTextEdited: {
@@ -1770,21 +1804,22 @@ Item {
 
                 Rectangle {
                     id: submitBtn
-                    width: window.s(32)
-                    height: window.s(32)
-                    radius: window.s(8)
+                    width: window.s(28)
+                    height: window.s(28)
+                    radius: window.s(6)
                     anchors.right: parent.right
-                    anchors.rightMargin: window.s(8)
+                    anchors.rightMargin: window.s(5)
                     anchors.verticalCenter: parent.verticalCenter
                     
                     opacity: window.currentFilter === "Search" ? 1.0 : 0.0
                     visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
-                    color: submitMouseArea.containsMouse ? _theme.surface1 : "transparent"
-                    border.color: submitMouseArea.containsMouse ? _theme.text : _theme.surface2
+                    color: submitMouseArea.containsMouse ? Qt.alpha(_theme.text, 0.08) : "transparent"
+                    border.color: submitMouseArea.containsMouse ? Qt.alpha(_theme.text, 0.14) : "transparent"
                     border.width: 1
-                    Behavior on color { ColorAnimation { duration: 300 } }
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
 
                     MouseArea {
                         id: submitMouseArea
@@ -1823,6 +1858,72 @@ Item {
                             ctx.lineTo(s(9), s(13));
                             ctx.stroke();
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: keycapHintBar
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: window.isReady ? window.s(18) : window.s(-40)
+        anchors.horizontalCenter: parent.horizontalCenter
+        z: 20
+        height: window.s(30)
+        width: hintRow.width + window.s(20)
+        radius: window.s(8)
+        color: Qt.alpha(_theme.base, 0.78)
+        border.color: Qt.alpha(_theme.text, 0.08)
+        border.width: 1
+        opacity: window.isReady ? 1.0 : 0.0
+
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+        Row {
+            id: hintRow
+            anchors.centerIn: parent
+            spacing: window.s(14)
+
+            Repeater {
+                model: [
+                    { key: "← →", label: "Navigate", shown: true },
+                    { key: "Tab", label: "Filter", shown: true },
+                    { key: "↵", label: "Apply", shown: true },
+                    { key: "Esc", label: "Back", shown: window.currentFilter === "Search" }
+                ]
+                delegate: Row {
+                    visible: modelData.shown
+                    spacing: window.s(5)
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Rectangle {
+                        width: keyText.implicitWidth + window.s(10)
+                        height: window.s(18)
+                        radius: window.s(4)
+                        color: Qt.alpha(_theme.crust, 0.55)
+                        border.color: Qt.alpha(_theme.text, 0.10)
+                        border.width: 1
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            id: keyText
+                            anchors.centerIn: parent
+                            text: modelData.key
+                            color: Qt.alpha(_theme.text, 0.85)
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(10)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Text {
+                        text: modelData.label
+                        color: Qt.alpha(_theme.text, 0.55)
+                        font.family: "SF Compact Text"
+                        font.pixelSize: window.s(11)
+                        anchors.verticalCenter: parent.verticalCenter
                     }
                 }
             }
