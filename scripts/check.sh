@@ -83,7 +83,14 @@ run_check "Shell static analysis (shellcheck)" check_shellcheck
 log_header "2. Validating QML Files"
 
 check_qml() {
-  if ! command -v qmllint &>/dev/null; then
+  local qmllint_bin=""
+  if [ -x /usr/lib/qt6/bin/qmllint ]; then
+    qmllint_bin="/usr/lib/qt6/bin/qmllint"
+  elif command -v qmllint6 &>/dev/null; then
+    qmllint_bin="qmllint6"
+  elif command -v qmllint &>/dev/null; then
+    qmllint_bin="qmllint"
+  else
     log_warn "qmllint not installed (skipped QML linting)"
     return 0
   fi
@@ -92,7 +99,7 @@ check_qml() {
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
-  qmllint "${files[@]}"
+  "$qmllint_bin" "${files[@]}"
 }
 run_check "QML syntax and token verification (qmllint)" check_qml
 

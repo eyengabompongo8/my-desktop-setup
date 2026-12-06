@@ -83,6 +83,8 @@ Item {
     readonly property bool activeIsOff: activeMonitor ? activeMonitor.disabled === true : false
     readonly property bool activeIsMirror: activeMonitor ? (!activeMonitor.disabled && activeMonitor.mirrorOf !== "") : false
     readonly property bool activeIsExtend: activeMonitor ? (!activeMonitor.disabled && activeMonitor.mirrorOf === "") : true
+    readonly property bool activeIsHdmi: activeMonitor ? (activeMonitor.name || "").indexOf("HDMI-") === 0 : false
+    readonly property bool activeFullRgb: activeMonitor ? activeMonitor.fullRgb === true : false
 
     readonly property color activeAccent: {
         if (window.activeIsOff) return window.red;
@@ -277,12 +279,79 @@ Item {
         window.modelRevision++;
     }
 
+    function activeExtendedCount(excludeIdx) {
+        let count = 0;
+        for (let i = 0; i < monitorsModel.count; i++) {
+            if (i === excludeIdx) continue;
+            let m = monitorsModel.get(i);
+            if (!m.disabled && m.mirrorOf === "") count++;
+        }
+        return count;
+    }
+
+    function findMirrorTarget(excludeIdx) {
+        for (let i = 0; i < monitorsModel.count; i++) {
+            if (i === excludeIdx) continue;
+            let m = monitorsModel.get(i);
+            if (!m.disabled && m.mirrorOf === "") return m.name;
+        }
+        return "";
+    }
+
+    function requestModeline(idx) {
+        if (idx < 0 || idx >= monitorsModel.count) return;
+        let m = monitorsModel.get(idx);
+        if (!m.fullRgb || m.resW <= 0 || m.resH <= 0) {
+            monitorsModel.setProperty(idx, "modeline", "");
+            window.modelRevision++;
+            return;
+        }
+        let rateNum = Math.round(parseFloat(m.rate)) || 60;
+        cvtRunner.targetIdx = idx;
+        cvtRunner.command = ["cvt", "-r", m.resW.toString(), m.resH.toString(), rateNum.toString()];
+        if (cvtRunner.running) cvtRunner.running = false;
+        cvtRunner.running = true;
+    }
+
+    function toggleFullRgb() {
+        if (monitorsModel.count === 0) return;
+        let idx = window.activeEditIndex;
+        let cur = monitorsModel.get(idx).fullRgb === true;
+        monitorsModel.setProperty(idx, "fullRgb", !cur);
+        if (!cur) {
+            window.requestModeline(idx);
+        } else {
+            monitorsModel.setProperty(idx, "modeline", "");
+            window.modelRevision++;
+        }
+    }
+
     function setMonitorMode(mode) {
         if (monitorsModel.count === 0) return;
         let idx = window.activeEditIndex;
+        let curName = monitorsModel.get(idx).name;
+
         if (mode === "extend") {
             monitorsModel.setProperty(idx, "disabled", false);
             monitorsModel.setProperty(idx, "mirrorOf", "");
+
+            // Recover resolution if monitor was previously disabled
+            let curM = monitorsModel.get(idx);
+            if (curM.resW <= 0 || curM.resH <= 0) {
+                let modes = window.monitorModes[curName] || [];
+                if (modes.length > 0) {
+                    let parts = modes[0].split("@");
+                    let wh = parts[0].split("x");
+                    if (wh.length === 2) {
+                        monitorsModel.setProperty(idx, "resW", parseInt(wh[0]) || 1920);
+                        monitorsModel.setProperty(idx, "resH", parseInt(wh[1]) || 1080);
+                    }
+                    if (parts.length > 1) {
+                        let r = Math.round(parseFloat(parts[1].replace("Hz", "")));
+                        if (!isNaN(r) && r > 0) monitorsModel.setProperty(idx, "rate", r.toString());
+                    }
+                }
+            }
 
             let firstMonitor = null;
             for (let i = 0; i < monitorsModel.count; i++) {
@@ -298,12 +367,32 @@ Item {
                 monitorsModel.setProperty(idx, "uiY", firstMonitor.uiY);
             }
         } else if (mode === "mirror") {
+            let target = window.findMirrorTarget(idx);
+            if (target === "") {
+                Quickshell.execDetached(["notify-send", "Display Update", "At least one other active display is required to mirror."]);
+                return;
+            }
             monitorsModel.setProperty(idx, "disabled", false);
-            let target = (idx === 0 && monitorsModel.count > 1) ? monitorsModel.get(1).name : monitorsModel.get(0).name;
             monitorsModel.setProperty(idx, "mirrorOf", target);
+            // Prevent mirror chains: any monitor mirroring this one now mirrors the same target
+            for (let i = 0; i < monitorsModel.count; i++) {
+                if (i !== idx && monitorsModel.get(i).mirrorOf === curName) {
+                    monitorsModel.setProperty(i, "mirrorOf", target);
+                }
+            }
         } else if (mode === "off") {
+            if (window.activeExtendedCount(idx) === 0) {
+                Quickshell.execDetached(["notify-send", "Display Update", "Cannot turn off the last active display."]);
+                return;
+            }
             monitorsModel.setProperty(idx, "disabled", true);
             monitorsModel.setProperty(idx, "mirrorOf", "");
+            let fallbackTarget = window.findMirrorTarget(idx);
+            for (let i = 0; i < monitorsModel.count; i++) {
+                if (i !== idx && monitorsModel.get(i).mirrorOf === curName) {
+                    monitorsModel.setProperty(i, "mirrorOf", fallbackTarget);
+                }
+            }
         }
         window.modelRevision++;
         delayedLayoutUpdate.restart();
@@ -338,6 +427,31 @@ Item {
     // NATIVE SYSTEM PROCESSES
     // -------------------------------------------------------------------------
     Process {
+        id: cvtRunner
+        property int targetIdx: -1
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let idx = cvtRunner.targetIdx;
+                if (idx < 0 || idx >= monitorsModel.count) return;
+                let lines = this.text.trim().split("\n");
+                for (let i = 0; i < lines.length; i++) {
+                    let line = lines[i].trim();
+                    if (line.indexOf("Modeline ") === 0) {
+                        let match = line.match(/^Modeline\s+"[^"]+"\s+(.+)$/);
+                        if (match && match[1]) {
+                            let ml = "modeline " + match[1].replace(/\s+/g, " ").trim();
+                            monitorsModel.setProperty(idx, "modeline", ml);
+                            window.modelRevision++;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
         id: displayPoller
         command: ["hyprctl", "monitors", "all", "-j"]
         running: true
@@ -347,15 +461,31 @@ Item {
                     let data = JSON.parse(this.text.trim());
                     monitorsModel.clear();
 
+                    let savedByName = {};
+                    let savedList = (Config.rawSettings && Array.isArray(Config.rawSettings.monitors))
+                        ? Config.rawSettings.monitors
+                        : [];
+                    for (let i = 0; i < savedList.length; i++) {
+                        if (savedList[i] && savedList[i].name) {
+                            savedByName[savedList[i].name] = savedList[i];
+                        }
+                    }
+
+                    let idToName = {};
                     let minX = 999999, minY = 999999;
 
                     for (let i = 0; i < data.length; i++) {
-                        if (data[i].x < minX) minX = data[i].x;
-                        if (data[i].y < minY) minY = data[i].y;
+                        idToName[String(data[i].id)] = data[i].name;
+                        if (data[i].disabled !== true) {
+                            if (data[i].x < minX) minX = data[i].x;
+                            if (data[i].y < minY) minY = data[i].y;
+                        }
                     }
+                    if (minX === 999999) minX = 0;
+                    if (minY === 999999) minY = 0;
 
-                    window.originalLayoutOriginX = minX !== 999999 ? minX : 0;
-                    window.originalLayoutOriginY = minY !== 999999 ? minY : 0;
+                    window.originalLayoutOriginX = minX;
+                    window.originalLayoutOriginY = minY;
 
                     let parsedModes = {};
                     for (let i = 0; i < data.length; i++) {
@@ -369,6 +499,17 @@ Item {
                         let tf = data[i].transform !== undefined ? data[i].transform : 0;
                         let normalizedX = (data[i].x - minX) * window.uiScale;
                         let normalizedY = (data[i].y - minY) * window.uiScale;
+                        let isDisabled = data[i].disabled === true;
+
+                        let rawMirror = data[i].mirrorOf;
+                        let resolvedMirror = "";
+                        if (rawMirror && rawMirror !== "none" && rawMirror !== "") {
+                            resolvedMirror = idToName[String(rawMirror)] || String(rawMirror);
+                        }
+
+                        let saved = savedByName[data[i].name];
+                        let savedFullRgb = saved ? (saved.fullRgb === true || (saved.modeline || "") !== "") : false;
+                        let savedModeline = (saved && saved.modeline) ? saved.modeline : "";
 
                         monitorsModel.append({
                             name: data[i].name,
@@ -379,10 +520,10 @@ Item {
                             uiX: normalizedX,
                             uiY: normalizedY,
                             transform: tf,
-                            disabled: data[i].disabled === true,
-                            mirrorOf: (data[i].mirrorOf && data[i].mirrorOf !== "none" && data[i].mirrorOf !== "")
-                                ? (data[i].mirrorOf === "0" ? "eDP-1" : data[i].mirrorOf)
-                                : ""
+                            disabled: isDisabled,
+                            mirrorOf: resolvedMirror,
+                            fullRgb: savedFullRgb,
+                            modeline: savedModeline
                         });
 
                         if (data[i].focused) focusedIdx = i;
@@ -417,6 +558,9 @@ Item {
             let m = monitorsModel.get(0);
             let physX = Math.round(m.uiX / window.uiScale);
             let physY = Math.round(m.uiY / window.uiScale);
+            let modeStr = (m.fullRgb && m.modeline && m.modeline !== "")
+                ? m.modeline
+                : ((m.resW === 0 || m.resH === 0 || !m.rate) ? "preferred" : (m.resW + "x" + m.resH + "@" + m.rate));
             let jsonArr = [{
                 name: m.name,
                 resW: m.resW,
@@ -426,38 +570,33 @@ Item {
                 y: physY,
                 scale: m.sysScale,
                 transform: m.transform,
-                disabled: m.disabled === true,
-                mirrorOf: m.mirrorOf || ""
+                disabled: false,
+                mirrorOf: "",
+                fullRgb: m.fullRgb === true,
+                modeline: m.fullRgb ? (m.modeline || "") : ""
             }];
 
             if (shouldPersist) {
                 Config.setSetting("monitors", jsonArr);
+                Quickshell.execDetached(["notify-send", "Display Update", "Applied & Saved: " + m.resW + "x" + m.resH + " @ " + m.rate + "Hz"]);
+                window.debugLog("Saved single monitor layout via settings_watcher.");
+                return;
             }
 
-            let luaObj = "output = '" + m.name + "'";
-            if (m.disabled) {
-                // Use dpms off dispatcher — disabled=true via eval crashes Hyprland
-                Quickshell.execDetached(["hyprctl", "dispatch", "dpms", "off", m.name]);
-                Quickshell.execDetached(["notify-send", "Display Update", (shouldPersist ? "Turned off & saved: " : "Turned off: ") + m.name]);
-                return;
-            } else if (m.mirrorOf !== "") {
-                luaObj += ", mode = 'preferred', position = 'auto', mirror = '" + m.mirrorOf + "'";
-            } else {
-                let modeStr = (m.resW === 0 || m.resH === 0 || !m.rate) ? "preferred" : (m.resW + "x" + m.resH + "@" + m.rate);
-                luaObj += ", mode = '" + modeStr + "', position = '" + physX + "x" + physY + "', scale = " + m.sysScale + ", mirror = ''";
-                if (m.transform !== 0) {
-                    luaObj += ", transform = " + m.transform;
-                }
+            let luaObj = "output = '" + m.name + "', disabled = false, mode = '" + modeStr + "', position = '" + physX + "x" + physY + "', scale = " + m.sysScale + ", mirror = ''";
+            if (m.transform !== 0) {
+                luaObj += ", transform = " + m.transform;
             }
             let postReloadCmd = "awww kill ; sleep 0.2 ; awww-daemon &";
 
-            Quickshell.execDetached(["notify-send", "Display Update", (shouldPersist ? "Applied & Saved: " : "Applied (temporary): ") + m.resW + "x" + m.resH + " @ " + m.rate + "Hz"]);
+            Quickshell.execDetached(["notify-send", "Display Update", "Applied (temporary): " + m.resW + "x" + m.resH + " @ " + m.rate + "Hz"]);
             Quickshell.execDetached(["hyprctl", "eval", "hl.monitor({ " + luaObj + " })"]);
             Quickshell.execDetached(["sh", "-c", postReloadCmd]);
 
             window.debugLog("Executed single monitor apply.");
         } else {
             let rects = [];
+            let activeIndices = [];
             let finalMinX = 999999;
             let finalMinY = 999999;
 
@@ -474,8 +613,13 @@ Item {
                     x: rawX, y: rawY, w: physW, h: physH,
                     resW: m.resW, resH: m.resH, name: m.name,
                     rate: m.rate, sysScale: m.sysScale, transform: m.transform,
-                    disabled: m.disabled, mirrorOf: m.mirrorOf
+                    disabled: m.disabled === true, mirrorOf: m.mirrorOf || "",
+                    fullRgb: m.fullRgb === true, modeline: m.modeline || ""
                 });
+
+                if (!m.disabled && (m.mirrorOf || "") === "") {
+                    activeIndices.push(i);
+                }
             }
 
             function getTightSnap(pX, pY, sX, sY, sW, sH, mW, mH, t) {
@@ -496,43 +640,49 @@ Item {
                 return { x: cx, y: cy };
             }
 
-            for (let i = 1; i < rects.length; i++) {
-                let bestX = rects[i].x;
-                let bestY = rects[i].y;
+            // Only snap and normalize coordinates among active extended monitors
+            for (let ai = 1; ai < activeIndices.length; ai++) {
+                let idx = activeIndices[ai];
+                let bestX = rects[idx].x;
+                let bestY = rects[idx].y;
                 let bestDist = 999999;
-                for (let j = 0; j < i; j++) {
-                    let r0 = rects[j];
+                for (let aj = 0; aj < ai; aj++) {
+                    let r0 = rects[activeIndices[aj]];
                     let snapped = getTightSnap(
-                        rects[i].x, rects[i].y,
+                        rects[idx].x, rects[idx].y,
                         r0.x, r0.y,
-                        r0.w, r0.h, rects[i].w, rects[i].h, 25
+                        r0.w, r0.h, rects[idx].w, rects[idx].h, 25
                     );
-                    let dist = Math.hypot(rects[i].x - snapped.x, rects[i].y - snapped.y);
+                    let dist = Math.hypot(rects[idx].x - snapped.x, rects[idx].y - snapped.y);
                     if (dist < bestDist) {
                         bestDist = dist;
                         bestX = Math.round(snapped.x);
                         bestY = Math.round(snapped.y);
                     }
                 }
-                rects[i].x = bestX;
-                rects[i].y = bestY;
+                rects[idx].x = bestX;
+                rects[idx].y = bestY;
             }
 
-            for (let i = 0; i < rects.length; i++) {
-                if (rects[i].x < finalMinX) finalMinX = rects[i].x;
-                if (rects[i].y < finalMinY) finalMinY = rects[i].y;
+            for (let ai = 0; ai < activeIndices.length; ai++) {
+                let r = rects[activeIndices[ai]];
+                if (r.x < finalMinX) finalMinX = r.x;
+                if (r.y < finalMinY) finalMinY = r.y;
             }
+            if (finalMinX === 999999) finalMinX = 0;
+            if (finalMinY === 999999) finalMinY = 0;
 
-            let batchCmds = [];
-            let dpmsOffNames = [];
+            let enableCmds = [];
+            let disableCmds = [];
             let jsonArr = [];
             let summaryString = "";
 
             for (let i = 0; i < rects.length; i++) {
                 let r = rects[i];
+                let isActiveExtended = !r.disabled && r.mirrorOf === "";
 
-                r.x = Math.round(r.x - finalMinX);
-                r.y = Math.round(r.y - finalMinY);
+                r.x = isActiveExtended ? Math.round(r.x - finalMinX) : 0;
+                r.y = isActiveExtended ? Math.round(r.y - finalMinY) : 0;
 
                 jsonArr.push({
                     name: r.name,
@@ -544,35 +694,41 @@ Item {
                     scale: r.sysScale,
                     transform: r.transform,
                     disabled: r.disabled === true,
-                    mirrorOf: r.mirrorOf || ""
+                    mirrorOf: r.mirrorOf || "",
+                    fullRgb: r.fullRgb === true,
+                    modeline: r.fullRgb ? (r.modeline || "") : ""
                 });
 
                 let luaObj = "output = '" + r.name + "'";
                 if (r.disabled) {
-                    dpmsOffNames.push(r.name);
+                    disableCmds.push("eval hl.monitor({ " + luaObj + ", disabled = true })");
                 } else if (r.mirrorOf !== "") {
-                    luaObj += ", mode = 'preferred', position = 'auto', scale = " + r.sysScale + ", mirror = '" + r.mirrorOf + "'";
-                    batchCmds.push("eval hl.monitor({ " + luaObj + " })");
+                    let mirrorModeStr = (r.fullRgb && r.modeline !== "") ? r.modeline : "preferred";
+                    luaObj += ", disabled = false, mode = '" + mirrorModeStr + "', position = 'auto', scale = " + r.sysScale + ", mirror = '" + r.mirrorOf + "'";
+                    enableCmds.push("eval hl.monitor({ " + luaObj + " })");
                 } else {
-                    let modeStr = (r.resW === 0 || r.resH === 0 || !r.rate) ? "preferred" : (r.resW + "x" + r.resH + "@" + r.rate);
-                    luaObj += ", mode = '" + modeStr + "', position = '" + r.x + "x" + r.y + "', scale = " + r.sysScale + ", mirror = ''";
+                    let modeStr = (r.fullRgb && r.modeline !== "")
+                        ? r.modeline
+                        : ((r.resW === 0 || r.resH === 0 || !r.rate) ? "preferred" : (r.resW + "x" + r.resH + "@" + r.rate));
+                    luaObj += ", disabled = false, mode = '" + modeStr + "', position = '" + r.x + "x" + r.y + "', scale = " + r.sysScale + ", mirror = ''";
                     if (r.transform !== 0) {
                         luaObj += ", transform = " + r.transform;
                     }
-                    batchCmds.push("eval hl.monitor({ " + luaObj + " })");
+                    enableCmds.push("eval hl.monitor({ " + luaObj + " })");
                 }
                 summaryString += r.name + " ";
             }
 
             if (shouldPersist) {
                 Config.setSetting("monitors", jsonArr);
+                Quickshell.execDetached(["notify-send", "Display Update", "Applied & Saved layout for: " + summaryString.trim()]);
+                window.debugLog("Saved multi monitor layout via settings_watcher.");
+                return;
             }
 
+            // Enable/configure active monitors first, then disable off monitors so a valid active output always exists
+            let batchCmds = enableCmds.concat(disableCmds);
             let postReloadCmd = "awww kill ; sleep 0.2 ; awww-daemon &";
-
-            for (let i = 0; i < dpmsOffNames.length; i++) {
-                Quickshell.execDetached(["hyprctl", "dispatch", "dpms", "off", dpmsOffNames[i]]);
-            }
 
             if (batchCmds.length > 0) {
                 let batchStr = batchCmds.join(" ; ");
@@ -580,7 +736,7 @@ Item {
             }
 
             Quickshell.execDetached(["sh", "-c", postReloadCmd]);
-            Quickshell.execDetached(["notify-send", "Display Update", (shouldPersist ? "Applied & Saved layout for: " : "Applied (temporary) layout for: ") + summaryString]);
+            Quickshell.execDetached(["notify-send", "Display Update", "Applied (temporary) layout for: " + summaryString.trim()]);
 
             window.debugLog("Executed multi monitor apply.");
         }
@@ -1376,12 +1532,42 @@ Item {
                                         elide: Text.ElideRight
                                         text: {
                                             if (!window.activeMonitor) return "Scanning displays...";
-                                            if (window.activeIsOff) return "Output powered off (DPMS)";
+                                            if (window.activeIsOff) return "Output disabled";
                                             if (window.activeIsMirror) return "Mirroring " + window.activeMonitor.mirrorOf;
                                             return window.activeMonitor.resW + "×" + window.activeMonitor.resH
                                                 + " · " + window.activeMonitor.rate + "Hz · "
                                                 + window.activeMonitor.sysScale + "×";
                                         }
+                                    }
+                                }
+
+                                // Full RGB toggle pill (HDMI outputs only)
+                                Rectangle {
+                                    visible: window.activeIsHdmi && !window.activeIsOff
+                                    Layout.preferredHeight: window.s(20)
+                                    Layout.preferredWidth: rgbPillTxt.implicitWidth + window.s(12)
+                                    radius: window.s(5)
+                                    color: window.activeFullRgb ? Qt.alpha(window.green, 0.20) : Qt.alpha(window.surface2, 0.35)
+                                    border.width: 1
+                                    border.color: window.activeFullRgb ? Qt.alpha(window.green, 0.55) : window.hairlineStrong
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+                                    Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                                    Text {
+                                        id: rgbPillTxt
+                                        anchors.centerIn: parent
+                                        font.family: "SF Mono"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: window.s(9)
+                                        color: window.activeFullRgb ? window.green : window.subtext0
+                                        text: window.activeFullRgb ? "FULL RGB" : "AUTO RGB"
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: window.toggleFullRgb()
                                     }
                                 }
 
@@ -1633,6 +1819,9 @@ Item {
                                                 if (parts.length === 2 && monitorsModel.count > 0) {
                                                     monitorsModel.setProperty(window.activeEditIndex, "resW", parseInt(parts[0]));
                                                     monitorsModel.setProperty(window.activeEditIndex, "resH", parseInt(parts[1]));
+                                                    if (monitorsModel.get(window.activeEditIndex).fullRgb) {
+                                                        window.requestModeline(window.activeEditIndex);
+                                                    }
                                                     window.modelRevision++;
                                                     delayedLayoutUpdate.restart();
                                                 }
@@ -1742,6 +1931,9 @@ Item {
                                                 let val = model[index];
                                                 if (monitorsModel.count > 0) {
                                                     monitorsModel.setProperty(window.activeEditIndex, "rate", val.toString());
+                                                    if (monitorsModel.get(window.activeEditIndex).fullRgb) {
+                                                        window.requestModeline(window.activeEditIndex);
+                                                    }
                                                     window.modelRevision++;
                                                 }
                                             }

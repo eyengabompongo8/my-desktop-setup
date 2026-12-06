@@ -22,12 +22,17 @@ wait_for_awww() {
 }
 
 restore_wallpaper() {
+    local target_mon="${1:-}"
     if wait_for_awww && [ -f "$CACHE_IMG" ]; then
-        # Fill any uninitialized/blank outputs (e.g., a newly connected monitor with no awww cache)
-        while IFS= read -r mon; do
-            [ -n "$mon" ] || continue
-            awww img -o "$mon" "$CACHE_IMG" --transition-type none >/dev/null 2>&1 &
-        done < <(awww query 2>/dev/null | awk -F': ' '/currently displaying: color:/ { print $2 }')
+        if [ -n "$target_mon" ]; then
+            awww img -o "$target_mon" "$CACHE_IMG" --transition-type none >/dev/null 2>&1 &
+        else
+            # Fill any uninitialized/blank outputs (e.g., a newly connected monitor with no awww cache)
+            while IFS= read -r mon; do
+                [ -n "$mon" ] || continue
+                awww img -o "$mon" "$CACHE_IMG" --transition-type none >/dev/null 2>&1 &
+            done < <(awww query 2>/dev/null | awk -F': ' '/currently displaying: color:/ { print $2 }')
+        fi
     fi
 
     if [ -f "$CACHE_VIDEO" ]; then
@@ -38,6 +43,12 @@ restore_wallpaper() {
         fi
     fi
 }
+
+# Fast path for monitor hotplug: only restore wallpaper on the newly attached output
+if [ "${1:-}" = "--restore-wallpaper" ]; then
+    restore_wallpaper "${2:-}"
+    exit 0
+fi
 
 # If the flag exists, restore any missing/video wallpaper, run matugen and the reload script, then exit
 if [ -f "$FLAG" ]; then

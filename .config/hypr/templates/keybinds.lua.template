@@ -20,7 +20,18 @@ hl.gesture({ fingers = 3, direction = "pinchout", action = "float" })
 
 hl.gesture({ fingers = 4, direction = "pinch", action = "fullscreen", mode = "maximize" })
 
--- ───────── Lid ─────────
-hl.bind("switch:off:Lid Switch", hl.dsp.dpms({ action = "enable" }), { locked = true })
-hl.bind("switch:on:Lid Switch", hl.dsp.dpms({ action = "disable" }), { locked = true })
+-- ───────── Lid (Clamshell-aware) ─────────
+hl.bind("switch:off:Lid Switch", function()
+  hl.dispatch(hl.dsp.dpms({ action = "enable" }))
+  hl.dispatch(hl.dsp.reload_config())
+end, { locked = true })
+
+hl.bind("switch:on:Lid Switch", function()
+  local monitors = hl.get_monitors()
+  if #monitors > 1 then
+    hl.monitor({ output = "eDP-1", disabled = true })
+  else
+    hl.dispatch(hl.dsp.dpms({ action = "disable" }))
+  end
+end, { locked = true })
 

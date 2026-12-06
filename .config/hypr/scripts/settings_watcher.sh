@@ -100,10 +100,10 @@ compile_settings() {
     cp "$TMPL_DIR/monitors.lua.template" "${MONITORS_CONF}.tmp.$$"
     MONITOR_COUNT=$(jq '.monitors | length' "$SETTINGS_FILE" 2>/dev/null)
     if [[ "$MONITOR_COUNT" -gt 0 ]]; then
-        jq -r '.monitors[]? | if .disabled then "hl.monitor({ output = \"\(.name)\", mode = \"disable\" })" elif (.mirrorOf // "") != "" then "hl.monitor({ output = \"\(.name)\", mode = \"preferred\", position = \"auto\", scale = \(.scale), mirror = \"\(.mirrorOf)\" })" else "hl.monitor({ output = \"\(.name)\", mode = \"\(.resW)x\(.resH)@\(.rate)\", position = \"\(.x)x\(.y)\", scale = \(.scale)\(if .transform and .transform != 0 then ", transform = \(.transform)" else "" end) })" end' "$SETTINGS_FILE" >> "${MONITORS_CONF}.tmp.$$"
-    else
-        echo 'hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })' >> "${MONITORS_CONF}.tmp.$$"
+        jq -r '.monitors[]? | if .disabled then "hl.monitor({ output = \"\(.name)\", disabled = true })" elif (.mirrorOf // "") != "" then "hl.monitor({ output = \"\(.name)\", mode = \"\(if (.modeline // "") != "" then .modeline else "preferred" end)\", position = \"auto\", scale = \(.scale), mirror = \"\(.mirrorOf)\" })" else "hl.monitor({ output = \"\(.name)\", mode = \"\(if (.modeline // "") != "" then .modeline else "\(.resW)x\(.resH)@\(.rate)" end)\", position = \"\(.x)x\(.y)\", scale = \(.scale)\(if .transform and .transform != 0 then ", transform = \(.transform)" else "" end) })" end' "$SETTINGS_FILE" >> "${MONITORS_CONF}.tmp.$$"
     fi
+    # Always append a fallback rule so newly plugged unknown monitors get sane defaults
+    echo 'hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })' >> "${MONITORS_CONF}.tmp.$$"
     mv -f "${MONITORS_CONF}.tmp.$$" "$MONITORS_CONF"
 
     # Hash after changes
