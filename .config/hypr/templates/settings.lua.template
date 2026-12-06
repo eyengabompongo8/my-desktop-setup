@@ -71,7 +71,8 @@ hl.config({
         kb_options = "{{KB_OPTIONS}}",
         numlock_by_default = true,
         follow_mouse = 1,
-        accel_profile = "adaptive",
+        sensitivity = -0.5,
+        accel_profile = "flat",
         touchpad = {
             natural_scroll = true
         }
@@ -97,6 +98,12 @@ hl.config({
         no_update_news = false,
         no_donation_nag = true
     }
+})
+
+hl.device({
+    name = "bltp7853:00-347d:7853-touchpad",
+    sensitivity = 0.0,
+    accel_profile = "adaptive"
 })
 
 hl.curve("md3_decel", { type = "bezier", points = { { 0.05, 0.7 }, { 0.1, 1 } } })
