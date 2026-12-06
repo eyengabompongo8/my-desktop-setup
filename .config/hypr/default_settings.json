@@ -682,6 +682,34 @@
       "command": "~/.config/hypr/scripts/screenshot.sh --full --edit"
     },
     {
+      "type": "bindl",
+      "mods": "$mainMod",
+      "key": "C",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/screenshot.sh --full"
+    },
+    {
+      "type": "bindl",
+      "mods": "$mainMod SHIFT",
+      "key": "C",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/screenshot.sh"
+    },
+    {
+      "type": "bindl",
+      "mods": "$mainMod CTRL",
+      "key": "C",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/screenshot.sh --full --edit"
+    },
+    {
+      "type": "bindl",
+      "mods": "$mainMod CTRL SHIFT",
+      "key": "C",
+      "dispatcher": "exec",
+      "command": "~/.config/hypr/scripts/screenshot.sh --edit"
+    },
+    {
       "type": "bind",
       "mods": "$mainMod SHIFT",
       "key": "O",
