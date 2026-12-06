@@ -45,6 +45,25 @@ Item {
     readonly property color hairline: Qt.alpha(root.text, 0.08)
     readonly property color hairlineStrong: Qt.alpha(root.text, 0.16)
 
+    // Reusable thin pill scrollbar matching Quickshell glass aesthetic
+    component ThinScrollBar: ScrollBar {
+        id: thinSb
+        policy: ScrollBar.AsNeeded
+        implicitWidth: root.s(5)
+        padding: 0
+        background: Item {}
+        contentItem: Rectangle {
+            implicitWidth: root.s(4)
+            radius: width / 2
+            color: thinSb.pressed
+                ? Qt.alpha(root.blue, 0.85)
+                : (thinSb.hovered ? Qt.alpha(root.overlay1, 0.75) : Qt.alpha(root.overlay0, 0.42))
+            opacity: thinSb.size < 1.0 ? 1.0 : 0.0
+            Behavior on color { ColorAnimation { duration: 140 } }
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
+    }
+
     // --- Tab, Calendar & Boxscore State ---
     property string activeMode: "games"
     property bool calendarOpen: false
@@ -296,8 +315,8 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: root.s(16)
-            spacing: root.s(10)
+            anchors.margins: root.s(12)
+            spacing: root.s(8)
 
             // =================================================================
             // HEADER BAR
@@ -530,9 +549,9 @@ Item {
 
                 // Prev Week / Day
                 Rectangle {
-                    Layout.preferredWidth: root.s(26)
-                    Layout.preferredHeight: root.s(38)
-                    radius: root.s(8)
+                    Layout.preferredWidth: root.s(24)
+                    Layout.preferredHeight: root.s(32)
+                    radius: root.s(7)
                     color: prevDayMa.containsMouse ? root.cardBgHover : root.cardBg
                     border.width: 1
                     border.color: prevDayMa.containsMouse ? root.hairlineStrong : root.hairline
@@ -542,7 +561,7 @@ Item {
                         text: "‹"
                         font.family: "SF Compact Text"
                         font.weight: Font.Bold
-                        font.pixelSize: root.s(15)
+                        font.pixelSize: root.s(14)
                         color: root.text
                     }
 
@@ -558,7 +577,7 @@ Item {
                 // 7-Day Interactive Strip
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: root.s(5)
+                    spacing: root.s(4)
 
                     Repeater {
                         model: root.weekStripDays
@@ -570,8 +589,8 @@ Item {
                             readonly property bool tod: modelData.isToday
 
                             Layout.fillWidth: true
-                            Layout.preferredHeight: root.s(38)
-                            radius: root.s(9)
+                            Layout.preferredHeight: root.s(32)
+                            radius: root.s(8)
                             color: sel
                                 ? root.blue
                                 : (stripMa.containsMouse ? root.cardBgHover : root.cardBg)
@@ -583,7 +602,7 @@ Item {
 
                             Column {
                                 anchors.centerIn: parent
-                                spacing: root.s(1)
+                                spacing: 0
 
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -618,9 +637,9 @@ Item {
 
                 // Next Day
                 Rectangle {
-                    Layout.preferredWidth: root.s(26)
-                    Layout.preferredHeight: root.s(38)
-                    radius: root.s(8)
+                    Layout.preferredWidth: root.s(24)
+                    Layout.preferredHeight: root.s(32)
+                    radius: root.s(7)
                     color: nextDayMa.containsMouse ? root.cardBgHover : root.cardBg
                     border.width: 1
                     border.color: nextDayMa.containsMouse ? root.hairlineStrong : root.hairline
@@ -630,7 +649,7 @@ Item {
                         text: "›"
                         font.family: "SF Compact Text"
                         font.weight: Font.Bold
-                        font.pixelSize: root.s(15)
+                        font.pixelSize: root.s(14)
                         color: root.text
                     }
 
@@ -646,9 +665,9 @@ Item {
                 // Floating Calendar Popover Trigger Button
                 Rectangle {
                     id: calTriggerBtn
-                    Layout.preferredWidth: root.s(38)
-                    Layout.preferredHeight: root.s(38)
-                    radius: root.s(9)
+                    Layout.preferredWidth: root.s(32)
+                    Layout.preferredHeight: root.s(32)
+                    radius: root.s(8)
                     color: root.calendarOpen
                         ? Qt.alpha(root.blue, 0.22)
                         : (calTriggerMa.containsMouse ? root.cardBgHover : root.cardBg)
@@ -662,7 +681,7 @@ Item {
                         anchors.centerIn: parent
                         text: "󰃭"
                         font.family: "Symbols Nerd Font"
-                        font.pixelSize: root.s(15)
+                        font.pixelSize: root.s(14)
                         color: root.calendarOpen ? root.blue : root.peach
                     }
 
@@ -685,9 +704,9 @@ Item {
                 // Quick Jump to Today (only when viewing another date)
                 Rectangle {
                     visible: root.isViewingCustomDate
-                    Layout.preferredHeight: root.s(38)
-                    Layout.preferredWidth: todayTxt.implicitWidth + root.s(16)
-                    radius: root.s(9)
+                    Layout.preferredHeight: root.s(32)
+                    Layout.preferredWidth: todayTxt.implicitWidth + root.s(14)
+                    radius: root.s(8)
                     color: todayMa.containsMouse ? Qt.alpha(root.peach, 0.25) : Qt.alpha(root.peach, 0.14)
                     border.width: 1
                     border.color: Qt.alpha(root.peach, 0.42)
@@ -951,14 +970,12 @@ Item {
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
 
-                            ScrollBar.vertical: ScrollBar {
-                                policy: ScrollBar.AsNeeded
-                            }
+                            ScrollBar.vertical: ThinScrollBar {}
 
                             ColumnLayout {
                                 id: boxCol
-                                width: boxFlick.width - root.s(4)
-                                spacing: root.s(3)
+                                width: boxFlick.width - root.s(8)
+                                spacing: root.s(2)
 
                                 Repeater {
                                     model: (root.activeBoxTeam && root.activeBoxTeam.players) ? root.activeBoxTeam.players : []
@@ -971,8 +988,8 @@ Item {
                                         readonly property bool isStarter: Boolean(modelData.starter)
 
                                         Layout.fillWidth: true
-                                        height: root.s(34)
-                                        radius: root.s(7)
+                                        height: root.s(28)
+                                        radius: root.s(6)
                                         color: (index % 2 === 0) ? Qt.alpha(root.surface0, 0.40) : Qt.alpha(root.surface0, 0.20)
                                         opacity: isDnp ? 0.55 : 1.0
 
@@ -1111,29 +1128,26 @@ Item {
                     }
                 }
 
-                // -------------------------------------------------------------
+                    // -------------------------------------------------------------
                 // TAB 1: GAMES (2-Column Grid)
                 // -------------------------------------------------------------
                 Flickable {
                     id: gamesFlick
                     anchors.fill: parent
-                    visible: root.activeMode === "games" && !root.inBoxscore
+                    visible: root.activeMode === "games" && !root.inBoxscore && !NbaService.dateLoading && root.sortedGames.length > 0
                     contentWidth: width
                     contentHeight: gamesGrid.implicitHeight + root.s(4)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
-                    }
+                    ScrollBar.vertical: ThinScrollBar {}
 
                     GridLayout {
                         id: gamesGrid
-                        visible: !NbaService.dateLoading
-                        width: gamesFlick.width - root.s(4)
+                        width: gamesFlick.width - root.s(8)
                         columns: 2
-                        columnSpacing: root.s(10)
-                        rowSpacing: root.s(10)
+                        columnSpacing: root.s(8)
+                        rowSpacing: root.s(8)
 
                         Repeater {
                             model: root.sortedGames
@@ -1149,8 +1163,8 @@ Item {
 
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: (gamesGrid.width - gamesGrid.columnSpacing) / 2
-                                implicitHeight: gameCardCol.implicitHeight + root.s(22)
-                                radius: root.s(12)
+                                implicitHeight: gameCardCol.implicitHeight + root.s(16)
+                                radius: root.s(10)
                                 color: gameMa.containsMouse ? root.cardBgHover : root.cardBg
                                 border.width: 1
                                 border.color: isLive
@@ -1178,8 +1192,8 @@ Item {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.top: parent.top
-                                    anchors.margins: root.s(11)
-                                    spacing: root.s(8)
+                                    anchors.margins: root.s(8)
+                                    spacing: root.s(5)
 
                                     // Top status row
                                     RowLayout {
@@ -1187,9 +1201,9 @@ Item {
                                         spacing: root.s(6)
 
                                         Rectangle {
-                                            height: root.s(20)
-                                            width: statusBadgeRow.implicitWidth + root.s(10)
-                                            radius: root.s(5)
+                                            height: root.s(18)
+                                            width: statusBadgeRow.implicitWidth + root.s(8)
+                                            radius: root.s(4)
                                             color: Qt.alpha(gameCard.statusAccent, 0.18)
                                             border.width: 1
                                             border.color: Qt.alpha(gameCard.statusAccent, 0.38)
@@ -1235,8 +1249,8 @@ Item {
                                         // Direct ESPN external link
                                         Rectangle {
                                             visible: gameCard.modelData.espn_url !== ""
-                                            height: root.s(18)
-                                            width: espnMiniTxt.implicitWidth + root.s(8)
+                                            height: root.s(16)
+                                            width: espnMiniTxt.implicitWidth + root.s(6)
                                             radius: root.s(4)
                                             color: espnMiniMa.containsMouse ? Qt.alpha(root.blue, 0.22) : "transparent"
 
@@ -1246,7 +1260,7 @@ Item {
                                                 text: "↗"
                                                 font.family: "SF Compact Text"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: root.s(11)
+                                                font.pixelSize: root.s(10)
                                                 color: espnMiniMa.containsMouse ? root.blue : root.overlay1
                                             }
 
@@ -1260,15 +1274,15 @@ Item {
                                         }
                                     }
 
-                                    // Away Team Row
+                                    // Away Team Row (compact single-line)
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: root.s(8)
+                                        spacing: root.s(7)
 
                                         Image {
                                             visible: gameCard.modelData.away.logo !== ""
-                                            Layout.preferredWidth: root.s(24)
-                                            Layout.preferredHeight: root.s(24)
+                                            Layout.preferredWidth: root.s(20)
+                                            Layout.preferredHeight: root.s(20)
                                             source: gameCard.modelData.away.logo
                                             fillMode: Image.PreserveAspectFit
                                             smooth: true
@@ -1276,28 +1290,24 @@ Item {
                                             asynchronous: true
                                         }
 
-                                        Column {
-                                            Layout.fillWidth: true
-                                            spacing: 0
-
-                                            Text {
-                                                text: gameCard.modelData.away.name || gameCard.modelData.away.abbr
-                                                font.family: "SF Compact Text"
-                                                font.weight: (!gameCard.isUpcoming && gameCard.modelData.away.score >= gameCard.modelData.home.score) ? Font.Bold : Font.Medium
-                                                font.pixelSize: root.s(13)
-                                                color: (!gameCard.isUpcoming && gameCard.modelData.home.score > gameCard.modelData.away.score) ? root.subtext0 : root.text
-                                                elide: Text.ElideRight
-                                                width: parent.width
-                                            }
-
-                                            Text {
-                                                visible: gameCard.modelData.away.record !== ""
-                                                text: gameCard.modelData.away.abbr + " · " + gameCard.modelData.away.record
-                                                font.family: "SF Compact Text"
-                                                font.pixelSize: root.s(10)
-                                                color: root.subtext0
-                                            }
+                                        Text {
+                                            text: gameCard.modelData.away.name || gameCard.modelData.away.abbr
+                                            font.family: "SF Compact Text"
+                                            font.weight: (!gameCard.isUpcoming && gameCard.modelData.away.score >= gameCard.modelData.home.score) ? Font.Bold : Font.Medium
+                                            font.pixelSize: root.s(13)
+                                            color: (!gameCard.isUpcoming && gameCard.modelData.home.score > gameCard.modelData.away.score) ? root.subtext0 : root.text
+                                            elide: Text.ElideRight
                                         }
+
+                                        Text {
+                                            visible: gameCard.modelData.away.record !== ""
+                                            text: gameCard.modelData.away.record
+                                            font.family: "SF Compact Text"
+                                            font.pixelSize: root.s(11)
+                                            color: root.subtext0
+                                        }
+
+                                        Item { Layout.fillWidth: true }
 
                                         Text {
                                             visible: !gameCard.isUpcoming
@@ -1309,15 +1319,15 @@ Item {
                                         }
                                     }
 
-                                    // Home Team Row
+                                    // Home Team Row (compact single-line)
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: root.s(8)
+                                        spacing: root.s(7)
 
                                         Image {
                                             visible: gameCard.modelData.home.logo !== ""
-                                            Layout.preferredWidth: root.s(24)
-                                            Layout.preferredHeight: root.s(24)
+                                            Layout.preferredWidth: root.s(20)
+                                            Layout.preferredHeight: root.s(20)
                                             source: gameCard.modelData.home.logo
                                             fillMode: Image.PreserveAspectFit
                                             smooth: true
@@ -1325,28 +1335,24 @@ Item {
                                             asynchronous: true
                                         }
 
-                                        Column {
-                                            Layout.fillWidth: true
-                                            spacing: 0
-
-                                            Text {
-                                                text: gameCard.modelData.home.name || gameCard.modelData.home.abbr
-                                                font.family: "SF Compact Text"
-                                                font.weight: (!gameCard.isUpcoming && gameCard.modelData.home.score >= gameCard.modelData.away.score) ? Font.Bold : Font.Medium
-                                                font.pixelSize: root.s(13)
-                                                color: (!gameCard.isUpcoming && gameCard.modelData.away.score > gameCard.modelData.home.score) ? root.subtext0 : root.text
-                                                elide: Text.ElideRight
-                                                width: parent.width
-                                            }
-
-                                            Text {
-                                                visible: gameCard.modelData.home.record !== ""
-                                                text: gameCard.modelData.home.abbr + " · " + gameCard.modelData.home.record
-                                                font.family: "SF Compact Text"
-                                                font.pixelSize: root.s(10)
-                                                color: root.subtext0
-                                            }
+                                        Text {
+                                            text: gameCard.modelData.home.name || gameCard.modelData.home.abbr
+                                            font.family: "SF Compact Text"
+                                            font.weight: (!gameCard.isUpcoming && gameCard.modelData.home.score >= gameCard.modelData.away.score) ? Font.Bold : Font.Medium
+                                            font.pixelSize: root.s(13)
+                                            color: (!gameCard.isUpcoming && gameCard.modelData.away.score > gameCard.modelData.home.score) ? root.subtext0 : root.text
+                                            elide: Text.ElideRight
                                         }
+
+                                        Text {
+                                            visible: gameCard.modelData.home.record !== ""
+                                            text: gameCard.modelData.home.record
+                                            font.family: "SF Compact Text"
+                                            font.pixelSize: root.s(11)
+                                            color: root.subtext0
+                                        }
+
+                                        Item { Layout.fillWidth: true }
 
                                         Text {
                                             visible: !gameCard.isUpcoming
@@ -1369,7 +1375,7 @@ Item {
                                     ColumnLayout {
                                         visible: gameCard.hasLeaders
                                         Layout.fillWidth: true
-                                        spacing: root.s(4)
+                                        spacing: root.s(3)
 
                                         Repeater {
                                             model: gameCard.hasLeaders ? gameCard.modelData.leaders : []
@@ -1378,12 +1384,12 @@ Item {
                                                 id: miniLeaderRow
                                                 required property var modelData
                                                 Layout.fillWidth: true
-                                                spacing: root.s(6)
+                                                spacing: root.s(5)
 
                                                 Item {
                                                     visible: miniLeaderRow.modelData.headshot !== ""
-                                                    Layout.preferredWidth: root.s(20)
-                                                    Layout.preferredHeight: root.s(20)
+                                                    Layout.preferredWidth: root.s(18)
+                                                    Layout.preferredHeight: root.s(18)
 
                                                     Rectangle {
                                                         anchors.fill: parent
@@ -1429,7 +1435,7 @@ Item {
                                                     text: miniLeaderRow.modelData.stats
                                                     font.family: "SF Compact Text"
                                                     font.weight: Font.Medium
-                                                    font.pixelSize: root.s(10)
+                                                    font.pixelSize: root.s(11)
                                                     color: root.subtext1
                                                     elide: Text.ElideRight
                                                     horizontalAlignment: Text.AlignRight
@@ -1441,15 +1447,29 @@ Item {
                             }
                         }
                     }
+                }
 
-                    // Loading / Empty state for Games
+                // Centered Loading / Empty state for Games (outside Flickable so never clipped)
+                Column {
+                    visible: root.activeMode === "games" && !root.inBoxscore && (NbaService.dateLoading || root.sortedGames.length === 0)
+                    anchors.centerIn: parent
+                    spacing: root.s(6)
+
                     Text {
-                        visible: NbaService.dateLoading || root.sortedGames.length === 0
-                        anchors.centerIn: parent
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: (NbaService.loading || NbaService.dateLoading) ? "󰑐" : "󰃭"
+                        font.family: "Symbols Nerd Font"
+                        font.pixelSize: root.s(24)
+                        color: root.overlay1
+                    }
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
                         text: (NbaService.loading || NbaService.dateLoading)
                             ? "Loading NBA games..."
                             : "No NBA games scheduled on this date."
                         font.family: "SF Compact Text"
+                        font.weight: Font.Medium
                         font.pixelSize: root.s(13)
                         color: root.subtext0
                     }
@@ -1461,20 +1481,18 @@ Item {
                 Flickable {
                     id: leadersFlick
                     anchors.fill: parent
-                    visible: root.activeMode === "leaders"
+                    visible: root.activeMode === "leaders" && root.leaderEntries.length > 0
                     contentWidth: width
                     contentHeight: leadersCol.implicitHeight + root.s(4)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
-                    }
+                    ScrollBar.vertical: ThinScrollBar {}
 
                     ColumnLayout {
                         id: leadersCol
-                        width: leadersFlick.width - root.s(4)
-                        spacing: root.s(8)
+                        width: leadersFlick.width - root.s(8)
+                        spacing: root.s(6)
 
                         Repeater {
                             model: root.leaderEntries
@@ -1485,8 +1503,8 @@ Item {
                                 required property int index
 
                                 Layout.fillWidth: true
-                                implicitHeight: root.s(58)
-                                radius: root.s(11)
+                                implicitHeight: root.s(48)
+                                radius: root.s(10)
                                 color: leaderMa.containsMouse ? root.cardBgHover : root.cardBg
                                 border.width: 1
                                 border.color: leaderMa.containsMouse ? root.hairlineStrong : root.hairline
@@ -1509,8 +1527,8 @@ Item {
                                     }
 
                                     Item {
-                                        Layout.preferredWidth: root.s(36)
-                                        Layout.preferredHeight: root.s(36)
+                                        Layout.preferredWidth: root.s(30)
+                                        Layout.preferredHeight: root.s(30)
 
                                         Rectangle {
                                             anchors.fill: parent
@@ -1628,15 +1646,16 @@ Item {
                             }
                         }
                     }
+                }
 
-                    Text {
-                        visible: root.leaderEntries.length === 0
-                        anchors.centerIn: parent
-                        text: "No player stat lines for this date yet."
-                        font.family: "SF Compact Text"
-                        font.pixelSize: root.s(13)
-                        color: root.subtext0
-                    }
+                // Centered Empty state for Leaders (outside Flickable)
+                Text {
+                    visible: root.activeMode === "leaders" && root.leaderEntries.length === 0
+                    anchors.centerIn: parent
+                    text: "No player stat lines for this date yet."
+                    font.family: "SF Compact Text"
+                    font.pixelSize: root.s(13)
+                    color: root.subtext0
                 }
 
                 // -------------------------------------------------------------
@@ -1645,20 +1664,18 @@ Item {
                 Flickable {
                     id: newsFlick
                     anchors.fill: parent
-                    visible: root.activeMode === "news"
+                    visible: root.activeMode === "news" && NbaService.news && NbaService.news.length > 0
                     contentWidth: width
                     contentHeight: newsCol.implicitHeight + root.s(4)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
-                    }
+                    ScrollBar.vertical: ThinScrollBar {}
 
                     ColumnLayout {
                         id: newsCol
-                        width: newsFlick.width - root.s(4)
-                        spacing: root.s(8)
+                        width: newsFlick.width - root.s(8)
+                        spacing: root.s(6)
 
                         Repeater {
                             model: NbaService.news
@@ -1668,8 +1685,8 @@ Item {
                                 required property var modelData
 
                                 Layout.fillWidth: true
-                                implicitHeight: newsCardCol.implicitHeight + root.s(20)
-                                radius: root.s(11)
+                                implicitHeight: newsCardCol.implicitHeight + root.s(16)
+                                radius: root.s(10)
                                 color: newsMa.containsMouse ? root.cardBgHover : root.cardBg
                                 border.width: 1
                                 border.color: newsMa.containsMouse ? Qt.alpha(root.peach, 0.45) : root.hairline
@@ -1681,8 +1698,8 @@ Item {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.top: parent.top
-                                    anchors.margins: root.s(10)
-                                    spacing: root.s(5)
+                                    anchors.margins: root.s(8)
+                                    spacing: root.s(4)
 
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -1762,15 +1779,16 @@ Item {
                             }
                         }
                     }
+                }
 
-                    Text {
-                        visible: !NbaService.news || NbaService.news.length === 0
-                        anchors.centerIn: parent
-                        text: "No NBA news articles available right now."
-                        font.family: "SF Compact Text"
-                        font.pixelSize: root.s(13)
-                        color: root.subtext0
-                    }
+                // Centered Empty state for News (outside Flickable)
+                Text {
+                    visible: root.activeMode === "news" && (!NbaService.news || NbaService.news.length === 0)
+                    anchors.centerIn: parent
+                    text: "No NBA news articles available right now."
+                    font.family: "SF Compact Text"
+                    font.pixelSize: root.s(13)
+                    color: root.subtext0
                 }
             }
         }
@@ -1802,9 +1820,9 @@ Item {
             Rectangle {
                 id: calCard
                 anchors.top: parent.top
-                anchors.topMargin: root.s(110)
+                anchors.topMargin: root.s(90)
                 anchors.right: parent.right
-                anchors.rightMargin: root.s(16)
+                anchors.rightMargin: root.s(12)
                 width: root.s(268)
                 height: calPopoverCol.implicitHeight + root.s(24)
                 radius: root.s(14)
