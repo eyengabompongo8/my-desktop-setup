@@ -1,0 +1,69 @@
+# Morpheus Red-Pill / Blue-Pill GRUB2 Theme (1920x1080 Giant-Icon layout)
+# Arch Linux vs. Microslop — part of imperative-dots
+
+title-text: ""
+desktop-color: "#000000"
+
+terminal-font: "JetBrains Mono Regular 16"
+terminal-left: "10%"
+terminal-top: "12%"
+terminal-width: "80%"
+terminal-height: "76%"
+terminal-border: "0"
+
+# Full-screen 1-item Giant-Icon boot menu:
+# Pressing UP/DOWN swaps the full 1920x1080 OS icon (icons/arch.png, icons/windows.png, etc.)
++ boot_menu {
+    left = 0
+    top = 0
+    width = 1920
+    height = 1080
+    item_font = "JetBrains Mono Regular 14"
+    item_color = "#000000"
+    selected_item_color = "#000000"
+    icon_width = 1920
+    icon_height = 1080
+    item_height = 1080
+    item_padding = 0
+    item_spacing = 0
+    item_icon_space = 0
+    scrollbar = false
+}
+
+# Subtle countdown text
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 924
+    width = 100%
+    height = 24
+    align = "center"
+    font = "JetBrains Mono Regular 14"
+    color = "#8c8f99"
+    text = "Booting in %d s"
+}
+
+# Minimal crimson countdown progress bar
++ progress_bar {
+    id = "__timeout__"
+    left = 50%-155
+    top = 958
+    width = 310
+    height = 4
+    fg_color = "#e63946"
+    bg_color = "#1c1c22"
+    border_color = "#1c1c22"
+    text = ""
+}
+
+# Keybind hint footer
++ label {
+    left = 0
+    top = 984
+    width = 100%
+    height = 24
+    align = "center"
+    font = "JetBrains Mono Regular 14"
+    color = "#5c6070"
+    text = "UP/DOWN Switch Pill   |   ENTER Boot   |   E Edit   |   C Console"
+}

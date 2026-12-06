@@ -295,6 +295,68 @@ EOF
 }
 
 # ------------------------------------------------------------------------------
+# GRUB Bootloader Theme Configuration
+# ------------------------------------------------------------------------------
+setup_grub() {
+  log_section "Configuring GRUB Bootloader Theme"
+
+  local theme_src="$REPO_DIR/.config/grub/themes/morpheus-arch"
+  local theme_dst="/boot/grub/themes/morpheus-arch"
+  local grub_default="/etc/default/grub"
+
+  if [ ! -d "$theme_src" ]; then
+    log_skip "GRUB theme source directory not found"
+    return 0
+  fi
+
+  if ! command -v grub-mkconfig &>/dev/null || [ ! -f "$grub_default" ]; then
+    log_skip "GRUB not detected on this system"
+    return 0
+  fi
+
+  if [ "$DRY_RUN" = true ]; then
+    log_ok "[DRY RUN] Would install GRUB theme to $theme_dst"
+    log_ok "[DRY RUN] Would set GRUB_THEME & GRUB_GFXMODE=1920x1080,auto in $grub_default"
+    log_ok "[DRY RUN] Would run grub-mkconfig -o /boot/grub/grub.cfg"
+    return 0
+  fi
+
+  sudo mkdir -p "$theme_dst/icons"
+  sudo cp "$theme_src/theme.txt" "$theme_src/"*.pf2 "$theme_dst/"
+  sudo cp "$theme_src/icons/"*.png "$theme_dst/icons/"
+
+  # Copy neutral fallback frame for non-Arch/Windows classes (FAT32-safe, no symlinks)
+  local fallback_class
+  for fallback_class in efi os submenu recovery unset; do
+    sudo cp "$theme_dst/icons/neutral.png" "$theme_dst/icons/${fallback_class}.png"
+  done
+
+  # Safely set GRUB_THEME without touching kernel/resume parameters
+  if grep -qE '^#?GRUB_THEME=' "$grub_default"; then
+    sudo sed -i -E "s|^#?GRUB_THEME=.*|GRUB_THEME=\"${theme_dst}/theme.txt\"|" "$grub_default"
+  else
+    printf '\nGRUB_THEME="%s/theme.txt"\n' "$theme_dst" | sudo tee -a "$grub_default" >/dev/null
+  fi
+
+  # Lock 1920x1080 (with auto fallback) so 1920x1080 Giant Icons align cleanly
+  if grep -qE '^#?GRUB_GFXMODE=' "$grub_default"; then
+    sudo sed -i -E 's|^#?GRUB_GFXMODE=.*|GRUB_GFXMODE=1920x1080,auto|' "$grub_default"
+  else
+    printf 'GRUB_GFXMODE=1920x1080,auto\n' | sudo tee -a "$grub_default" >/dev/null
+  fi
+
+  # Ensure graphical terminal output is not forced to plain console
+  sudo sed -i -E 's|^GRUB_TERMINAL_OUTPUT=console|#GRUB_TERMINAL_OUTPUT=console|' "$grub_default"
+
+  if sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1; then
+    log_ok "GRUB morpheus-arch theme enabled (/boot/grub/grub.cfg updated)"
+  else
+    log_fail "grub-mkconfig failed — check /etc/default/grub"
+    return 1
+  fi
+}
+
+# ------------------------------------------------------------------------------
 # External Repositories Deployment (Neovim, Yazi)
 # ------------------------------------------------------------------------------
 deploy_repo() {
@@ -485,6 +547,7 @@ run_full() {
   install_packages
   install_themes_and_fonts
   setup_sddm
+  setup_grub
   deploy_dotfiles
   configure_services
   log_section "Installation Complete!"
@@ -509,12 +572,13 @@ interactive_menu() {
   draw_header
 
   local options=(
-    "1. 🚀 Full Installation / Update  (Packages, Themes, Fonts, SDDM, Configs)"
+    "1. 🚀 Full Installation / Update  (Packages, Themes, Fonts, SDDM, GRUB, Configs)"
     "2. ⚡ Fast Sync (Configs Only)     (Instantly copy .config & compile templates)"
     "3. 📦 Install Packages Only       (Read & install from packages.txt)"
     "4. 🎨 Install Themes & Fonts Only (WhiteSur GTK/Icons & Nerd Fonts)"
     "5. 🖥️ Configure SDDM Theme Only   (matugen-minimal Wayland login)"
-    "6. 🚪 Exit"
+    "6. 💊 Configure GRUB Theme Only   (morpheus-arch Red/Blue Pill bootloader)"
+    "7. 🚪 Exit"
   )
 
   local choice=""
@@ -524,20 +588,21 @@ interactive_menu() {
       --layout=reverse \
       --border=rounded \
       --margin=1,2 \
-      --height=12 \
+      --height=13 \
       --prompt=" Select Action > " \
       --header=" Use ARROW KEYS and ENTER to choose ")
   else
     printf "Choose an option:\n"
     for opt in "${options[@]}"; do printf "  %s\n" "$opt"; done
-    read -rp "Enter choice [1-6]: " raw_choice
+    read -rp "Enter choice [1-7]: " raw_choice
     case "$raw_choice" in
       1) choice="1" ;;
       2) choice="2" ;;
       3) choice="3" ;;
       4) choice="4" ;;
       5) choice="5" ;;
-      *) choice="6" ;;
+      6) choice="6" ;;
+      *) choice="7" ;;
     esac
   fi
 
@@ -547,6 +612,7 @@ interactive_menu() {
     *"3."* | "3") [ "$DRY_RUN" != true ] && sudo -v; install_packages ;;
     *"4."* | "4") [ "$DRY_RUN" != true ] && sudo -v; install_themes_and_fonts ;;
     *"5."* | "5") [ "$DRY_RUN" != true ] && sudo -v; setup_sddm ;;
+    *"6."* | "6") [ "$DRY_RUN" != true ] && sudo -v; setup_grub ;;
     *) log_info "Exiting."; exit 0 ;;
   esac
 }
@@ -574,6 +640,9 @@ for arg in "$@"; do
       ;;
     --sddm)
       ACTION="sddm"
+      ;;
+    --grub)
+      ACTION="grub"
       ;;
     --help | -h)
       ACTION="help"
@@ -614,6 +683,11 @@ case "$ACTION" in
     [ "$DRY_RUN" != true ] && sudo -v
     setup_sddm
     ;;
+  grub)
+    draw_header
+    [ "$DRY_RUN" != true ] && sudo -v
+    setup_grub
+    ;;
   help)
     printf "Usage: ./install.sh [OPTION] [--dry-run|-n]\n\n"
     printf "Options:\n"
@@ -624,6 +698,7 @@ case "$ACTION" in
     printf "  --pkgs, -p          Install packages from packages.txt only\n"
     printf "  --themes, -t        Install WhiteSur themes and Nerd Fonts only\n"
     printf "  --sddm              Configure SDDM matugen-minimal theme only\n"
+    printf "  --grub              Configure GRUB morpheus-arch theme only\n"
     printf "  --dry-run, -n       Simulate actions without modifying files or system\n"
     printf "  --help, -h          Show this help message\n"
     ;;
