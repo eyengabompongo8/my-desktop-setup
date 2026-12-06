@@ -851,23 +851,65 @@ Rectangle {
             indicator: Text {
                 x: sessionMenu.width - width - (12 * root.sc)
                 y: (sessionMenu.height - height) / 2
-                text: sessionMenu.popup.visible ? "" : ""
+                text: ""
                 font.family: "SF Pro "
                 font.pixelSize: 11 * root.sc
                 color: (sessionMenu.hovered || sessionMenu.popup.visible) ? Colors.text : Colors.subtext0
+                rotation: sessionMenu.popup.visible ? 180 : 0
                 Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }
 
             popup: Popup {
+                id: sessionPopup
                 y: -(height + (8 * root.sc))
                 width: sessionMenu.width
                 padding: 6 * root.sc
+                transformOrigin: Item.Bottom
+
+                enter: Transition {
+                    ParallelAnimation {
+                        NumberAnimation {
+                            property: "opacity"
+                            from: 0.0
+                            to: 1.0
+                            duration: 170
+                            easing.type: Easing.OutCubic
+                        }
+                        NumberAnimation {
+                            property: "scale"
+                            from: 0.95
+                            to: 1.0
+                            duration: 180
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                exit: Transition {
+                    ParallelAnimation {
+                        NumberAnimation {
+                            property: "opacity"
+                            from: 1.0
+                            to: 0.0
+                            duration: 120
+                            easing.type: Easing.InCubic
+                        }
+                        NumberAnimation {
+                            property: "scale"
+                            from: 1.0
+                            to: 0.96
+                            duration: 120
+                            easing.type: Easing.InCubic
+                        }
+                    }
+                }
 
                 background: Rectangle {
-                    color: Qt.alpha(Colors.base, 0.88)
+                    color: Qt.alpha(Colors.base, 0.90)
                     radius: 12 * root.sc
                     border.width: Math.max(1, 1 * root.sc)
-                    border.color: Qt.alpha(Colors.text, 0.10)
+                    border.color: Qt.alpha(Colors.text, 0.12)
                     clip: true
 
                     // Inset top accent hairline
@@ -888,37 +930,83 @@ Rectangle {
                     }
                 }
 
+                onOpened: sessionList.hoveredIndex = -1
+
                 contentItem: ListView {
+                    id: sessionList
+                    property int hoveredIndex: -1
                     clip: true
                     implicitHeight: Math.min(contentHeight, 220 * root.sc)
                     spacing: 2 * root.sc
                     model: sessionMenu.popup.visible ? sessionMenu.delegateModel : null
+                    currentIndex: hoveredIndex >= 0 ? hoveredIndex : sessionMenu.highlightedIndex
+                    highlightFollowsCurrentItem: true
+                    highlightMoveDuration: 150
+                    highlightMoveVelocity: -1
+                    highlightResizeDuration: 120
+
+                    highlight: Rectangle {
+                        radius: 7 * root.sc
+                        color: Qt.alpha(Colors.mauve, 0.16)
+                        border.width: Math.max(1, 1 * root.sc)
+                        border.color: Qt.alpha(Colors.mauve, 0.30)
+                    }
+
                     ScrollIndicator.vertical: ScrollIndicator {}
                 }
             }
 
             delegate: ItemDelegate {
+                id: sessionDelegate
                 width: sessionMenu.popup.width - (12 * root.sc)
                 height: 34 * root.sc
                 padding: 8 * root.sc
+                hoverEnabled: true
                 highlighted: sessionMenu.highlightedIndex === index
+                scale: down ? 0.97 : 1.0
 
-                contentItem: Text {
-                    text: model.name
-                    color: hovered || highlighted ? Colors.mauve : Colors.text
-                    font: sessionMenu.font
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
-                    Behavior on color { ColorAnimation { duration: 140 } }
+                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+
+                onHoveredChanged: {
+                    if (hovered) {
+                        sessionList.hoveredIndex = index;
+                    } else if (sessionList.hoveredIndex === index) {
+                        sessionList.hoveredIndex = -1;
+                    }
+                }
+
+                contentItem: RowLayout {
+                    spacing: 8 * root.sc
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignVCenter
+                        width: 4 * root.sc
+                        height: (sessionMenu.currentIndex === index) ? 14 * root.sc : 0
+                        radius: 2 * root.sc
+                        color: Colors.mauve
+                        opacity: (sessionMenu.currentIndex === index) ? 1.0 : 0.0
+                        Behavior on height { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: model.name
+                        color: (sessionDelegate.hovered || sessionDelegate.highlighted || sessionMenu.currentIndex === index)
+                            ? Colors.mauve
+                            : Colors.text
+                        font: sessionMenu.font
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: (sessionDelegate.hovered || sessionDelegate.highlighted) ? 3 * root.sc : 0
+                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Behavior on leftPadding { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
                 }
 
                 background: Rectangle {
                     radius: 7 * root.sc
-                    color: hovered || highlighted ? Qt.alpha(Colors.mauve, 0.14) : "transparent"
-                    border.width: Math.max(1, 1 * root.sc)
-                    border.color: hovered || highlighted ? Qt.alpha(Colors.mauve, 0.25) : "transparent"
-                    Behavior on color { ColorAnimation { duration: 140 } }
-                    Behavior on border.color { ColorAnimation { duration: 140 } }
+                    color: "transparent"
                 }
             }
         }
