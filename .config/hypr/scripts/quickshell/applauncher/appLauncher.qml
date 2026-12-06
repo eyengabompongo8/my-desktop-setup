@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Window
-import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import "../"
+import "AppFuzzySearch.js" as Fuzzy
 
 Item {
     id: window
@@ -16,16 +16,16 @@ Item {
         id: scaler
         currentWidth: Screen.width
     }
-    
-    function s(val) { 
-        return scaler.s(val); 
+
+    function s(val) {
+        return scaler.s(val);
     }
 
     // -------------------------------------------------------------------------
-    // COLORS (Expanded Dynamic Matugen Palette)
+    // COLORS (Dynamic Matugen Palette)
     // -------------------------------------------------------------------------
     MatugenColors { id: _theme }
-    
+
     readonly property color base: _theme.base
     readonly property color mantle: _theme.mantle
     readonly property color crust: _theme.crust
@@ -36,7 +36,7 @@ Item {
     readonly property color surface0: _theme.surface0
     readonly property color surface1: _theme.surface1
     readonly property color surface2: _theme.surface2
-    
+
     readonly property color mauve: _theme.mauve || "#cba6f7"
     readonly property color pink: _theme.pink
     readonly property color red: _theme.red
@@ -48,25 +48,31 @@ Item {
     readonly property color sapphire: _theme.sapphire
     readonly property color blue: _theme.blue
 
+    readonly property color cardBg: Qt.alpha(window.surface0, 0.55)
+    readonly property color cardBgHover: Qt.alpha(window.surface1, 0.65)
+    readonly property color hairline: Qt.alpha(window.text, 0.08)
+    readonly property color hairlineStrong: Qt.alpha(window.text, 0.16)
+
     // -------------------------------------------------------------------------
-    // STATE & LOGIC
+    // STATE & FUZZY SEARCH LOGIC
     // -------------------------------------------------------------------------
     property var allApps: []
+    property string currentQuery: ""
 
     Process {
         id: appFetcher
         running: true
         command: ["bash", "-c", "python3 " + Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/applauncher/app_fetcher.py"]
-        
+
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     if (this.text && this.text.trim().length > 0) {
                         window.allApps = JSON.parse(this.text);
-                        filterApps("");
+                        filterApps(searchInput.text);
                     }
-                } catch(e) {
-                    console.log("Error parsing apps list: ", e);
+                } catch (e) {
+                    console.log("Error parsing apps list:", e);
                 }
             }
         }
@@ -76,73 +82,54 @@ Item {
         id: appModel
     }
 
-    // --- KEYBOARD NAV TRACKING (For Smart Highlight Morphing) ---
-    property bool isKeyboardNav: false
-    Timer {
-        id: keyboardNavTimer
-        interval: 500
-        repeat: false
-        onTriggered: window.isKeyboardNav = false
-    }
-
-    // --- SMART DIFFING FILTER ---
     function filterApps(query) {
-        // Disable morphing behavior so the highlight box sticks to the flying item
-        window.isKeyboardNav = false;
-        if (keyboardNavTimer.running) keyboardNavTimer.stop();
+        window.currentQuery = query || "";
+        let trimmed = window.currentQuery.trim();
+        let scored = [];
 
-        appList.currentIndex = -1;
-        appList.positionViewAtBeginning();
-
-        let q = query.toLowerCase();
-        let filtered = [];
-        
         for (let i = 0; i < allApps.length; i++) {
-            if (allApps[i].name.toLowerCase().includes(q)) {
-                filtered.push(allApps[i]);
+            let app = allApps[i];
+            let res = Fuzzy.scoreApp(trimmed, app);
+            if (res.matched) {
+                let sub = app.genericName || app.binary || "";
+                scored.push({
+                    name: app.name,
+                    exec: app.exec,
+                    icon: app.icon,
+                    subtitle: sub,
+                    nameIndicesJson: JSON.stringify(res.nameIndices),
+                    subIndicesJson: JSON.stringify(res.subIndices),
+                    score: res.score
+                });
             }
         }
 
-        for (let i = appModel.count - 1; i >= 0; i--) {
-            let currentName = appModel.get(i).name;
-            let keep = false;
-            for (let j = 0; j < filtered.length; j++) {
-                if (filtered[j].name === currentName) {
-                    keep = true;
-                    break;
-                }
-            }
-            if (!keep) {
-                appModel.remove(i);
-            }
+        if (trimmed.length > 0) {
+            scored.sort(function(a, b) {
+                if (b.score !== a.score) return b.score - a.score;
+                return a.name.localeCompare(b.name);
+            });
         }
 
-        for (let i = 0; i < filtered.length; i++) {
-            let targetApp = filtered[i];
-            
-            if (i < appModel.count) {
-                if (appModel.get(i).name !== targetApp.name) {
-                    let foundIdx = -1;
-                    for (let j = i + 1; j < appModel.count; j++) {
-                        if (appModel.get(j).name === targetApp.name) {
-                            foundIdx = j;
-                            break;
-                        }
-                    }
-                    if (foundIdx !== -1) {
-                        appModel.move(foundIdx, i, 1);
-                    } else {
-                        appModel.insert(i, targetApp);
-                    }
-                }
-            } else {
-                appModel.append(targetApp);
-            }
+        appModel.clear();
+        for (let i = 0; i < scored.length; i++) {
+            appModel.append(scored[i]);
         }
-        
+
         if (appModel.count > 0) {
             appList.currentIndex = 0;
+            appList.positionViewAtBeginning();
+        } else {
+            appList.currentIndex = -1;
         }
+    }
+
+    function moveSelection(delta) {
+        if (appModel.count === 0) return;
+        let next = appList.currentIndex + delta;
+        if (next < 0) next = appModel.count - 1;
+        else if (next >= appModel.count) next = 0;
+        appList.currentIndex = next;
     }
 
     function launchApp(execStr) {
@@ -150,10 +137,14 @@ Item {
         Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
     }
 
-    // --- AGGRESSIVE FOCUS MANAGEMENT ---
+    function closeLauncher() {
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+    }
+
+    // --- FOCUS MANAGEMENT ---
     Timer {
         id: focusTimer
-        interval: 50
+        interval: 40
         running: true
         repeat: false
         onTriggered: searchInput.forceActiveFocus()
@@ -173,22 +164,20 @@ Item {
         }
     }
 
-    Keys.onEscapePressed: {
-        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+    Keys.onEscapePressed: (event) => {
+        window.closeLauncher();
         event.accepted = true;
     }
 
-    // --- BACKGROUND ORBIT ANIMATION ---
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: true
-    }
-
-    // --- MAIN INTRO ANIMATION ---
+    // --- CRISP ENTRANCE ---
     property real introPhase: 0
     NumberAnimation on introPhase {
         id: introPhaseAnim
-        from: 0; to: 1; duration: 600; easing.type: Easing.OutExpo; running: true
+        from: 0
+        to: 1
+        duration: 220
+        easing.type: Easing.OutCubic
+        running: true
     }
 
     // -------------------------------------------------------------------------
@@ -197,82 +186,88 @@ Item {
     Rectangle {
         id: mainBg
         width: parent.width
-        
-        // --- DYNAMIC HEIGHT CALCULATION (Bottom-up Shrinking) ---
-        property real searchHeight: window.s(65)
-        property real separatorHeight: 1
-        property real itemHeight: window.s(60)
-        property real listSpacing: window.s(4)
-        property real maxListHeight: (8 * itemHeight) + (7 * listSpacing)
-        
-        property real targetListHeight: appModel.count === 0 ? 0 : Math.min((appModel.count * itemHeight) + ((appModel.count - 1) * listSpacing), maxListHeight)
-        property real targetMargins: appModel.count > 0 ? window.s(20) : 0
 
-        // Smoothly animated properties for elegant container morphing
+        readonly property real searchHeight: window.s(54)
+        readonly property real footerHeight: window.s(28)
+        readonly property real itemHeight: window.s(48)
+        readonly property real listSpacing: window.s(4)
+        readonly property real maxListHeight: (8 * itemHeight) + (7 * listSpacing)
+        readonly property real emptyHeight: window.s(76)
+
+        readonly property real targetListHeight: {
+            if (appModel.count === 0) return window.currentQuery.trim().length > 0 ? emptyHeight : 0;
+            return Math.min((appModel.count * itemHeight) + ((appModel.count - 1) * listSpacing), maxListHeight);
+        }
+        readonly property real targetMargins: targetListHeight > 0 ? window.s(16) : 0
+
         property real animatedListHeight: targetListHeight
         property real animatedMargins: targetMargins
 
-        Behavior on animatedListHeight { 
-            NumberAnimation { duration: 500; easing.type: Easing.OutExpo } 
+        Behavior on animatedListHeight {
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
-        Behavior on animatedMargins { 
-            NumberAnimation { duration: 500; easing.type: Easing.OutExpo } 
+        Behavior on animatedMargins {
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
-        
-        height: searchHeight + separatorHeight + animatedMargins + animatedListHeight
+
+        height: searchHeight + 1 + animatedMargins + animatedListHeight + 1 + footerHeight
 
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
 
-        radius: window.s(16)
+        radius: window.s(14)
         color: window.base
-        border.color: window.surface1
+        border.color: window.hairlineStrong
         border.width: 1
         clip: true
 
-        transform: Translate { y: (window.introPhase - 1) * window.s(60) }
+        transform: Translate { y: (window.introPhase - 1) * window.s(12) }
         opacity: window.introPhase
 
-        // --- AMBIENT BLOBS ---
+        // Inset Top Accent Hairline
         Rectangle {
-            width: parent.width * 0.8; height: width; radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.cos(window.globalOrbitAngle * 2) * window.s(150)
-            y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
-            opacity: 0.08
-            color: window.mauve
-            Behavior on color { ColorAnimation { duration: 1000 } }
-        }
-        
-        Rectangle {
-            width: parent.width * 0.9; height: width; radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.sin(window.globalOrbitAngle * 1.5) * window.s(-150)
-            y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
-            opacity: 0.06
-            color: window.blue
-            Behavior on color { ColorAnimation { duration: 1000 } }
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            height: window.s(2)
+            radius: height / 2
+            opacity: 0.85
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.15; color: window.mauve }
+                GradientStop { position: 0.85; color: Qt.alpha(window.blue, 0.45) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
         }
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            // --- SEARCH BAR ---
+            // =================================================================
+            // 1. SEARCH BAR
+            // =================================================================
             Rectangle {
                 Layout.fillWidth: true
+                Layout.fillHeight: false
                 Layout.preferredHeight: mainBg.searchHeight
+                Layout.maximumHeight: mainBg.searchHeight
                 color: "transparent"
-                
+
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: window.s(15)
-                    anchors.leftMargin: window.s(20)
-                    anchors.rightMargin: window.s(20)
-                    spacing: window.s(15)
+                    anchors.leftMargin: window.s(16)
+                    anchors.rightMargin: window.s(14)
+                    spacing: window.s(11)
 
                     Text {
-                        text: ""
-                        font.family: "SF Pro "
-                        font.pixelSize: window.s(18)
+                        text: "󰍉"
+                        font.family: "Iosevka Nerd Font"
+                        font.pixelSize: window.s(17)
                         color: searchInput.activeFocus ? window.mauve : window.subtext0
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
@@ -281,268 +276,319 @@ Item {
                         id: searchInput
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        background: Item {} 
+                        background: Item {}
                         color: window.text
+                        selectionColor: Qt.alpha(window.mauve, 0.35)
+                        selectedTextColor: window.text
                         font.family: "SF Pro Display"
-                        font.pixelSize: window.s(16)
-                        
-                        placeholderText: "Search..."
-                        placeholderTextColor: window.subtext0 
-                        
+                        font.weight: Font.Medium
+                        font.pixelSize: window.s(15)
+
+                        placeholderText: "Search applications..."
+                        placeholderTextColor: window.overlay1
+
                         verticalAlignment: TextInput.AlignVCenter
                         focus: true
 
                         onTextChanged: filterApps(text)
 
-                        Keys.onDownPressed: {
-                            window.isKeyboardNav = true;
-                            keyboardNavTimer.restart();
-                            if (appList.currentIndex < appModel.count - 1) {
-                                appList.currentIndex++;
+                        Keys.onPressed: (event) => {
+                            if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_J || event.key === Qt.Key_N)) {
+                                window.moveSelection(1);
+                                event.accepted = true;
+                            } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_K || event.key === Qt.Key_P)) {
+                                window.moveSelection(-1);
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Tab) {
+                                window.moveSelection(1);
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Backtab) {
+                                window.moveSelection(-1);
+                                event.accepted = true;
                             }
+                        }
+
+                        Keys.onDownPressed: (event) => {
+                            window.moveSelection(1);
                             event.accepted = true;
                         }
-                        Keys.onUpPressed: {
-                            window.isKeyboardNav = true;
-                            keyboardNavTimer.restart();
-                            if (appList.currentIndex > 0) {
-                                appList.currentIndex--;
-                            }
+                        Keys.onUpPressed: (event) => {
+                            window.moveSelection(-1);
                             event.accepted = true;
                         }
-                        Keys.onReturnPressed: {
+                        Keys.onReturnPressed: (event) => {
                             if (appList.currentIndex >= 0 && appList.currentIndex < appModel.count) {
                                 launchApp(appModel.get(appList.currentIndex).exec);
                             }
                             event.accepted = true;
                         }
-                        Keys.onEscapePressed: {
-                            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+                        Keys.onEscapePressed: (event) => {
+                            window.closeLauncher();
                             event.accepted = true;
+                        }
+                    }
+
+                    // Clear query button
+                    Rectangle {
+                        visible: searchInput.text.length > 0
+                        Layout.preferredWidth: window.s(22)
+                        Layout.preferredHeight: window.s(22)
+                        radius: window.s(6)
+                        color: clearMa.containsMouse ? window.cardBgHover : Qt.alpha(window.text, 0.06)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰅖"
+                            font.family: "Iosevka Nerd Font"
+                            font.pixelSize: window.s(12)
+                            color: clearMa.containsMouse ? window.text : window.subtext0
+                        }
+
+                        MouseArea {
+                            id: clearMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                searchInput.text = "";
+                                searchInput.forceActiveFocus();
+                            }
+                        }
+                    }
+
+                    // Match Counter Pill
+                    Rectangle {
+                        Layout.preferredHeight: window.s(22)
+                        Layout.preferredWidth: countTxt.implicitWidth + window.s(12)
+                        radius: window.s(6)
+                        color: Qt.alpha(window.crust, 0.45)
+                        border.width: 1
+                        border.color: window.hairline
+
+                        Text {
+                            id: countTxt
+                            anchors.centerIn: parent
+                            font.family: "SF Mono"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: window.s(10)
+                            color: window.subtext0
+                            text: window.currentQuery.trim().length > 0
+                                ? (appModel.count + "/" + window.allApps.length)
+                                : window.allApps.length.toString()
                         }
                     }
                 }
             }
 
-            // --- SEPARATOR ---
+            // Hairline Separator
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: mainBg.separatorHeight
-                color: Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.5)
+                Layout.preferredHeight: 1
+                color: window.hairline
             }
 
-            // --- APPLICATION LIST ---
-            ListView {
-                id: appList
+            // =================================================================
+            // 2. APPLICATION LIST
+            // =================================================================
+            Item {
                 Layout.fillWidth: true
-                
                 Layout.preferredHeight: mainBg.animatedListHeight
                 Layout.topMargin: mainBg.animatedMargins / 2
                 Layout.bottomMargin: mainBg.animatedMargins / 2
                 Layout.leftMargin: window.s(10)
-                Layout.rightMargin: window.s(10)
-                
-                // clip: true is critical — it masks items that are outside the
-                // visible list area so they cannot bleed through during transitions.
+                Layout.rightMargin: window.s(6)
                 clip: true
-                model: appModel
-                spacing: mainBg.listSpacing
-                currentIndex: 0
-                boundsBehavior: Flickable.StopAtBounds
 
-                highlightFollowsCurrentItem: false
+                // Empty State
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: window.s(8)
+                    visible: appModel.count === 0 && window.currentQuery.trim().length > 0
 
-                onCurrentIndexChanged: {
-                    if (currentIndex >= 0) {
-                        positionViewAtIndex(currentIndex, ListView.Contain);
+                    Text {
+                        text: "󰍉"
+                        font.family: "Iosevka Nerd Font"
+                        font.pixelSize: window.s(16)
+                        color: window.overlay0
+                    }
+                    Text {
+                        text: "No matching applications"
+                        font.family: "SF Pro Text"
+                        font.weight: Font.Medium
+                        font.pixelSize: window.s(13)
+                        color: window.subtext0
                     }
                 }
 
-                // --- LIST ITEM TRANSITIONS ---
-                // Key fix: NO z-layer tricks. The ListView's own clip:true handles
-                // masking. Items animate only opacity + scale so they never visually
-                // "hang" outside the clipped region. The displaced transition slides
-                // existing items to their new positions without fighting the add/remove.
+                ListView {
+                    id: appList
+                    anchors.fill: parent
+                    clip: true
+                    model: appModel
+                    spacing: mainBg.listSpacing
+                    currentIndex: 0
+                    boundsBehavior: Flickable.StopAtBounds
+                    highlightFollowsCurrentItem: false
 
-                populate: Transition {
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 550; easing.type: Easing.OutExpo }
-                        NumberAnimation { property: "scale"; from: 0.88; to: 1; duration: 600; easing.type: Easing.OutExpo }
+                    onCurrentIndexChanged: {
+                        if (currentIndex >= 0) {
+                            positionViewAtIndex(currentIndex, ListView.Contain);
+                        }
                     }
-                }
 
-                add: Transition {
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 380; easing.type: Easing.OutExpo }
-                        NumberAnimation { property: "scale"; from: 0.88; to: 1; duration: 420; easing.type: Easing.OutExpo }
+                    ScrollBar.vertical: ScrollBar {
+                        id: vScrollBar
+                        policy: appList.contentHeight > appList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                        width: window.s(6)
+                        topPadding: window.s(2)
+                        bottomPadding: window.s(2)
+                        background: Item {}
+                        contentItem: Rectangle {
+                            implicitWidth: window.s(4)
+                            radius: window.s(2)
+                            color: vScrollBar.pressed || vScrollBar.hovered ? window.mauve : window.overlay1
+                            opacity: vScrollBar.pressed ? 0.95 : (vScrollBar.hovered ? 0.75 : 0.40)
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
+                        }
                     }
-                }
-                
-                remove: Transition {
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 0; duration: 280; easing.type: Easing.OutExpo }
-                        NumberAnimation { property: "scale"; to: 0.88; duration: 300; easing.type: Easing.OutExpo }
-                    }
-                }
-                
-                // displaced runs for items that are already in the list and just
-                // need to slide to a new position — keep it simple and fast so it
-                // finishes well before (or together with) the add transition.
-                displaced: Transition {
-                    NumberAnimation { properties: "x,y"; duration: 380; easing.type: Easing.OutExpo }
-                }
 
-                ScrollBar.vertical: ScrollBar {
-                    active: true
-                    policy: ScrollBar.AsNeeded
-                    contentItem: Rectangle {
-                        implicitWidth: window.s(4)
-                        radius: window.s(2)
-                        color: window.surface2
-                        opacity: 0.5
-                    }
-                }
+                    readonly property real rowWidth: appList.width - (vScrollBar.visible ? window.s(10) : window.s(4))
 
-                // --- MATTE MORPHING HIGHLIGHT ---
-                highlight: Item {
-                    z: 0 
-                    
-                    Rectangle {
-                        id: activeHighlight
-                        x: 0
-                        width: appList.width
-                        radius: window.s(8)
-                        color: window.mauve
+                    // Crisp Sliding Selection Highlight
+                    highlight: Item {
+                        z: 0
 
-                        property int prevIdx: 0
-                        property int curIdx: appList.currentIndex
+                        Rectangle {
+                            x: 0
+                            width: appList.rowWidth
+                            y: appList.currentItem ? appList.currentItem.y : 0
+                            height: appList.currentItem ? appList.currentItem.height : mainBg.itemHeight
+                            radius: window.s(10)
+                            color: Qt.alpha(window.mauve, 0.14)
+                            border.width: 1
+                            border.color: Qt.alpha(window.mauve, 0.50)
+                            opacity: appList.count > 0 && appList.currentIndex >= 0 ? 1.0 : 0.0
 
-                        onCurIdxChanged: {
-                            if (curIdx === -1) return; 
-                            
-                            if (curIdx > prevIdx) {
-                                bottomAnim.duration = 250; topAnim.duration = 450;
-                            } else if (curIdx < prevIdx) {
-                                topAnim.duration = 250; bottomAnim.duration = 450;
+                            Behavior on y { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
+
+                            // Crisp left accent bar
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                anchors.topMargin: window.s(9)
+                                anchors.bottomMargin: window.s(9)
+                                width: window.s(3)
+                                radius: window.s(2)
+                                color: window.mauve
                             }
-                            prevIdx = curIdx;
                         }
-
-                        // Track the current item's ACTUAL coordinates so it sticks mid-flight
-                        property real targetTop: appList.currentItem ? appList.currentItem.y : 0
-                        property real targetBottom: appList.currentItem ? (appList.currentItem.y + appList.currentItem.height) : 0
-
-                        property real actualTop: targetTop
-                        property real actualBottom: targetBottom
-
-                        // Only enable the morphed lagging behavior during keyboard navigation.
-                        // During search/diffing, it will instantly track the moving item.
-                        Behavior on actualTop { 
-                            enabled: window.isKeyboardNav
-                            NumberAnimation { id: topAnim; easing.type: Easing.OutExpo } 
-                        }
-                        Behavior on actualBottom { 
-                            enabled: window.isKeyboardNav
-                            NumberAnimation { id: bottomAnim; easing.type: Easing.OutExpo } 
-                        }
-
-                        y: actualTop
-                        height: actualBottom - actualTop
-                        
-                        // Makes the highlight respect the item's pop-in scale animation
-                        scale: appList.currentItem ? appList.currentItem.scale : 1
-                        
-                        opacity: appList.count > 0 && appList.currentIndex >= 0 ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 300 } }
                     }
-                }
 
-                delegate: Item {
-                    width: ListView.view.width
-                    height: mainBg.itemHeight
-                    z: 1 
-                    
-                    transformOrigin: Item.Center 
+                    delegate: Item {
+                        id: appDelegate
+                        width: appList.rowWidth
+                        height: mainBg.itemHeight
+                        z: 1
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: window.s(8)
-                        color: "transparent"
-                        
+                        readonly property bool isSelected: index === appList.currentIndex
+                        readonly property var nameIndices: {
+                            try { return model.nameIndicesJson ? JSON.parse(model.nameIndicesJson) : []; }
+                            catch (e) { return []; }
+                        }
+                        readonly property var subIndices: {
+                            try { return model.subIndicesJson ? JSON.parse(model.subIndicesJson) : []; }
+                            catch (e) { return []; }
+                        }
+
+                        // Subtle hover backdrop for non-selected items
                         Rectangle {
                             anchors.fill: parent
-                            radius: window.s(8)
-                            color: window.surface0
-                            opacity: ma.containsMouse && index !== appList.currentIndex ? 0.4 : 0
-                            Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutSine } }
+                            radius: window.s(10)
+                            color: window.cardBgHover
+                            opacity: ma.containsMouse && !appDelegate.isSelected ? 0.55 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 120 } }
                         }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.margins: window.s(10)
                             anchors.leftMargin: window.s(12)
-                            spacing: window.s(15)
+                            anchors.rightMargin: window.s(12)
+                            spacing: window.s(12)
 
-                            // --- TINTED ICON MATTE BOX ---
+                            // Clean Icon Container
                             Rectangle {
-                                Layout.preferredWidth: window.s(40)
-                                Layout.preferredHeight: window.s(40)
-                                radius: window.s(12)
-                                
-                                color: index === appList.currentIndex ? window.crust : window.surface0
-                                border.width: 0 
-                                clip: true
-                                
-                                property real activeScale: index === appList.currentIndex ? 1.15 : 1
-                                scale: activeScale
-                                Behavior on activeScale { 
-                                    NumberAnimation { duration: 500; easing.type: Easing.OutBack; easing.overshoot: 1.5 } 
-                                }
-                                Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutExpo } }
+                                Layout.preferredWidth: window.s(32)
+                                Layout.preferredHeight: window.s(32)
+                                radius: window.s(8)
+                                color: appDelegate.isSelected ? Qt.alpha(window.crust, 0.55) : Qt.alpha(window.text, 0.05)
+                                border.width: 1
+                                border.color: appDelegate.isSelected ? Qt.alpha(window.mauve, 0.35) : window.hairline
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on border.color { ColorAnimation { duration: 140 } }
 
                                 Image {
                                     anchors.centerIn: parent
-                                    width: window.s(24)
-                                    height: window.s(24)
+                                    width: window.s(22)
+                                    height: window.s(22)
                                     source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
-                                    sourceSize: Qt.size(64, 64)
+                                    sourceSize: Qt.size(48, 48)
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     smooth: true
                                     mipmap: true
                                 }
-                                
-                                // The Matugen Tint Overlay
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: window.s(12) 
-                                    
-                                    color: window.mauve
-                                    opacity: index === appList.currentIndex ? 0.25 : 0.08 
-                                    
-                                    Behavior on opacity { 
-                                        NumberAnimation { duration: 300; easing.type: Easing.OutExpo } 
-                                    }
+                            }
+
+                            // Name + Subtitle with Fuzzy Match Highlighting
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: window.s(1)
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.RichText
+                                    text: Fuzzy.highlightText(model.name, appDelegate.nameIndices, window.mauve.toString())
+                                    font.family: "SF Pro Text"
+                                    font.pixelSize: window.s(13)
+                                    font.weight: appDelegate.isSelected ? Font.Bold : Font.Medium
+                                    color: window.text
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: model.subtitle !== ""
+                                    Layout.fillWidth: true
+                                    textFormat: Text.RichText
+                                    text: Fuzzy.highlightText(model.subtitle, appDelegate.subIndices, window.mauve.toString())
+                                    font.family: "SF Pro Text"
+                                    font.pixelSize: window.s(10)
+                                    color: appDelegate.isSelected ? window.subtext0 : window.overlay1
+                                    elide: Text.ElideRight
                                 }
                             }
 
-                            Text {
-                                Layout.fillWidth: true
-                                text: model.name
-                                font.family: "SF Pro Text"
-                                font.pixelSize: window.s(14)
-                                font.weight: index === appList.currentIndex ? Font.Bold : Font.Medium
-                                color: index === appList.currentIndex ? window.crust : window.text
-                                elide: Text.ElideRight
-                                verticalAlignment: Text.AlignVCenter
-                                
-                                property real textShift: index === appList.currentIndex ? window.s(6) : 0
-                                transform: Translate { x: textShift }
-                                
-                                Behavior on textShift { 
-                                    NumberAnimation { duration: 500; easing.type: Easing.OutExpo } 
+                            // Enter Keycap Hint on Selected Row
+                            Rectangle {
+                                visible: appDelegate.isSelected
+                                Layout.preferredHeight: window.s(20)
+                                Layout.preferredWidth: enterHintTxt.implicitWidth + window.s(12)
+                                radius: window.s(5)
+                                color: Qt.alpha(window.mauve, 0.22)
+                                border.width: 1
+                                border.color: Qt.alpha(window.mauve, 0.45)
+
+                                Text {
+                                    id: enterHintTxt
+                                    anchors.centerIn: parent
+                                    text: "↵ OPEN"
+                                    font.family: "SF Mono"
+                                    font.weight: Font.Bold
+                                    font.pixelSize: window.s(8)
+                                    color: window.mauve
                                 }
-                                Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutExpo } }
                             }
                         }
 
@@ -550,11 +596,60 @@ Item {
                             id: ma
                             anchors.fill: parent
                             hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 appList.currentIndex = index;
                                 launchApp(model.exec);
                             }
                         }
+                    }
+                }
+            }
+
+            // Footer Hairline Separator
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: window.hairline
+            }
+
+            // =================================================================
+            // 3. COMPACT KEYBIND FOOTER
+            // =================================================================
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: mainBg.footerHeight
+                Layout.maximumHeight: mainBg.footerHeight
+                color: Qt.alpha(window.crust, 0.30)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: window.s(14)
+                    anchors.rightMargin: window.s(14)
+                    spacing: window.s(14)
+
+                    Text {
+                        font.family: "SF Mono"
+                        font.pixelSize: window.s(9)
+                        color: window.overlay1
+                        text: "↑↓ / C-j k  Navigate"
+                    }
+
+                    Text {
+                        font.family: "SF Mono"
+                        font.pixelSize: window.s(9)
+                        color: window.overlay1
+                        text: "↵  Launch"
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        font.family: "SF Mono"
+                        font.pixelSize: window.s(9)
+                        color: window.overlay1
+                        text: "Esc  Close"
                     }
                 }
             }

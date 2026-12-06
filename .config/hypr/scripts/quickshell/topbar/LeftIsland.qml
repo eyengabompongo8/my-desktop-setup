@@ -15,6 +15,10 @@ Item {
 
     MatugenColors { id: mocha }
 
+    readonly property real pillRadius: leftBox.barWindow.s(8)
+    readonly property color pillHover: Qt.alpha(mocha.surface1, 0.58)
+    readonly property color hairlineHover: Qt.alpha(mocha.text, 0.14)
+
     readonly property real settledWidth: leftRow.implicitWidth + leftBox.barWindow.s(22)
     readonly property real targetWidth: (leftBox.barWindow.isLeftHidden || !showLayout || leftBox.barWindow.isSettingsOpen) ? 0 : settledWidth
     property real animWidth: targetWidth
@@ -102,189 +106,218 @@ Item {
 
         Row {
             id: leftRow
-            property int pillHeight: leftBox.barWindow.s(32)
+            property int pillHeight: leftBox.barWindow.s(30)
             anchors.top: parent.top
             anchors.topMargin: (leftBox.barWindow.barHeight - pillHeight) / 2
             anchors.left: parent.left
             anchors.leftMargin: leftBox.barWindow.s(10)
             spacing: leftBox.barWindow.s(8)
 
-        // Tools Sub-Row
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: leftBox.barWindow.s(4)
-
-            Rectangle {
-                property bool isHovered: helpMouse.containsMouse
-                color: isHovered ? Qt.rgba(mocha.surface1.r, mocha.surface1.g, mocha.surface1.b, 0.6) : "transparent"
-                radius: leftBox.barWindow.s(10)
-
-                property real targetWidth: (leftBox.state && leftBox.state.showHelpIcon) ? leftBox.barWindow.s(32) : 0
-                width: targetWidth
-                height: leftRow.pillHeight
-                visible: targetWidth > 0 || opacity > 0
-                opacity: (leftBox.state && leftBox.state.showHelpIcon) ? 1.0 : 0.0
-                clip: true
-
-                Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
-                Behavior on opacity { NumberAnimation { duration: 300 } }
-                Behavior on color { ColorAnimation { duration: 200 } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰋗"
-                    font.family: "SF Pro "; font.pixelSize: leftBox.barWindow.s(20)
-                    color: mocha.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
-                    scale: parent.isHovered ? 1.15 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                }
-                MouseArea {
-                    id: helpMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle guide"])
-                }
-            }
-        }
-
-        // Divider between tools and workspaces
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: leftBox.barWindow.s(18)
-            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)
-            visible: (leftBox.state && leftBox.state.showHelpIcon) && (leftBox.state && leftBox.state.workspacesModel.count > 0)
-        }
-
-        // Workspaces Sub-Container
-        Item {
-            id: wsContainer
-            anchors.verticalCenter: parent.verticalCenter
-            width: wsLayout.implicitWidth
-            height: leftRow.pillHeight
-            visible: leftBox.state && leftBox.state.workspacesModel.count > 0
-
-            Rectangle {
-                id: activeHighlight
-                y: (parent.height - leftBox.barWindow.s(30)) / 2
-                height: leftBox.barWindow.s(30)
-                radius: leftBox.barWindow.s(10)
-                color: mocha.mauve
-                z: 0
-
-                property int prevIdx: 0
-                property int curIdx: leftBox.state ? leftBox.state.workspacesModel.activeIndex : 0
-
-                onCurIdxChanged: {
-                    if (curIdx > prevIdx) {
-                        rightAnim.duration = 200; leftAnim.duration = 350;
-                    } else if (curIdx < prevIdx) {
-                        leftAnim.duration = 200; rightAnim.duration = 350;
-                    }
-                    prevIdx = curIdx;
-                }
-
-                property real stepSize: leftBox.barWindow.s(30) + leftBox.barWindow.s(6)
-                property real targetLeft: curIdx * stepSize
-                property real targetRight: targetLeft + leftBox.barWindow.s(30)
-
-                property real actualLeft: targetLeft
-                property real actualRight: targetRight
-
-                Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo } }
-                Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo } }
-
-                x: actualLeft
-                width: actualRight - actualLeft
-                opacity: (leftBox.state && leftBox.state.workspacesModel.count > 0) ? 1 : 0
-            }
-
+            // Tools Sub-Row (Guide / Help Button)
             Row {
-                id: wsLayout
-                anchors.centerIn: parent
-                spacing: leftBox.barWindow.s(6)
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: leftBox.barWindow.s(4)
 
-                Repeater {
-                    model: leftBox.state ? leftBox.state.workspacesModel : null
-                    delegate: Rectangle {
-                        id: wsPill
-                        property bool isHovered: wsPillMouse.containsMouse
-                        property string stateLabel: model.wsState
-                        property string wsName: model.wsId
+                Rectangle {
+                    id: helpBtn
+                    property bool isHovered: helpMouse.containsMouse
+                    readonly property bool isActive: Boolean(leftBox.state && (leftBox.state.activeWidget === "guide" || leftBox.state.activeWidget === "help"))
 
-                        width: leftBox.barWindow.s(30)
-                        height: leftBox.barWindow.s(30)
-                        radius: leftBox.barWindow.s(10)
+                    color: isActive
+                        ? Qt.alpha(mocha.mauve, 0.16)
+                        : (isHovered ? leftBox.pillHover : "transparent")
+                    border.width: 1
+                    border.color: isActive
+                        ? Qt.alpha(mocha.mauve, 0.45)
+                        : (isHovered ? leftBox.hairlineHover : "transparent")
+                    radius: leftBox.pillRadius
 
-                        color: isHovered ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.1) : (stateLabel === "occupied" ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15) : "transparent")
+                    property real targetWidth: (leftBox.state && leftBox.state.showHelpIcon) ? leftBox.barWindow.s(28) : 0
+                    width: targetWidth
+                    height: leftBox.barWindow.s(28)
+                    visible: targetWidth > 0 || opacity > 0
+                    opacity: (leftBox.state && leftBox.state.showHelpIcon) ? 1.0 : 0.0
+                    clip: true
 
-                        scale: isHovered && stateLabel !== "active" ? 1.08 : 1.0
-                        Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                    Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
-                        property bool initAnimTrigger: false
-                        opacity: initAnimTrigger ? 1 : 0
-                        transform: Translate {
-                            y: wsPill.initAnimTrigger ? 0 : leftBox.barWindow.s(15)
-                            Behavior on y { NumberAnimation { duration: 500; easing.type: Easing.OutBack } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰋗"
+                        font.family: "SF Pro "
+                        font.pixelSize: leftBox.barWindow.s(19)
+                        color: helpBtn.isActive ? mocha.mauve : (helpBtn.isHovered ? mocha.text : mocha.subtext1)
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    MouseArea {
+                        id: helpMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle guide"])
+                    }
+                }
+            }
+
+            // Divider between tools and workspaces
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: leftBox.barWindow.s(14)
+                color: Qt.alpha(mocha.text, 0.10)
+                visible: (leftBox.state && leftBox.state.showHelpIcon) && (leftBox.state && leftBox.state.workspacesModel.count > 0)
+            }
+
+            // Workspaces Sub-Container
+            Item {
+                id: wsContainer
+                anchors.verticalCenter: parent.verticalCenter
+                width: wsLayout.implicitWidth
+                height: leftRow.pillHeight
+                visible: leftBox.state && leftBox.state.workspacesModel.count > 0
+
+                Rectangle {
+                    id: activeHighlight
+                    y: (parent.height - leftBox.barWindow.s(28)) / 2
+                    height: leftBox.barWindow.s(28)
+                    radius: leftBox.pillRadius
+                    color: mocha.mauve
+                    z: 0
+
+                    property int prevIdx: 0
+                    property int curIdx: leftBox.state ? leftBox.state.workspacesModel.activeIndex : 0
+
+                    onCurIdxChanged: {
+                        if (curIdx > prevIdx) {
+                            rightAnim.duration = 160; leftAnim.duration = 260;
+                        } else if (curIdx < prevIdx) {
+                            leftAnim.duration = 160; rightAnim.duration = 260;
                         }
+                        prevIdx = curIdx;
+                    }
 
-                        Component.onCompleted: {
-                            if (leftBox.state && !leftBox.state.startupCascadeFinished) {
-                                animTimer.interval = index * 60;
-                                animTimer.start();
-                            } else {
-                                initAnimTrigger = true;
+                    property real stepSize: leftBox.barWindow.s(28) + leftBox.barWindow.s(4)
+                    property real targetLeft: curIdx * stepSize
+                    property real targetRight: targetLeft + leftBox.barWindow.s(28)
+
+                    property real actualLeft: targetLeft
+                    property real actualRight: targetRight
+
+                    Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 200; easing.type: Easing.OutCubic } }
+                    Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 200; easing.type: Easing.OutCubic } }
+
+                    x: actualLeft
+                    width: actualRight - actualLeft
+                    opacity: (leftBox.state && leftBox.state.workspacesModel.count > 0) ? 1 : 0
+                }
+
+                Row {
+                    id: wsLayout
+                    anchors.centerIn: parent
+                    spacing: leftBox.barWindow.s(4)
+
+                    Repeater {
+                        model: leftBox.state ? leftBox.state.workspacesModel : null
+                        delegate: Rectangle {
+                            id: wsPill
+                            property bool isHovered: wsPillMouse.containsMouse
+                            property string stateLabel: model.wsState
+                            property string wsName: model.wsId
+                            readonly property bool isActive: Boolean(leftBox.state && index === leftBox.state.workspacesModel.activeIndex)
+
+                            width: leftBox.barWindow.s(28)
+                            height: leftBox.barWindow.s(28)
+                            radius: leftBox.pillRadius
+
+                            color: isActive
+                                ? "transparent"
+                                : (isHovered ? leftBox.pillHover : "transparent")
+                            border.width: 1
+                            border.color: isActive
+                                ? "transparent"
+                                : (isHovered ? leftBox.hairlineHover : "transparent")
+
+                            property bool initAnimTrigger: false
+                            opacity: initAnimTrigger ? 1 : 0
+                            transform: Translate {
+                                y: wsPill.initAnimTrigger ? 0 : leftBox.barWindow.s(10)
+                                Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+                            }
+
+                            Component.onCompleted: {
+                                if (leftBox.state && !leftBox.state.startupCascadeFinished) {
+                                    animTimer.interval = index * 45;
+                                    animTimer.start();
+                                } else {
+                                    initAnimTrigger = true;
+                                }
+                            }
+
+                            Timer {
+                                id: animTimer
+                                running: false
+                                repeat: false
+                                onTriggered: wsPill.initAnimTrigger = true
+                            }
+
+                            Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                            Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: wsName
+                                font.family: "SF Compact Display"
+                                font.pixelSize: leftBox.barWindow.s(14)
+                                font.weight: wsPill.isActive ? Font.Bold : (stateLabel === "occupied" ? Font.DemiBold : Font.Medium)
+                                color: wsPill.isActive
+                                    ? mocha.crust
+                                    : (isHovered ? mocha.text : (stateLabel === "occupied" ? mocha.text : mocha.overlay0))
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                            }
+
+                            // Subtle occupied indicator dot
+                            Rectangle {
+                                visible: !wsPill.isActive && stateLabel === "occupied"
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: leftBox.barWindow.s(2)
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: leftBox.barWindow.s(3)
+                                height: leftBox.barWindow.s(3)
+                                radius: width / 2
+                                color: Qt.alpha(mocha.mauve, 0.85)
+                            }
+
+                            MouseArea {
+                                id: wsPillMouse
+                                hoverEnabled: true
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh " + wsPill.wsName])
                             }
                         }
-
-                        Timer {
-                            id: animTimer
-                            running: false
-                            repeat: false
-                            onTriggered: wsPill.initAnimTrigger = true
-                        }
-
-                        Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: 250 } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: wsName
-                            font.family: "SF Pro Display"
-                            font.pixelSize: leftBox.barWindow.s(13)
-                            font.weight: stateLabel === "active" ? Font.Black : (stateLabel === "occupied" ? Font.Bold : Font.Medium)
-
-                            color: (leftBox.state && index === leftBox.state.workspacesModel.activeIndex) ? mocha.crust : (isHovered ? mocha.text : (stateLabel === "occupied" ? mocha.text : mocha.overlay0))
-
-                            Behavior on color { ColorAnimation { duration: 250 } }
-                        }
-                        MouseArea {
-                            id: wsPillMouse
-                            hoverEnabled: true
-                            anchors.fill: parent
-                            onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh " + wsName])
-                        }
                     }
                 }
             }
-        }
 
-        // Divider between workspaces and app tracker
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: leftBox.barWindow.s(16)
-            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.15)
-            visible: appTracker.count > 0
-        }
+            // Divider between workspaces and app tracker
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: leftBox.barWindow.s(14)
+                color: Qt.alpha(mocha.text, 0.10)
+                visible: appTracker.count > 0
+            }
 
-        // Running Application Tracker Pill
-        AppTrackerPill {
-            id: appTracker
-            barWindow: leftBox.barWindow
-            anchors.verticalCenter: parent.verticalCenter
+            // Running Application Tracker Pill
+            AppTrackerPill {
+                id: appTracker
+                barWindow: leftBox.barWindow
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
     }
-}
 }

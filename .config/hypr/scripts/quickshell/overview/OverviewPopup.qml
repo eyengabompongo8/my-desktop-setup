@@ -30,6 +30,13 @@ Item {
     readonly property color green: _theme.green || "#a6e3a1"
     readonly property color blue: _theme.blue || "#89b4fa"
     readonly property color yellow: _theme.yellow || "#f9e2af"
+    readonly property color overlay0: _theme.overlay0 || "#6c7086"
+    readonly property color overlay1: _theme.overlay1 || "#7f849c"
+
+    readonly property color cardBg: Qt.alpha(window.surface0, 0.55)
+    readonly property color cardBgHover: Qt.alpha(window.surface1, 0.65)
+    readonly property color hairline: Qt.alpha(window.text, 0.08)
+    readonly property color hairlineStrong: Qt.alpha(window.text, 0.16)
 
     property int workspaceCount: 8
     property int activeWorkspaceId: 1
@@ -63,7 +70,7 @@ Item {
     // Monocle window aspect ratio (usable workspace area: monWidth / usable height)
     readonly property real monocleRatio: (monWidth > 0 && monHeight > 60) ? ((monWidth - 12) / (monHeight - 68)) : (16.0 / 9.0)
     readonly property real targetMasterWidth: window.s(980)
-    readonly property real targetMasterHeight: Math.round(2 * (((targetMasterWidth - window.s(44)) / 4) / monocleRatio + window.s(18)) + window.s(72))
+    readonly property real targetMasterHeight: Math.round(2 * (((targetMasterWidth - window.s(48)) / 4) / monocleRatio + window.s(22)) + window.s(102))
 
     // Drag & Drop State Tracking
     property string draggedWindowAddress: ""
@@ -685,24 +692,93 @@ Item {
     property real introPhase: 0
     NumberAnimation on introPhase {
         id: introPhaseAnim
-        from: 0; to: 1; duration: 130; easing.type: Easing.OutCubic; running: true
+        from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic; running: true
     }
 
     Rectangle {
         id: mainCard
         anchors.fill: parent
-        radius: window.s(16)
-        color: Qt.rgba(window.base.r, window.base.g, window.base.b, 0.82)
-        border.color: window.surface1
+        radius: window.s(14)
+        color: window.base
+        border.color: window.hairlineStrong
         border.width: 1
         clip: true
 
         opacity: window.introPhase
+        transform: Translate { y: (window.introPhase - 1) * window.s(10) }
+
+        // Inset Top Accent Hairline
+        Rectangle {
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            height: window.s(2)
+            radius: height / 2
+            opacity: 0.85
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.15; color: window.blue }
+                GradientStop { position: 0.85; color: Qt.alpha(window.mauve, 0.50) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: window.s(10)
-            spacing: window.s(8)
+            anchors.margins: window.s(12)
+            spacing: window.s(9)
+
+            // COMPACT HEADER BAR
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: window.s(24)
+                Layout.maximumHeight: window.s(24)
+                Layout.leftMargin: window.s(2)
+                Layout.rightMargin: window.s(2)
+                spacing: window.s(8)
+
+                Text {
+                    text: "WORKSPACES"
+                    font.family: "SF Pro Text"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: window.s(10)
+                    font.letterSpacing: window.s(1.0)
+                    color: window.subtext0
+                }
+
+                Rectangle {
+                    Layout.preferredHeight: window.s(18)
+                    Layout.preferredWidth: activeWsHdrTxt.implicitWidth + window.s(12)
+                    radius: window.s(5)
+                    color: Qt.alpha(window.blue, 0.18)
+                    border.width: 1
+                    border.color: Qt.alpha(window.blue, 0.45)
+
+                    Text {
+                        id: activeWsHdrTxt
+                        anchors.centerIn: parent
+                        text: "WS " + window.activeWorkspaceId
+                        font.family: "SF Mono"
+                        font.weight: Font.Bold
+                        font.pixelSize: window.s(9)
+                        color: window.blue
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    text: "Drag header to swap  ·  ←↑↓→ Select  ·  ↵ Focus  ·  Esc Close"
+                    font.family: "SF Mono"
+                    font.pixelSize: window.s(9)
+                    color: window.overlay1
+                }
+            }
 
             // WORKSPACE GRID (4 Cols x 2 Rows)
             GridLayout {
@@ -719,7 +795,7 @@ Item {
                     delegate: Rectangle {
                         id: wsCard
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.round(wsCard.width / window.monocleRatio)
+                        Layout.preferredHeight: Math.round(wsCard.width / window.monocleRatio) + window.s(22)
 
                         readonly property int wsId: index + 1
                         readonly property var wsData: (window.workspacesData && index < window.workspacesData.length) ? window.workspacesData[index] : null
@@ -733,14 +809,26 @@ Item {
                         // Elevate source workspace z-index when dragging so dragged window or workspace floats ABOVE all other workspace cards!
                         z: (window.draggedFromWs === wsId || window.draggedWorkspaceId === wsId) ? 9999 : 1
 
-                        radius: window.s(12)
-                        color: isHoveredWsDrop ? Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.75)
-                                               : (isHoveredDrop ? Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.65) 
-                                                                : (isSelected ? Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.55)
-                                                                              : (wsCardMa.containsMouse ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.55) 
-                                                                                                        : Qt.rgba(window.mantle.r, window.mantle.g, window.mantle.b, 0.25))))
-                        border.color: isHoveredWsDrop ? window.mauve : (isHoveredDrop ? window.green : (isSelected ? window.mauve : (isActive ? Qt.rgba(window.blue.r, window.blue.g, window.blue.b, 0.7) : (wsCardMa.containsMouse ? window.surface2 : Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.3)))))
-                        border.width: (isSelected || isHoveredDrop || isHoveredWsDrop) ? 2 : 1
+                        radius: window.s(11)
+                        color: isHoveredWsDrop
+                            ? Qt.alpha(window.mauve, 0.20)
+                            : (isHoveredDrop
+                                ? Qt.alpha(window.green, 0.16)
+                                : (isSelected
+                                    ? Qt.alpha(window.mauve, 0.12)
+                                    : (wsCardMa.containsMouse
+                                        ? window.cardBgHover
+                                        : (isOccupied ? window.cardBg : Qt.alpha(window.crust, 0.38)))))
+                        border.color: isHoveredWsDrop
+                            ? window.mauve
+                            : (isHoveredDrop
+                                ? window.green
+                                : (isSelected
+                                    ? Qt.alpha(window.mauve, 0.75)
+                                    : (isActive
+                                        ? Qt.alpha(window.blue, 0.65)
+                                        : (wsCardMa.containsMouse ? window.hairlineStrong : window.hairline))))
+                        border.width: (isHoveredDrop || isHoveredWsDrop) ? 2 : 1
 
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -818,28 +906,56 @@ Item {
                         Rectangle {
                             id: wsHeader
                             anchors.top: parent.top
-                            anchors.topMargin: window.s(4)
+                            anchors.topMargin: window.s(3)
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            height: window.s(16)
+                            height: window.s(20)
                             color: "transparent"
                             z: 10
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: window.s(10)
-                                anchors.rightMargin: window.s(10)
+                                anchors.leftMargin: window.s(8)
+                                anchors.rightMargin: window.s(8)
+                                spacing: window.s(5)
 
-                                // Workspace number on the left (unhighlighted)
                                 Text {
-                                    text: wsCard.wsId.toString()
-                                    font.family: "SF Pro Display"
-                                    font.pixelSize: window.s(11)
-                                    font.weight: Font.DemiBold
-                                    color: window.subtext0
+                                    text: wsCard.wsId.toString().padStart(2, "0")
+                                    font.family: "SF Mono"
+                                    font.pixelSize: window.s(10)
+                                    font.weight: Font.Bold
+                                    color: wsCard.isSelected ? window.mauve : (wsCard.isActive ? window.blue : window.subtext0)
+                                    Behavior on color { ColorAnimation { duration: 120 } }
+                                }
+
+                                Text {
+                                    visible: wsHeaderMa.containsMouse || window.draggedWorkspaceId === wsCard.wsId
+                                    text: "󰇙"
+                                    font.family: "Iosevka Nerd Font"
+                                    font.pixelSize: window.s(10)
+                                    color: window.overlay1
                                 }
 
                                 Item { Layout.fillWidth: true }
+
+                                // Active / Window Count micro-indicator
+                                Rectangle {
+                                    visible: wsCard.isActive || wsCard.windowsList.length > 0
+                                    Layout.preferredHeight: window.s(14)
+                                    Layout.preferredWidth: wsMetaTxt.implicitWidth + window.s(8)
+                                    radius: window.s(4)
+                                    color: wsCard.isActive ? Qt.alpha(window.blue, 0.22) : Qt.alpha(window.text, 0.08)
+
+                                    Text {
+                                        id: wsMetaTxt
+                                        anchors.centerIn: parent
+                                        text: wsCard.isActive ? "ACTIVE" : wsCard.windowsList.length.toString()
+                                        font.family: "SF Mono"
+                                        font.pixelSize: window.s(7)
+                                        font.weight: Font.Bold
+                                        color: wsCard.isActive ? window.blue : window.subtext0
+                                    }
+                                }
                             }
 
                             MouseArea {
@@ -879,27 +995,26 @@ Item {
                             }
                         }
 
-                        // Background Workspace Number Display
+                        // Subtle Background Workspace Number (Empty State)
                         Text {
                             anchors.centerIn: viewport
+                            visible: wsCard.windowsList.length === 0
                             text: wsCard.wsId.toString()
-                            font.family: "SF Pro Display"
-                            font.pixelSize: window.s(54)
-                            font.weight: Font.Black
-                            color: wsCard.isActive ? window.mauve : window.text
-                            opacity: wsCard.isActive ? 0.22 : 0.08
+                            font.family: "SF Mono"
+                            font.pixelSize: window.s(34)
+                            font.weight: Font.Bold
+                            color: wsCard.isActive ? window.blue : window.text
+                            opacity: wsCard.isActive ? 0.16 : 0.07
                             z: 0
                         }
 
                         // Hovered Swap Overlay Indicator
                         Rectangle {
                             anchors.centerIn: parent
-                            width: swapRow.implicitWidth + window.s(20)
-                            height: window.s(28)
-                            radius: window.s(14)
-                            color: Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, 0.95)
-                            border.color: window.text
-                            border.width: 1
+                            width: swapRow.implicitWidth + window.s(18)
+                            height: window.s(26)
+                            radius: window.s(8)
+                            color: window.mauve
                             visible: wsCard.isHoveredWsDrop
                             z: 200
 
@@ -908,15 +1023,15 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: window.s(6)
                                 Text {
-                                    text: "⇄"
-                                    font.pixelSize: window.s(14)
-                                    font.bold: true
+                                    text: "󰓡"
+                                    font.family: "Iosevka Nerd Font"
+                                    font.pixelSize: window.s(13)
                                     color: window.crust
                                 }
                                 Text {
-                                    text: "Swap with Workspace " + window.draggedWorkspaceId
+                                    text: "Swap WS " + window.draggedWorkspaceId
                                     font.family: "SF Pro Text"
-                                    font.pixelSize: window.s(11)
+                                    font.pixelSize: window.s(10)
                                     font.weight: Font.Bold
                                     color: window.crust
                                 }
@@ -973,12 +1088,14 @@ Item {
                                     Rectangle {
                                         id: winMiniCard
                                         anchors.fill: parent
-                                        radius: window.s(6)
-                                        color: winDragArea.containsMouse ? Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.9) 
-                                                                         : (winData.floating ? Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.8) 
-                                                                                             : Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.7))
-                                        border.color: winDragArea.containsMouse ? window.mauve : (winData.floating ? window.yellow : window.surface2)
-                                        border.width: (winDragArea.containsMouse || winData.floating) ? 2 : 1
+                                        radius: window.s(7)
+                                        color: winDragArea.containsMouse
+                                            ? Qt.alpha(window.surface1, 0.85)
+                                            : (winData.floating ? Qt.alpha(window.surface1, 0.72) : Qt.alpha(window.surface0, 0.70))
+                                        border.color: winDragArea.containsMouse
+                                            ? window.mauve
+                                            : (winData.floating ? Qt.alpha(window.yellow, 0.75) : window.hairlineStrong)
+                                        border.width: winDragArea.containsMouse ? 2 : 1
                                         clip: true
 
                                         Behavior on color { ColorAnimation { duration: 120 } }
@@ -1006,33 +1123,48 @@ Item {
                                                 paintCursor: false
                                             }
 
-                                            // Readability Overlay
+                                            // Subtle Gradient Readability Scrim
                                             Rectangle {
                                                 anchors.fill: parent
-                                                radius: window.s(6)
-                                                color: Qt.rgba(0, 0, 0, 0.35)
+                                                radius: window.s(7)
+                                                gradient: Gradient {
+                                                    orientation: Gradient.Vertical
+                                                    GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.15) }
+                                                    GradientStop { position: 0.6; color: Qt.rgba(0, 0, 0, 0.30) }
+                                                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.62) }
+                                                }
                                             }
                                         }
 
-
-                                        // Centered Column Layout with Larger Logo on top & Title below
+                                        // Centered Icon Pill + Crisp Title
                                         ColumnLayout {
                                             anchors.centerIn: parent
-                                            width: parent.width - window.s(4)
-                                            spacing: window.s(2)
+                                            width: parent.width - window.s(8)
+                                            spacing: window.s(3)
 
-                                            Image {
+                                            Rectangle {
                                                 Layout.alignment: Qt.AlignHCenter
-                                                Layout.preferredWidth: Math.min(winMiniCard.width * 0.45, window.s(36))
-                                                Layout.preferredHeight: Math.min(winMiniCard.height * 0.45, window.s(36))
-                                                source: winData.icon.startsWith("/") ? "file://" + winData.icon : "image://icon/" + winData.icon
-                                                sourceSize: Qt.size(64, 64)
-                                                fillMode: Image.PreserveAspectFit
-                                                asynchronous: true
-                                                smooth: true
-                                                onStatusChanged: {
-                                                    if (status === Image.Error && source.toString() !== "image://icon/application-x-executable") {
-                                                        source = "image://icon/application-x-executable";
+                                                Layout.preferredWidth: Math.min(winMiniCard.width * 0.42, window.s(32))
+                                                Layout.preferredHeight: Layout.preferredWidth
+                                                radius: window.s(8)
+                                                color: Qt.alpha(window.crust, 0.72)
+                                                border.width: 1
+                                                border.color: window.hairlineStrong
+
+                                                Image {
+                                                    anchors.centerIn: parent
+                                                    width: parent.width * 0.68
+                                                    height: parent.height * 0.68
+                                                    source: winData.icon.startsWith("/") ? "file://" + winData.icon : "image://icon/" + winData.icon
+                                                    sourceSize: Qt.size(48, 48)
+                                                    fillMode: Image.PreserveAspectFit
+                                                    asynchronous: true
+                                                    smooth: true
+                                                    mipmap: true
+                                                    onStatusChanged: {
+                                                        if (status === Image.Error && source.toString() !== "image://icon/application-x-executable") {
+                                                            source = "image://icon/application-x-executable";
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1114,12 +1246,21 @@ Item {
             // -----------------------------------------------------------------
             Rectangle {
                 id: trashZone
+                readonly property bool isArmed: window.isDragging || window.isDraggingWorkspace
+                readonly property bool isHot: window.isOverTrash || window.isOverTrashWs
+
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(36)
-                radius: window.s(10)
-                color: (window.isOverTrash || window.isOverTrashWs) ? window.red : Qt.rgba(window.mantle.r, window.mantle.g, window.mantle.b, 0.3)
-                border.color: (window.isOverTrash || window.isOverTrashWs) ? window.red : Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.4)
-                border.width: (window.isOverTrash || window.isOverTrashWs) ? 2 : 1
+                Layout.fillHeight: false
+                Layout.preferredHeight: window.s(30)
+                Layout.maximumHeight: window.s(30)
+                radius: window.s(9)
+                color: isHot
+                    ? window.red
+                    : (isArmed ? Qt.alpha(window.red, 0.12) : Qt.alpha(window.crust, 0.35))
+                border.color: isHot
+                    ? window.red
+                    : (isArmed ? Qt.alpha(window.red, 0.50) : window.hairline)
+                border.width: 1
 
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -1170,21 +1311,25 @@ Item {
 
                 RowLayout {
                     anchors.centerIn: parent
-                    spacing: window.s(6)
+                    spacing: window.s(7)
 
                     Text {
-                        text: "🗑️"
-                        font.pixelSize: window.s(14)
+                        text: "󰆴"
+                        font.family: "Iosevka Nerd Font"
+                        font.pixelSize: window.s(13)
+                        color: trashZone.isHot ? window.crust : (trashZone.isArmed ? window.red : window.overlay1)
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
 
                     Text {
                         text: window.isOverTrashWs
-                              ? ("Release to Close Workspace " + window.draggedWorkspaceId + " (All Windows)")
-                              : (window.isOverTrash ? "Release to Close Window" : "Drag window or workspace here to close")
+                            ? ("Release to close Workspace " + window.draggedWorkspaceId)
+                            : (window.isOverTrash ? "Release to close window" : "Drop window or workspace here to close")
                         font.family: "SF Pro Text"
-                        font.pixelSize: window.s(11)
-                        font.weight: (window.isOverTrash || window.isOverTrashWs) ? Font.Bold : Font.Medium
-                        color: (window.isOverTrash || window.isOverTrashWs) ? window.crust : window.subtext0
+                        font.pixelSize: window.s(10)
+                        font.weight: trashZone.isHot ? Font.Bold : Font.Medium
+                        color: trashZone.isHot ? window.crust : (trashZone.isArmed ? window.red : window.overlay1)
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
                 }
             }
@@ -1236,9 +1381,9 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: window.s(10)
-                color: Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.92)
+                color: Qt.alpha(window.base, 0.94)
                 border.color: window.mauve
-                border.width: 2
+                border.width: 1
 
                 ColumnLayout {
                     anchors.centerIn: parent
@@ -1246,8 +1391,8 @@ Item {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: "Workspace " + window.draggedWorkspaceId
-                        font.family: "SF Pro Display"
+                        text: "WS " + window.draggedWorkspaceId.toString().padStart(2, "0")
+                        font.family: "SF Mono"
                         font.pixelSize: window.s(14)
                         font.weight: Font.Bold
                         color: window.mauve
@@ -1255,8 +1400,8 @@ Item {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
-                        text: "⇄ Drag to Swap or 🗑️ Close"
-                        font.family: "SF Pro Text"
+                        text: "󰓡 Swap  ·  󰆴 Close"
+                        font.family: "Iosevka Nerd Font"
                         font.pixelSize: window.s(10)
                         color: window.subtext0
                     }

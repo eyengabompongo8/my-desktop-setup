@@ -2,6 +2,23 @@
 import glob
 import json
 import os
+import shlex
+
+
+def extract_binary(exec_cmd: str) -> str:
+    """Return the clean executable basename from a .desktop Exec value."""
+    try:
+        tokens = shlex.split(exec_cmd)
+    except ValueError:
+        tokens = exec_cmd.split()
+
+    for token in tokens:
+        if "=" in token and not token.startswith("/"):
+            continue
+        if token in ("env", "flatpak", "run"):
+            continue
+        return os.path.basename(token)
+    return ""
 
 
 def fetch_apps():
@@ -26,7 +43,15 @@ def fetch_apps():
         for f in glob.glob(os.path.join(d, "**/*.desktop"), recursive=True):
             try:
                 with open(f, encoding="utf-8") as file:
-                    app = {"name": "", "exec": "", "icon": ""}
+                    app = {
+                        "name": "",
+                        "exec": "",
+                        "icon": "",
+                        "genericName": "",
+                        "comment": "",
+                        "keywords": "",
+                        "binary": "",
+                    }
                     is_desktop = False
                     no_display = False
 
@@ -42,13 +67,20 @@ def fetch_apps():
                                 app["name"] = line[5:]
                             elif line.startswith("Exec=") and not app["exec"]:
                                 # Strip %u, %f, and @@ placeholders
-                                app["exec"] = line[5:].split(" %")[0].split(" @@")[0]
+                                app["exec"] = line[5:].split(" %")[0].split(" @@")[0].strip()
                             elif line.startswith("Icon=") and not app["icon"]:
                                 app["icon"] = line[5:]
-                            elif line.startswith(("NoDisplay=true", "NoDisplay=1")):
+                            elif line.startswith("GenericName=") and not app["genericName"]:
+                                app["genericName"] = line[12:]
+                            elif line.startswith("Comment=") and not app["comment"]:
+                                app["comment"] = line[8:]
+                            elif line.startswith("Keywords=") and not app["keywords"]:
+                                app["keywords"] = line[9:].replace(";", " ").strip()
+                            elif line.startswith(("NoDisplay=true", "NoDisplay=1", "Hidden=true")):
                                 no_display = True
 
                     if app["name"] and app["exec"] and not no_display:
+                        app["binary"] = extract_binary(app["exec"])
                         apps[app["name"]] = app
             except (OSError, UnicodeDecodeError):
                 pass

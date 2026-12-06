@@ -1,20 +1,13 @@
 import QtQuick
-import QtQuick.Layouts
-import Quickshell
 import "../"
 
 Item {
     id: appTrackerPill
 
     property var barWindow
-    property int pillHeight: barWindow ? barWindow.s(32) : 32
+    property int pillHeight: barWindow ? barWindow.s(30) : 30
 
     MatugenColors { id: mocha }
-
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: true
-    }
 
     WindowTracker {
         id: tracker
@@ -109,23 +102,22 @@ Item {
                 readonly property bool isHovered: btnMouse.containsMouse
                 readonly property bool isButtonActive: isHovered || (appTrackerPill.activeHoverKey === modelData && appTrackerPill.hasActivePreview)
 
-                width: appTrackerPill.s(30)
-                height: appTrackerPill.s(30)
+                width: appTrackerPill.s(28)
+                height: appTrackerPill.s(28)
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: appTrackerPill.s(10)
+                    radius: appTrackerPill.s(8)
                     color: appBtn.isButtonActive
-                        ? Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                        : (appBtn.isFocused ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.18) : "transparent")
+                        ? Qt.alpha(mocha.surface1, 0.58)
+                        : (appBtn.isFocused ? Qt.alpha(mocha.mauve, 0.15) : "transparent")
                     border.width: 1
-                    border.color: appBtn.isFocused ? Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.35) : "transparent"
+                    border.color: appBtn.isFocused
+                        ? Qt.alpha(mocha.mauve, 0.40)
+                        : (appBtn.isButtonActive ? Qt.alpha(mocha.text, 0.14) : "transparent")
 
-                    Behavior on color { ColorAnimation { duration: 180 } }
-                    Behavior on border.color { ColorAnimation { duration: 180 } }
-
-                    scale: appBtn.isButtonActive ? 1.12 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
                     Image {
                         id: appIconImg
@@ -207,6 +199,7 @@ Item {
 
                     onClicked: function(mouse) {
                         if (mouse.button === Qt.LeftButton) {
+                            tracker.cycleGroup(modelData);
                             appTrackerPill.showPreview(modelData, appBtn);
                         }
                     }
@@ -215,21 +208,21 @@ Item {
         }
     }
 
-    // Option B: Taskbar Window Preview Card Hover
+    // Taskbar Window Preview Card Hover
     Rectangle {
         id: previewCard
         z: 999
         visible: opacity > 0.001
         opacity: (appTrackerPill.activeGroup !== null && appTrackerPill.activeGroup.windows && appTrackerPill.activeGroup.windows.length > 0) ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-        radius: appTrackerPill.s(16)
-        color: mocha.base
-        border.color: Qt.alpha(mocha.surface1, 0.25)
+        radius: appTrackerPill.s(10)
+        color: Qt.alpha(mocha.base, 0.78)
+        border.color: Qt.alpha(mocha.text, 0.12)
         border.width: 1
         clip: true
 
-        width: appTrackerPill.s(300)
+        width: appTrackerPill.s(260)
         height: cardContentCol.implicitHeight
 
         y: appTrackerPill.height + appTrackerPill.s(6)
@@ -245,8 +238,8 @@ Item {
             let maxX = screenW - width - appTrackerPill.s(8) - pillGlobalOffset;
             return Math.min(maxX, Math.max(minX, idealX));
         }
-        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
         onXChanged: if (appTrackerPill.hasActivePreview) appTrackerPill.updateBarWindowPreview()
         onHeightChanged: if (appTrackerPill.hasActivePreview) appTrackerPill.updateBarWindowPreview()
@@ -263,19 +256,21 @@ Item {
             }
         }
 
+        // Inset top accent hairline
         Rectangle {
-            width: parent.width * 1.2; height: width; radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.cos(appTrackerPill.globalOrbitAngle * 2) * appTrackerPill.s(80)
-            y: (parent.height / 2 - height / 2) + Math.sin(appTrackerPill.globalOrbitAngle * 2) * appTrackerPill.s(50)
-            opacity: 0.015
-            color: mocha.mauve
-        }
-        Rectangle {
-            width: parent.width * 1.1; height: width; radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.sin(appTrackerPill.globalOrbitAngle * 1.5) * appTrackerPill.s(-80)
-            y: (parent.height / 2 - height / 2) + Math.cos(appTrackerPill.globalOrbitAngle * 1.5) * appTrackerPill.s(-50)
-            opacity: 0.010
-            color: mocha.blue
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.alpha(mocha.mauve, 0.55) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
         }
 
         Column {
@@ -283,51 +278,63 @@ Item {
             width: parent.width
             spacing: 0
 
-            // Header Card: App Name and Instance Count
+            // Header: Framed App Icon, Name & Window Count Badge
             Item {
                 width: parent.width
-                height: appTrackerPill.s(38)
+                height: appTrackerPill.s(34)
 
                 Row {
                     anchors.fill: parent
-                    anchors.leftMargin: appTrackerPill.s(12)
-                    anchors.rightMargin: appTrackerPill.s(12)
-                    spacing: appTrackerPill.s(8)
+                    anchors.leftMargin: appTrackerPill.s(9)
+                    anchors.rightMargin: appTrackerPill.s(9)
+                    spacing: appTrackerPill.s(7)
 
-                    Image {
-                        id: headerIcon
+                    Rectangle {
+                        id: headerIconBox
                         anchors.verticalCenter: parent.verticalCenter
-                        width: appTrackerPill.s(18)
-                        height: appTrackerPill.s(18)
-                        fillMode: Image.PreserveAspectFit
-                        source: {
-                            if (!appTrackerPill.activeGroup || !appTrackerPill.activeGroup.icon) return "image://icon/application-x-executable";
-                            let ic = appTrackerPill.activeGroup.icon;
-                            if (ic.indexOf("/") !== -1) return "file://" + ic;
-                            return "image://icon/" + ic;
+                        width: appTrackerPill.s(20)
+                        height: appTrackerPill.s(20)
+                        radius: appTrackerPill.s(5)
+                        color: Qt.alpha(mocha.surface0, 0.55)
+                        border.width: 1
+                        border.color: Qt.alpha(mocha.text, 0.09)
+
+                        Image {
+                            anchors.centerIn: parent
+                            width: appTrackerPill.s(13)
+                            height: appTrackerPill.s(13)
+                            smooth: true
+                            mipmap: true
+                            fillMode: Image.PreserveAspectFit
+                            source: {
+                                if (!appTrackerPill.activeGroup || !appTrackerPill.activeGroup.icon) return "image://icon/application-x-executable";
+                                let ic = appTrackerPill.activeGroup.icon;
+                                if (ic.indexOf("/") !== -1) return "file://" + ic;
+                                return "image://icon/" + ic;
+                            }
                         }
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: appTrackerPill.activeGroup ? appTrackerPill.activeGroup.appName : ""
-                        font.family: "SF Pro Display"
-                        font.pixelSize: appTrackerPill.s(13)
+                        font.family: "SF Compact Display"
+                        font.pixelSize: appTrackerPill.s(12.5)
                         font.weight: Font.Bold
                         color: mocha.text
                         elide: Text.ElideRight
-                        width: parent.width - headerIcon.width - countBadge.width - parent.spacing * 2
+                        width: parent.width - headerIconBox.width - countBadge.width - parent.spacing * 2
                     }
 
                     Rectangle {
                         id: countBadge
                         anchors.verticalCenter: parent.verticalCenter
-                        width: countText.implicitWidth + appTrackerPill.s(12)
-                        height: appTrackerPill.s(20)
-                        radius: appTrackerPill.s(10)
-                        color: Qt.alpha(mocha.surface1, 0.45)
+                        width: countText.implicitWidth + appTrackerPill.s(10)
+                        height: appTrackerPill.s(17)
+                        radius: appTrackerPill.s(5)
+                        color: Qt.alpha(mocha.mauve, 0.14)
                         border.width: 1
-                        border.color: Qt.alpha(mocha.surface2, 0.3)
+                        border.color: Qt.alpha(mocha.mauve, 0.28)
 
                         Text {
                             id: countText
@@ -336,27 +343,27 @@ Item {
                                 let c = appTrackerPill.activeGroup ? appTrackerPill.activeGroup.count : 0;
                                 return c + (c === 1 ? " window" : " windows");
                             }
-                            font.family: "SF Pro Text"
+                            font.family: "SF Compact Text"
                             font.pixelSize: appTrackerPill.s(10)
-                            font.weight: Font.Medium
-                            color: mocha.subtext0
+                            font.weight: Font.DemiBold
+                            color: mocha.mauve
                         }
                     }
                 }
             }
 
-            // Divider Line
+            // Hairline Divider
             Rectangle {
                 width: parent.width
                 height: 1
-                color: Qt.alpha(mocha.surface1, 0.25)
+                color: Qt.alpha(mocha.text, 0.08)
             }
 
             // Window Rows List
             Flickable {
                 id: rowsFlickable
                 width: parent.width
-                height: Math.min(appTrackerPill.s(260), rowsCol.implicitHeight)
+                height: Math.min(appTrackerPill.s(210), rowsCol.implicitHeight)
                 contentHeight: rowsCol.implicitHeight
                 contentWidth: width
                 clip: true
@@ -367,7 +374,7 @@ Item {
                     width: parent.width
                     spacing: appTrackerPill.s(2)
                     topPadding: appTrackerPill.s(4)
-                    bottomPadding: appTrackerPill.s(6)
+                    bottomPadding: appTrackerPill.s(4)
 
                     Repeater {
                         model: appTrackerPill.activeGroup ? appTrackerPill.activeGroup.windows : []
@@ -375,26 +382,43 @@ Item {
                         delegate: Item {
                             id: windowRowItem
                             width: rowsCol.width
-                            height: appTrackerPill.s(36)
+                            height: appTrackerPill.s(30)
 
-                            readonly property bool isRowHovered: rowMouse.containsMouse
+                            readonly property bool isRowHovered: rowMouse.containsMouse || closeMouse.containsMouse
 
                             Rectangle {
+                                id: rowBg
                                 anchors.fill: parent
-                                anchors.leftMargin: appTrackerPill.s(6)
-                                anchors.rightMargin: appTrackerPill.s(6)
-                                radius: appTrackerPill.s(10)
-                                color: windowRowItem.isRowHovered ? Qt.alpha(mocha.surface1, 0.35) : (modelData.focused ? Qt.alpha(mocha.surface1, 0.22) : "transparent")
+                                anchors.leftMargin: appTrackerPill.s(5)
+                                anchors.rightMargin: appTrackerPill.s(5)
+                                radius: appTrackerPill.s(7)
+                                color: windowRowItem.isRowHovered
+                                    ? Qt.alpha(mocha.surface1, 0.55)
+                                    : (modelData.focused ? Qt.alpha(mocha.surface0, 0.45) : "transparent")
                                 border.width: 1
-                                border.color: modelData.focused ? Qt.alpha(mocha.mauve, 0.4) : "transparent"
+                                border.color: modelData.focused
+                                    ? Qt.alpha(mocha.mauve, 0.38)
+                                    : (windowRowItem.isRowHovered ? Qt.alpha(mocha.text, 0.10) : "transparent")
 
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                Behavior on border.color { ColorAnimation { duration: 150 } }
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                                // Left active accent bar for focused window
+                                Rectangle {
+                                    visible: modelData.focused
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: appTrackerPill.s(4)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: appTrackerPill.s(2.5)
+                                    height: appTrackerPill.s(12)
+                                    radius: width / 2
+                                    color: mocha.mauve
+                                }
                             }
 
                             MouseArea {
                                 id: rowMouse
-                                anchors.fill: parent
+                                anchors.fill: rowBg
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                                 cursorShape: Qt.PointingHandCursor
@@ -413,30 +437,31 @@ Item {
                             Rectangle {
                                 id: closeBtn
                                 anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: appTrackerPill.s(8)
-                                width: appTrackerPill.s(22)
-                                height: appTrackerPill.s(22)
-                                radius: appTrackerPill.s(7)
-                                color: closeMouse.containsMouse ? Qt.alpha(mocha.red, 0.22) : (windowRowItem.isRowHovered ? Qt.alpha(mocha.surface1, 0.4) : "transparent")
-                                border.color: closeMouse.containsMouse ? Qt.alpha(mocha.red, 0.35) : "transparent"
+                                anchors.right: rowBg.right
+                                anchors.rightMargin: appTrackerPill.s(5)
+                                width: appTrackerPill.s(19)
+                                height: appTrackerPill.s(19)
+                                radius: appTrackerPill.s(5)
+                                color: closeMouse.containsMouse
+                                    ? Qt.alpha(mocha.red, 0.22)
+                                    : (windowRowItem.isRowHovered ? Qt.alpha(mocha.surface0, 0.60) : "transparent")
+                                border.color: closeMouse.containsMouse
+                                    ? Qt.alpha(mocha.red, 0.45)
+                                    : (windowRowItem.isRowHovered ? Qt.alpha(mocha.text, 0.08) : "transparent")
                                 border.width: 1
 
-                                scale: closeMouse.pressed ? 0.88 : (closeMouse.containsMouse ? 1.05 : 1.0)
-                                opacity: windowRowItem.isRowHovered ? 1.0 : 0.35
-
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                Behavior on border.color { ColorAnimation { duration: 150 } }
-                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
-                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                opacity: windowRowItem.isRowHovered ? 1.0 : 0.40
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on border.color { ColorAnimation { duration: 140 } }
+                                Behavior on opacity { NumberAnimation { duration: 140 } }
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: "󰅖"
                                     font.family: "Iosevka Nerd Font"
-                                    font.pixelSize: appTrackerPill.s(12)
-                                    color: closeMouse.containsMouse ? mocha.red : (windowRowItem.isRowHovered ? mocha.subtext0 : mocha.overlay0)
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    font.pixelSize: appTrackerPill.s(11)
+                                    color: closeMouse.containsMouse ? mocha.red : (windowRowItem.isRowHovered ? mocha.text : mocha.overlay0)
+                                    Behavior on color { ColorAnimation { duration: 140 } }
                                 }
 
                                 MouseArea {
@@ -455,68 +480,43 @@ Item {
                                 id: wsBadge
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.right: closeBtn.left
-                                anchors.rightMargin: appTrackerPill.s(6)
+                                anchors.rightMargin: appTrackerPill.s(5)
                                 width: wsText.implicitWidth + appTrackerPill.s(8)
-                                height: appTrackerPill.s(18)
-                                radius: appTrackerPill.s(6)
-                                color: Qt.alpha(mocha.surface1, 0.4)
+                                height: appTrackerPill.s(16)
+                                radius: appTrackerPill.s(4)
+                                color: modelData.isCurrentWorkspace
+                                    ? Qt.alpha(mocha.mauve, 0.14)
+                                    : Qt.alpha(mocha.surface0, 0.45)
                                 border.width: 1
-                                border.color: modelData.isCurrentWorkspace ? Qt.alpha(mocha.mauve, 0.4) : Qt.alpha(mocha.surface2, 0.25)
+                                border.color: modelData.isCurrentWorkspace
+                                    ? Qt.alpha(mocha.mauve, 0.32)
+                                    : Qt.alpha(mocha.text, 0.08)
 
                                 Text {
                                     id: wsText
                                     anchors.centerIn: parent
                                     text: (modelData.workspaceId < 0) ? "Special" : ("WS " + modelData.workspaceId)
-                                    font.family: "SF Pro Text"
-                                    font.pixelSize: appTrackerPill.s(9)
+                                    font.family: "SF Compact Text"
+                                    font.pixelSize: appTrackerPill.s(9.5)
                                     font.weight: Font.Bold
                                     color: modelData.isCurrentWorkspace ? mocha.mauve : mocha.subtext0
                                 }
                             }
 
-                            Row {
+                            // Window Title
+                            Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: appTrackerPill.s(12)
+                                anchors.left: rowBg.left
+                                anchors.leftMargin: modelData.focused ? appTrackerPill.s(12) : appTrackerPill.s(8)
                                 anchors.right: wsBadge.left
-                                anchors.rightMargin: appTrackerPill.s(8)
-                                spacing: appTrackerPill.s(8)
-
-                                // Focused Indicator Dot
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: appTrackerPill.s(6)
-                                    height: appTrackerPill.s(6)
-                                    radius: appTrackerPill.s(3)
-                                    color: mocha.mauve
-                                    visible: modelData.focused
-                                }
-
-                                // Window App Icon
-                                Image {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: appTrackerPill.s(16)
-                                    height: appTrackerPill.s(16)
-                                    fillMode: Image.PreserveAspectFit
-                                    source: {
-                                        if (!modelData.icon) return "image://icon/application-x-executable";
-                                        let ic = modelData.icon;
-                                        if (ic.indexOf("/") !== -1) return "file://" + ic;
-                                        return "image://icon/" + ic;
-                                    }
-                                }
-
-                                // Window Title
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.title || modelData.className || "Window"
-                                    font.family: "SF Pro Text"
-                                    font.pixelSize: appTrackerPill.s(11)
-                                    font.weight: modelData.focused ? Font.SemiBold : Font.Normal
-                                    color: modelData.focused ? mocha.text : mocha.subtext1
-                                    elide: Text.ElideRight
-                                    width: Math.max(0, parent.width - (modelData.focused ? appTrackerPill.s(14) : 0) - appTrackerPill.s(24))
-                                }
+                                anchors.rightMargin: appTrackerPill.s(6)
+                                text: modelData.title || modelData.className || "Window"
+                                font.family: "SF Compact Text"
+                                font.pixelSize: appTrackerPill.s(11.5)
+                                font.weight: modelData.focused ? Font.DemiBold : Font.Medium
+                                color: modelData.focused ? mocha.text : (windowRowItem.isRowHovered ? mocha.text : mocha.subtext1)
+                                elide: Text.ElideRight
+                                Behavior on color { ColorAnimation { duration: 140 } }
                             }
                         }
                     }

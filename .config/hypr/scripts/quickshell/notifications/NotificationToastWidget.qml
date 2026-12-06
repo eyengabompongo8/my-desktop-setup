@@ -17,13 +17,18 @@ Item {
     Caching { id: paths }
     MatugenColors { id: _theme }
 
+    readonly property color cardBg: Qt.alpha(_theme.surface0, 0.65)
+    readonly property color cardBgHover: Qt.alpha(_theme.surface1, 0.78)
+    readonly property color hairline: Qt.alpha(_theme.text, 0.10)
+    readonly property color hairlineStrong: Qt.alpha(_theme.text, 0.20)
+
     readonly property real targetMasterWidth: s(380)
     readonly property real targetMasterHeight: NotificationService.toasts.count > 0
-        ? Math.max(s(40), Math.min(s(650), toastList.contentHeight))
+        ? Math.max(s(48), Math.min(s(650), toastList.contentHeight))
         : 0
 
     function formatTime(timestamp) {
-        if (!timestamp) return "Just now";
+        if (!timestamp) return "now";
         let date = new Date(timestamp);
         let h = date.getHours().toString().padStart(2, '0');
         let m = date.getMinutes().toString().padStart(2, '0');
@@ -31,17 +36,17 @@ Item {
 
         let diffMs = Date.now() - timestamp;
         let sec = Math.floor(diffMs / 1000);
-        let relStr = "Just now";
+        let relStr = "now";
         if (sec >= 60) {
             let min = Math.floor(sec / 60);
-            if (min < 60) relStr = min + "m ago";
+            if (min < 60) relStr = min + "m";
             else {
                 let hrs = Math.floor(min / 60);
-                if (hrs < 24) relStr = hrs + "h ago";
-                else relStr = Math.floor(hrs / 24) + "d ago";
+                if (hrs < 24) relStr = hrs + "h";
+                else relStr = Math.floor(hrs / 24) + "d";
             }
         }
-        return relStr + " • " + timeStr;
+        return relStr + " · " + timeStr;
     }
 
     function removeToast(uid) {
@@ -60,14 +65,14 @@ Item {
         id: toastList
         anchors.fill: parent
         model: NotificationService.toasts
-        spacing: s(6)
+        spacing: s(7)
         interactive: contentHeight > height
         clip: true
 
         add: Transition {
             ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 200; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "x"; from: toastList.width * 0.35; to: 0; duration: 220; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "x"; from: toastList.width * 0.3; to: 0; duration: 220; easing.type: Easing.OutCubic }
                 NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: 200; easing.type: Easing.OutCubic }
             }
         }
@@ -75,7 +80,7 @@ Item {
         remove: Transition {
             ParallelAnimation {
                 NumberAnimation { property: "opacity"; to: 0.0; duration: 150; easing.type: Easing.InCubic }
-                NumberAnimation { property: "x"; to: toastList.width * 0.35; duration: 150; easing.type: Easing.InCubic }
+                NumberAnimation { property: "x"; to: toastList.width * 0.3; duration: 150; easing.type: Easing.InCubic }
                 NumberAnimation { property: "scale"; to: 0.92; duration: 150; easing.type: Easing.InCubic }
             }
         }
@@ -87,7 +92,7 @@ Item {
         delegate: Item {
             id: cardDelegate
             width: ListView.view.width
-            height: cardContentCol.implicitHeight + s(14)
+            height: cardOuterRow.implicitHeight + s(20)
 
             property string fullSummary: model.summary || ""
             property string fullBody: model.body || ""
@@ -112,9 +117,9 @@ Item {
             SequentialAnimation {
                 id: dismissToastAnim
                 ParallelAnimation {
-                    NumberAnimation { target: cardContainer; property: "scale"; to: 0.88; duration: 140; easing.type: Easing.InQuad }
+                    NumberAnimation { target: cardContainer; property: "scale"; to: 0.92; duration: 140; easing.type: Easing.InQuad }
                     NumberAnimation { target: cardContainer; property: "opacity"; to: 0.0; duration: 140; easing.type: Easing.InQuad }
-                    NumberAnimation { target: cardContainer; property: "x"; to: toastList.width * 0.15; duration: 140; easing.type: Easing.InQuad }
+                    NumberAnimation { target: cardContainer; property: "x"; to: toastList.width * 0.16; duration: 140; easing.type: Easing.InQuad }
                 }
                 ScriptAction {
                     script: {
@@ -132,14 +137,14 @@ Item {
             SequentialAnimation {
                 id: activateAnim
                 ParallelAnimation {
-                    NumberAnimation { target: cardContainer; property: "scale"; to: 0.94; duration: 80; easing.type: Easing.OutQuad }
-                    NumberAnimation { target: clickFlash; property: "opacity"; from: 0.0; to: 0.28; duration: 80; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: cardContainer; property: "scale"; to: 0.96; duration: 75; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: clickFlash; property: "opacity"; from: 0.0; to: 0.22; duration: 75; easing.type: Easing.OutQuad }
                 }
                 ParallelAnimation {
-                    NumberAnimation { target: cardContainer; property: "x"; to: toastList.width * 0.22; duration: 120; easing.type: Easing.InCubic }
-                    NumberAnimation { target: cardContainer; property: "opacity"; to: 0.0; duration: 120; easing.type: Easing.InCubic }
-                    NumberAnimation { target: cardContainer; property: "scale"; to: 0.88; duration: 120; easing.type: Easing.InCubic }
-                    NumberAnimation { target: clickFlash; property: "opacity"; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+                    NumberAnimation { target: cardContainer; property: "x"; to: toastList.width * 0.20; duration: 115; easing.type: Easing.InCubic }
+                    NumberAnimation { target: cardContainer; property: "opacity"; to: 0.0; duration: 115; easing.type: Easing.InCubic }
+                    NumberAnimation { target: cardContainer; property: "scale"; to: 0.92; duration: 115; easing.type: Easing.InCubic }
+                    NumberAnimation { target: clickFlash; property: "opacity"; to: 0.0; duration: 115; easing.type: Easing.InCubic }
                 }
                 ScriptAction {
                     script: {
@@ -152,11 +157,11 @@ Item {
                 id: cardContainer
                 anchors.fill: parent
                 transformOrigin: Item.Center
-                scale: (cardDelegate.isActivating || cardDelegate.isDismissing) ? 0.94 : (cardMouse.pressed ? 0.97 : 1.0)
+                scale: (cardDelegate.isActivating || cardDelegate.isDismissing) ? 0.96 : (cardMouse.pressed ? 0.985 : 1.0)
 
                 Behavior on scale {
                     enabled: !activateAnim.running && !dismissToastAnim.running
-                    NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+                    NumberAnimation { duration: 100; easing.type: Easing.OutQuad }
                 }
 
                 HoverHandler {
@@ -167,20 +172,55 @@ Item {
                 Rectangle {
                     id: cardBackdrop
                     anchors.fill: parent
-                    radius: s(12)
-                    color: (cardHoverHandler.hovered || cardMouse.containsMouse) ? _theme.surface2 : _theme.surface1
-                    border.color: cardDelegate.urgencyVal === 2 ? _theme.red : ((cardHoverHandler.hovered || cardMouse.containsMouse) ? Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.25) : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.12))
+                    radius: s(10)
+                    color: (cardHoverHandler.hovered || cardMouse.containsMouse) ? toastRoot.cardBgHover : toastRoot.cardBg
+                    border.color: cardDelegate.urgencyVal === 2
+                        ? Qt.alpha(_theme.red, 0.7)
+                        : ((cardHoverHandler.hovered || cardMouse.containsMouse) ? Qt.alpha(_theme.mauve, 0.48) : toastRoot.hairlineStrong)
                     border.width: 1
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    Behavior on border.color { ColorAnimation { duration: 150 } }
+                    clip: true
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                    // Subtle Countdown Progress Bar along bottom edge
+                    Rectangle {
+                        id: timeoutTrack
+                        visible: cardDelegate.effectiveTimeout > 0
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: parent.radius
+                        anchors.rightMargin: parent.radius
+                        anchors.bottomMargin: 2
+                        height: s(2)
+                        radius: height / 2
+                        color: Qt.alpha(_theme.text, 0.06)
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            radius: height / 2
+                            color: Qt.alpha(_theme.mauve, 0.65)
+                            width: parent.width
+
+                            NumberAnimation on width {
+                                from: timeoutTrack.width
+                                to: 0
+                                duration: cardDelegate.effectiveTimeout > 0 ? cardDelegate.effectiveTimeout : 5000
+                                running: dismissTimer.running && timeoutTrack.width > 0
+                                paused: cardHoverHandler.hovered || cardMouse.containsMouse
+                            }
+                        }
+                    }
                 }
 
                 // Subtle Accent Flash Overlay on Click
                 Rectangle {
                     id: clickFlash
                     anchors.fill: parent
-                    radius: s(12)
-                    color: _theme.blue ? _theme.blue : _theme.mauve
+                    radius: s(10)
+                    color: _theme.mauve
                     opacity: 0.0
                 }
 
@@ -211,174 +251,219 @@ Item {
                     }
                 }
 
-                ColumnLayout {
-                    id: cardContentCol
+                RowLayout {
+                    id: cardOuterRow
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.leftMargin: s(10)
-                    anchors.rightMargin: s(8)
-                    anchors.topMargin: s(7)
-                    spacing: s(4)
+                    anchors.rightMargin: s(9)
+                    anchors.topMargin: s(9)
+                    spacing: s(10)
 
-                    // Header Row: App Icon, App Name, Time, Dismiss Button
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: s(6)
+                    // Left App Icon Badge
+                    Rectangle {
+                        Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: s(32)
+                        Layout.preferredHeight: s(32)
+                        radius: s(8)
+                        color: cardDelegate.urgencyVal === 2
+                            ? Qt.alpha(_theme.red, 0.18)
+                            : Qt.alpha(_theme.crust, 0.6)
+                        border.width: 1
+                        border.color: cardDelegate.urgencyVal === 2
+                            ? Qt.alpha(_theme.red, 0.5)
+                            : toastRoot.hairline
 
                         Image {
-                            visible: model.iconPath !== undefined && model.iconPath !== ""
+                            id: widgetAppIcon
+                            anchors.centerIn: parent
+                            width: s(20)
+                            height: s(20)
+                            visible: model.iconPath !== undefined && model.iconPath !== "" && status === Image.Ready
                             source: model.iconPath ? (model.iconPath.startsWith("/") ? "file://" + model.iconPath : "image://icon/" + model.iconPath) : ""
-                            Layout.preferredWidth: s(16)
-                            Layout.preferredHeight: s(16)
                             fillMode: Image.PreserveAspectFit
+                            smooth: true
                         }
 
                         Text {
-                            text: model.appName || "System"
-                            font.family: "SF Pro Text"
-                            font.weight: Font.Bold
-                            font.pixelSize: s(11)
-                            color: _theme.subtext0
+                            anchors.centerIn: parent
+                            visible: !widgetAppIcon.visible
+                            font.family: "SF Pro "
+                            font.pixelSize: s(14)
+                            color: cardDelegate.urgencyVal === 2 ? _theme.red : _theme.mauve
+                            text: cardDelegate.urgencyVal === 2 ? "󰀦" : "󰂚"
                         }
+                    }
 
-                        Text {
-                            text: "• " + toastRoot.formatTime(model.timestamp)
-                            font.family: "SF Pro Text"
-                            font.pixelSize: s(10)
-                            color: _theme.overlay0
-                            visible: model.timestamp !== undefined && model.timestamp > 0
-                        }
+                    // Right Content Column
+                    ColumnLayout {
+                        id: cardContentCol
+                        Layout.fillWidth: true
+                        spacing: s(3)
 
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            Layout.preferredWidth: s(20)
-                            Layout.preferredHeight: s(20)
-                            radius: s(10)
-                            color: dismissBtnMouse.containsMouse ? Qt.alpha(_theme.red, 0.25) : "transparent"
-                            scale: dismissBtnMouse.pressed ? 0.85 : 1.0
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                        // Header Row: App Name, Time, Dismiss Button
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: s(6)
 
                             Text {
-                                anchors.centerIn: parent
-                                font.family: "SF Pro "
-                                font.pixelSize: s(10)
-                                color: dismissBtnMouse.containsMouse ? _theme.red : _theme.overlay0
-                                text: "󰅖"
+                                text: (model.appName || "System").toUpperCase()
+                                font.family: "SF Pro Text"
+                                font.weight: Font.Bold
+                                font.pixelSize: s(9.5)
+                                font.letterSpacing: 0.6
+                                color: cardDelegate.urgencyVal === 2 ? _theme.red : _theme.subtext0
+                                elide: Text.ElideRight
+                                Layout.maximumWidth: cardDelegate.width * 0.42
                             }
 
-                            MouseArea {
-                                id: dismissBtnMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: cardDelegate.startDismissToast()
+                            Item { Layout.fillWidth: true }
+
+                            Text {
+                                text: toastRoot.formatTime(model.timestamp)
+                                font.family: "SF Compact Text"
+                                font.pixelSize: s(9.5)
+                                color: _theme.overlay1
+                                visible: model.timestamp !== undefined && model.timestamp > 0
                             }
-                        }
-                    }
 
-                    // Summary / Title
-                    Text {
-                        text: cardDelegate.fullSummary || "Notification"
-                        font.family: "SF Pro Text"
-                        font.weight: Font.Bold
-                        font.pixelSize: s(12)
-                        color: _theme.text
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        textFormat: Text.StyledText
-                    }
-
-                    // Body
-                    Text {
-                        text: cardDelegate.fullBody
-                        font.family: "SF Pro Text"
-                        font.weight: Font.Normal
-                        font.pixelSize: s(11)
-                        color: _theme.subtext0
-                        linkColor: _theme.blue
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        visible: text !== ""
-                        textFormat: Text.StyledText
-                        onLinkActivated: (link) => Quickshell.execDetached(["xdg-open", link])
-                    }
-
-                    // Preview Image if present
-                    Image {
-                        id: previewImg
-                        visible: source !== "" && status === Image.Ready
-                        source: {
-                            if (!model.imagePath) return "";
-                            var p = model.imagePath;
-                            if (p.startsWith("/") || p.startsWith("file://") || p.startsWith("http://") || p.startsWith("https://")) {
-                                return p.startsWith("/") ? "file://" + p : p;
-                            }
-                            return "";
-                        }
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: visible ? s(110) : 0
-                        fillMode: Image.PreserveAspectCrop
-                        clip: true
-                    }
-
-                    // Action Buttons Row (Flow)
-                    Flow {
-                        id: actionsFlow
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: childrenRect.height
-                        Layout.topMargin: cardDelegate.actionArray.length > 0 ? s(3) : 0
-                        spacing: s(6)
-                        visible: cardDelegate.actionArray.length > 0
-
-                        Repeater {
-                            model: cardDelegate.actionArray
-                            delegate: Rectangle {
-                                width: Math.min(btnLabel.implicitWidth + s(16), cardDelegate.width - s(30))
-                                height: s(26)
-                                radius: s(6)
-                                scale: actionBtnMouse.pressed ? 0.94 : 1.0
-
-                                property bool isPrimary: index === 0
-
-                                color: {
-                                    if (!_theme.blue) return "transparent";
-                                    if (isPrimary) {
-                                        return actionBtnMouse.containsMouse ? _theme.blue : Qt.darker(_theme.blue, 1.2);
-                                    } else {
-                                        return actionBtnMouse.containsMouse ? _theme.surface2 : _theme.surface1;
-                                    }
-                                }
-
-                                border.color: (!_theme.blue) ? "transparent" : (isPrimary ? _theme.blue : _theme.surface2)
-                                border.width: 1
-
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                            Rectangle {
+                                Layout.preferredWidth: s(18)
+                                Layout.preferredHeight: s(18)
+                                radius: s(5)
+                                color: dismissBtnMouse.containsMouse ? Qt.alpha(_theme.red, 0.22) : "transparent"
+                                scale: dismissBtnMouse.pressed ? 0.88 : 1.0
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutQuad } }
 
                                 Text {
-                                    id: btnLabel
                                     anchors.centerIn: parent
-                                    text: modelData.text || "Action"
-                                    font.family: "SF Pro Text"
-                                    font.weight: Font.Bold
-                                    font.pixelSize: s(11)
-                                    color: isPrimary ? _theme.crust : _theme.text
-                                    elide: Text.ElideRight
-                                    width: parent.width - s(8)
-                                    horizontalAlignment: Text.AlignHCenter
+                                    font.family: "SF Pro "
+                                    font.pixelSize: s(9.5)
+                                    color: dismissBtnMouse.containsMouse ? _theme.red : _theme.overlay0
+                                    text: "󰅖"
                                 }
 
                                 MouseArea {
-                                    id: actionBtnMouse
+                                    id: dismissBtnMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        let actId = modelData.id !== undefined ? modelData.id : (modelData.identifier !== undefined ? modelData.identifier : "");
-                                        toastRoot.invokeAction(cardDelegate.popupUid, actId);
+                                    onClicked: cardDelegate.startDismissToast()
+                                }
+                            }
+                        }
+
+                        // Summary / Title
+                        Text {
+                            text: cardDelegate.fullSummary || "Notification"
+                            font.family: "SF Pro Display"
+                            font.weight: Font.Bold
+                            font.pixelSize: s(12.5)
+                            color: _theme.text
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.StyledText
+                        }
+
+                        // Body
+                        Text {
+                            text: cardDelegate.fullBody
+                            font.family: "SF Pro Text"
+                            font.weight: Font.Normal
+                            font.pixelSize: s(11.5)
+                            lineHeight: 1.22
+                            color: _theme.subtext0
+                            linkColor: _theme.blue
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            visible: text !== ""
+                            textFormat: Text.StyledText
+                            onLinkActivated: (link) => Quickshell.execDetached(["xdg-open", link])
+                        }
+
+                        // Preview Image if present
+                        Rectangle {
+                            visible: previewImg.source !== "" && previewImg.status === Image.Ready
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: visible ? s(116) : 0
+                            Layout.topMargin: visible ? s(3) : 0
+                            radius: s(7)
+                            color: Qt.alpha(_theme.crust, 0.5)
+                            border.width: 1
+                            border.color: toastRoot.hairline
+                            clip: true
+
+                            Image {
+                                id: previewImg
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                source: {
+                                    if (!model.imagePath) return "";
+                                    var p = model.imagePath;
+                                    if (p.startsWith("/") || p.startsWith("file://") || p.startsWith("http://") || p.startsWith("https://")) {
+                                        return p.startsWith("/") ? "file://" + p : p;
+                                    }
+                                    return "";
+                                }
+                                fillMode: Image.PreserveAspectCrop
+                            }
+                        }
+
+                        // Action Buttons Row (Flow)
+                        Flow {
+                            id: actionsFlow
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: childrenRect.height
+                            Layout.topMargin: cardDelegate.actionArray.length > 0 ? s(4) : 0
+                            spacing: s(6)
+                            visible: cardDelegate.actionArray.length > 0
+
+                            Repeater {
+                                model: cardDelegate.actionArray
+                                delegate: Rectangle {
+                                    width: Math.min(btnLabel.implicitWidth + s(16), cardContentCol.width)
+                                    height: s(24)
+                                    radius: s(6)
+                                    scale: actionBtnMouse.pressed ? 0.95 : 1.0
+
+                                    property bool isPrimary: index === 0
+
+                                    color: isPrimary
+                                        ? (actionBtnMouse.containsMouse ? Qt.alpha(_theme.mauve, 0.30) : Qt.alpha(_theme.mauve, 0.16))
+                                        : (actionBtnMouse.containsMouse ? Qt.alpha(_theme.surface2, 0.7) : Qt.alpha(_theme.crust, 0.5))
+                                    border.color: isPrimary
+                                        ? Qt.alpha(_theme.mauve, actionBtnMouse.containsMouse ? 0.7 : 0.42)
+                                        : (actionBtnMouse.containsMouse ? toastRoot.hairlineStrong : toastRoot.hairline)
+                                    border.width: 1
+
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+                                    Behavior on border.color { ColorAnimation { duration: 140 } }
+                                    Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutQuad } }
+
+                                    Text {
+                                        id: btnLabel
+                                        anchors.centerIn: parent
+                                        text: modelData.text || "Action"
+                                        font.family: "SF Pro Text"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: s(10.5)
+                                        color: isPrimary ? _theme.mauve : _theme.text
+                                        elide: Text.ElideRight
+                                        width: parent.width - s(10)
+                                        horizontalAlignment: Text.AlignHCenter
+                                    }
+
+                                    MouseArea {
+                                        id: actionBtnMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            let actId = modelData.id !== undefined ? modelData.id : (modelData.identifier !== undefined ? modelData.identifier : "");
+                                            toastRoot.invokeAction(cardDelegate.popupUid, actId);
+                                        }
                                     }
                                 }
                             }

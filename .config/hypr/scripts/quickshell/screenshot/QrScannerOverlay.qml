@@ -20,22 +20,32 @@ Item {
         id: tBtn
         property string iconTxt: ""
         property bool isDanger: false
+        property color hoverAccent: theme.text
         signal clicked()
 
-        height: s(36)
-        width: s(36)
-        radius: s(18)
+        Layout.preferredWidth: s(28)
+        Layout.preferredHeight: s(28)
+        radius: s(7)
 
-        color: tBtn.isDanger ? theme.red : (maBtn.containsMouse ? theme.surface1 : theme.surface0)
-        Behavior on color { ColorAnimation { duration: 150 } }
+        color: tBtn.isDanger
+            ? (maBtn.pressed ? Qt.alpha(theme.red, 0.34) : (maBtn.containsMouse ? Qt.alpha(theme.red, 0.22) : Qt.alpha(theme.red, 0.12)))
+            : (maBtn.pressed ? Qt.alpha(theme.surface1, 0.85) : (maBtn.containsMouse ? Qt.alpha(theme.surface0, 0.78) : "transparent"))
+        border.width: 1
+        border.color: tBtn.isDanger
+            ? (maBtn.containsMouse ? Qt.alpha(theme.red, 0.65) : Qt.alpha(theme.red, 0.30))
+            : (maBtn.containsMouse ? Qt.alpha(theme.text, 0.12) : "transparent")
+        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on border.color { ColorAnimation { duration: 140 } }
 
         Text {
             anchors.centerIn: parent
             font.family: "SF Pro "
             text: tBtn.iconTxt
-            color: tBtn.isDanger ? theme.crust : theme.text
-            font.pixelSize: s(18)
+            color: tBtn.isDanger ? theme.red : (maBtn.containsMouse ? tBtn.hoverAccent : theme.text)
+            font.pixelSize: s(15)
+            Behavior on color { ColorAnimation { duration: 140 } }
         }
+
         MouseArea {
             id: maBtn
             anchors.fill: parent
@@ -45,26 +55,28 @@ Item {
         }
     }
 
+    // Detected QR Bounding Boxes
     Repeater {
         model: qrModel
         delegate: Rectangle {
             visible: opacity > 0
             opacity: (rootWindow.showQrPopup && model.qSuccess && model.qW > 0) ? 1.0 : 0.0
-            property real pad: (rootWindow.showQrPopup && model.qSuccess) ? s(5) : 0
+            property real pad: (rootWindow.showQrPopup && model.qSuccess) ? s(4) : 0
             x: model.qW > 0 ? (model.qX - pad) : model.qX
             y: model.qH > 0 ? (model.qY - pad) : model.qY
             width: model.qW > 0 ? (model.qW + (pad * 2)) : 0
             height: model.qH > 0 ? (model.qH + (pad * 2)) : 0
-            color: Qt.alpha(theme.green, 0.25)
+            color: Qt.alpha(theme.green, 0.16)
             border.color: theme.green
-            border.width: s(3)
-            radius: s(8)
+            border.width: s(2)
+            radius: s(6)
             z: 34
-            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
-            Behavior on pad { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
+            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            Behavior on pad { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         }
     }
 
+    // Precision Translucent QR Result Popups
     Repeater {
         model: qrModel
         delegate: Rectangle {
@@ -73,47 +85,77 @@ Item {
             opacity: (rootWindow.showQrPopup && !rootWindow.isSelecting) ? 1.0 : 0.0
 
             x: model.qTargetX
-            y: model.qTargetY + (model.fitsTop ? (1.0 - opacity) * s(15) : -(1.0 - opacity) * s(15))
+            y: model.qTargetY + (model.fitsTop ? (1.0 - opacity) * s(10) : -(1.0 - opacity) * s(10))
 
-            width: qrPopupLayout.implicitWidth + s(32)
-            height: s(52)
-            radius: s(26)
-            color: theme.base
-            border.color: model.qSuccess ? theme.green : theme.red
-            border.width: s(2)
+            width: qrPopupLayout.implicitWidth + s(20)
+            height: s(42)
+            radius: s(11)
+            color: Qt.alpha(theme.base, 0.86)
+            border.color: model.qSuccess ? Qt.alpha(theme.green, 0.50) : Qt.alpha(theme.red, 0.50)
+            border.width: 1
 
             property bool isHovered: maHover.containsMouse
             scale: isHovered ? 1.0 : model.qBaseScale
             z: isHovered ? 100 : (40 - index)
             transformOrigin: Item.Center
 
-            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutQuart } }
-            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
+            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+            // Inset Top Semantic Hairline
+            Rectangle {
+                anchors.top: parent.top
+                anchors.topMargin: 1
+                anchors.left: parent.left
+                anchors.leftMargin: parent.radius
+                anchors.right: parent.right
+                anchors.rightMargin: parent.radius
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Qt.alpha(model.qSuccess ? theme.green : theme.red, 0.80) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
 
             MouseArea { id: maHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
 
             RowLayout {
                 id: qrPopupLayout
                 anchors.centerIn: parent
-                spacing: s(8)
+                spacing: s(6)
+
+                Text {
+                    font.family: "SF Pro "
+                    text: model.qSuccess ? "󰄬" : "󰅙"
+                    color: model.qSuccess ? theme.green : theme.red
+                    font.pixelSize: s(14)
+                    Layout.leftMargin: s(2)
+                }
 
                 Text {
                     text: model.qText
                     color: model.qSuccess ? theme.text : theme.red
-                    font.family: "SF Pro Text"
+                    font.family: "SF Compact Text"
                     font.pixelSize: s(13)
                     font.weight: Font.DemiBold
-                    Layout.maximumWidth: s(400)
-                    Layout.leftMargin: s(8)
+                    Layout.maximumWidth: s(380)
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
                 }
 
-                Rectangle { visible: model.qSuccess; width: s(2); Layout.fillHeight: true; Layout.topMargin: s(10); Layout.bottomMargin: s(10); color: theme.surface0; radius: s(1) }
+                Rectangle {
+                    visible: model.qSuccess
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: s(16)
+                    color: Qt.alpha(theme.text, 0.10)
+                }
 
                 QrActionBtn {
                     visible: model.qSuccess
                     iconTxt: "󰆏"
+                    hoverAccent: theme.green
                     onClicked: {
                         Quickshell.execDetached(["bash", "-c", `echo -n '${model.qText.replace(/'/g, "'\\''")}' | wl-copy`]);
                         rootWindow.showQrPopup = false;
@@ -123,14 +165,24 @@ Item {
                 QrActionBtn {
                     visible: model.qSuccess && (model.qText.startsWith("http://") || model.qText.startsWith("https://"))
                     iconTxt: "󰌹"
+                    hoverAccent: theme.blue
                     onClicked: {
                         Quickshell.execDetached(["xdg-open", model.qText]);
                         Qt.quit();
                     }
                 }
 
-                Rectangle { width: s(2); Layout.fillHeight: true; Layout.topMargin: s(10); Layout.bottomMargin: s(10); color: theme.surface0; radius: s(1) }
-                QrActionBtn { iconTxt: "󰅖"; isDanger: true; onClicked: rootWindow.showQrPopup = false }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: s(16)
+                    color: Qt.alpha(theme.text, 0.10)
+                }
+
+                QrActionBtn {
+                    iconTxt: "󰅖"
+                    isDanger: true
+                    onClicked: rootWindow.showQrPopup = false
+                }
             }
         }
     }
@@ -180,15 +232,15 @@ Item {
                     if (successState) anySuccess = true;
                     let cleanText = successState ? actualText.replace(/^QR-Code:/, "") : (actualText === "NOT_FOUND" ? "No QR code found." : actualText);
 
-                    let estTextWidth = Math.min(s(400), cleanText.length * s(8.5));
-                    let pw = estTextWidth + (successState ? s(140) : s(40));
-                    let ph = s(52);
+                    let estTextWidth = Math.min(s(380), cleanText.length * s(8.0));
+                    let pw = estTextWidth + (successState ? s(130) : s(56));
+                    let ph = s(42);
                     let absX = rootWindow.selX + x; let absY = rootWindow.selY + y;
                     let cx = absX + (w / 2);
-                    let fitsTop = (absY - ph - s(15)) >= rootWindow.selY;
+                    let fitsTop = (absY - ph - s(12)) >= rootWindow.selY;
                     let idealX = cx - (pw / 2);
                     let targetX = Math.max(s(10), Math.min(rootWindow.width - pw - s(10), idealX));
-                    let targetY = fitsTop ? (absY - ph - s(15)) : (absY + h + s(15));
+                    let targetY = fitsTop ? (absY - ph - s(12)) : (absY + h + s(12));
 
                     qrs.push({ qX: absX, qY: absY, qW: w, qH: h, qText: cleanText, qSuccess: successState, pw: pw, ph: ph, targetX: targetX, targetY: targetY, cx: targetX + (pw / 2), cy: targetY + (ph / 2), scale: 1.0, fitsTop: fitsTop });
                 }

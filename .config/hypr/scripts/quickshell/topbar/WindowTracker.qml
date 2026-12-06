@@ -15,6 +15,7 @@ Item {
     signal updated()
 
     property var _mruTimestamps: ({})
+    property var _cycleState: ({ groupKey: "", order: [], index: -1 })
 
     // Known app class to icon overrides
     readonly property var iconOverrides: ({
@@ -156,7 +157,7 @@ Item {
         let curActiveAddr = "";
         if (Hyprland.activeToplevel && Hyprland.activeToplevel.address) {
             let a = Hyprland.activeToplevel.address;
-            curActiveAddr = (typeof a === "number" ? ("0x" + a.toString(16)) : (a.toString().startsWith("0x") ? raw.toString() : ("0x" + a.toString()))).toLowerCase();
+            curActiveAddr = (typeof a === "number" ? ("0x" + a.toString(16)) : (a.toString().startsWith("0x") ? a.toString() : ("0x" + a.toString()))).toLowerCase();
         }
 
         let activeWsId = 1;
@@ -257,6 +258,62 @@ Item {
         root.groupOrder = newGroupOrder;
         root.updateSeq++;
         root.updated();
+    }
+
+    function cycleGroup(grpKey) {
+        if (!grpKey || !root.groups || !root.groups[grpKey]) return;
+        let grp = root.groups[grpKey];
+        let wins = grp.windows || [];
+        if (wins.length === 0) return;
+
+        if (wins.length === 1) {
+            root._cycleState = { groupKey: grpKey, order: [wins[0].address], index: 0 };
+            root.focusWindow(wins[0].address);
+            return;
+        }
+
+        // Find currently focused window in this group (if any)
+        let focusedAddr = "";
+        let liveAddrs = {};
+        for (let i = 0; i < wins.length; i++) {
+            liveAddrs[wins[i].address] = true;
+            if (wins[i].focused) focusedAddr = wins[i].address;
+        }
+
+        let cs = root._cycleState;
+        let validOrder = [];
+        if (cs && cs.groupKey === grpKey && cs.order && cs.order.length > 0) {
+            for (let j = 0; j < cs.order.length; j++) {
+                if (liveAddrs[cs.order[j]]) validOrder.push(cs.order[j]);
+            }
+            // Append any newly opened windows for this group
+            for (let i = 0; i < wins.length; i++) {
+                if (validOrder.indexOf(wins[i].address) === -1) {
+                    validOrder.push(wins[i].address);
+                }
+            }
+        }
+
+        // Continue existing cycle if the currently focused window matches our last cycled target
+        let expectedAddr = (cs && cs.order && cs.index >= 0 && cs.index < cs.order.length) ? cs.order[cs.index] : "";
+        if (validOrder.length > 1 && focusedAddr !== "" && focusedAddr === expectedAddr) {
+            let curPos = validOrder.indexOf(focusedAddr);
+            let nextIdx = (curPos + 1) % validOrder.length;
+            root._cycleState = { groupKey: grpKey, order: validOrder, index: nextIdx };
+            root.focusWindow(validOrder[nextIdx]);
+            return;
+        }
+
+        // Otherwise start a fresh cycle ordered by most-recently-used (descending)
+        let sorted = wins.slice().sort(function(a, b) {
+            return (b.lastFocus || 0) - (a.lastFocus || 0);
+        });
+        let order = sorted.map(function(w) { return w.address; });
+
+        // If the most recent window is already focused, step to the next one; otherwise focus the most recent one
+        let startIdx = (focusedAddr !== "" && order[0] === focusedAddr && order.length > 1) ? 1 : 0;
+        root._cycleState = { groupKey: grpKey, order: order, index: startIdx };
+        root.focusWindow(order[startIdx]);
     }
 
     function focusWindow(winOrGroup) {

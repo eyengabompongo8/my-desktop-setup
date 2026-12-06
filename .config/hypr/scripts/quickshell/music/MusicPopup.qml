@@ -3,7 +3,7 @@ import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
-import QtQuick.Shapes
+import QtCore
 import Quickshell
 import Quickshell.Io
 import "../"
@@ -14,32 +14,68 @@ Item {
     // --- Responsive Scaling Logic ---
     Scaler {
         id: scaler
-        // Uses the physical screen width so the popup scales synchronously
         currentWidth: Screen.width
     }
-    
-    // Helper function scoped to the root Item for easy access
-    function s(val) { 
-        return scaler.s(val); 
+
+    function s(val) {
+        return scaler.s(val);
+    }
+
+    readonly property int playerCount: playersModel.count
+    readonly property bool isMultiPlayer: playerCount > 1
+
+    readonly property real mediaSectionHeight: {
+        if (!isMultiPlayer) return root.s(158);
+        let visibleCards = Math.min(3, playerCount);
+        return root.s(24) + visibleCards * root.s(88) + Math.max(0, visibleCards - 1) * root.s(8);
+    }
+
+    Settings {
+        id: musicSettings
+        category: "MusicPopup"
+        property bool eqExpanded: false
+    }
+
+    readonly property real eqSectionHeight: musicSettings.eqExpanded ? root.s(286) : root.s(44)
+    readonly property real targetMasterHeight: root.s(28) + mediaSectionHeight + root.s(10) + eqSectionHeight
+    readonly property real targetMasterWidth: root.s(580)
+
+    onTargetMasterHeightChanged: {
+        if (typeof masterWindow !== "undefined") {
+            masterWindow.animH = root.targetMasterHeight;
+            masterWindow.targetH = root.targetMasterHeight;
+        }
+    }
+
+    onTargetMasterWidthChanged: {
+        if (typeof masterWindow !== "undefined") {
+            masterWindow.animW = root.targetMasterWidth;
+            masterWindow.targetW = root.targetMasterWidth;
+            let newX = Math.floor((Screen.width / 2) - (root.targetMasterWidth / 2));
+            masterWindow.targetX = newX;
+            masterWindow.animX = newX;
+        }
     }
 
     // Helper to resolve player/source icons
     function getPlayerIcon(source, playerName) {
-        var s = (source || playerName || "").toLowerCase();
-        if (s.indexOf("spotify") !== -1) return "󰓇";
-        if (s.indexOf("firefox") !== -1 || s.indexOf("librewolf") !== -1 || s.indexOf("waterfox") !== -1) return "󰈹";
-        if (s.indexOf("chrome") !== -1 || s.indexOf("chromium") !== -1 || s.indexOf("brave") !== -1 || s.indexOf("edge") !== -1) return "󰊯";
-        if (s.indexOf("mpv") !== -1 || s.indexOf("celluloid") !== -1 || s.indexOf("vlc") !== -1) return "󰕼";
-        if (s.indexOf("amberol") !== -1 || s.indexOf("rhythmbox") !== -1 || s.indexOf("audacious") !== -1 || s.indexOf("music") !== -1) return "󰎆";
-        if (s.indexOf("discord") !== -1 || s.indexOf("vesktop") !== -1) return "󰙯";
+        var str = (source || playerName || "").toLowerCase();
+        if (str.indexOf("spotify") !== -1) return "󰓇";
+        if (str.indexOf("firefox") !== -1 || str.indexOf("librewolf") !== -1 || str.indexOf("waterfox") !== -1) return "󰈹";
+        if (str.indexOf("chrome") !== -1 || str.indexOf("chromium") !== -1 || str.indexOf("brave") !== -1 || str.indexOf("edge") !== -1) return "󰊯";
+        if (str.indexOf("mpv") !== -1 || str.indexOf("celluloid") !== -1 || str.indexOf("vlc") !== -1) return "󰕼";
+        if (str.indexOf("amberol") !== -1 || str.indexOf("rhythmbox") !== -1 || str.indexOf("audacious") !== -1 || str.indexOf("music") !== -1) return "󰎆";
+        if (str.indexOf("discord") !== -1 || str.indexOf("vesktop") !== -1) return "󰙯";
         return "󰎈";
     }
 
-    // Theme Colors
+    // -------------------------------------------------------------------------
+    // COLORS (Dynamic Matugen Palette)
+    // -------------------------------------------------------------------------
     MatugenColors { id: _theme }
-
-    // Theme Colors
     readonly property color base: _theme.base
+    readonly property color mantle: _theme.mantle
+    readonly property color crust: _theme.crust
     readonly property color surface0: _theme.surface0
     readonly property color surface1: _theme.surface1
     readonly property color surface2: _theme.surface2
@@ -51,11 +87,16 @@ Item {
     readonly property color subtext1: _theme.subtext1
     readonly property color blue: _theme.blue
     readonly property color sapphire: _theme.sapphire
-    readonly property color lavender: _theme.blue // Mapped to blue as Matugen template lacks lavender
     readonly property color mauve: _theme.mauve
     readonly property color pink: _theme.pink
     readonly property color red: _theme.red
     readonly property color yellow: _theme.yellow
+    readonly property color green: _theme.green
+
+    readonly property color cardBg: Qt.alpha(root.surface0, 0.55)
+    readonly property color cardBgHover: Qt.alpha(root.surface1, 0.65)
+    readonly property color hairline: Qt.alpha(root.text, 0.08)
+    readonly property color hairlineStrong: Qt.alpha(root.text, 0.16)
 
     // Main.qml layout properties
     property var notifModel: null
@@ -63,188 +104,106 @@ Item {
     property real layoutWidth: 0
     property real layoutHeight: 0
 
-    // Data State Properties
-    property var musicData: {
-        "title": "Loading...", "artist": "", "status": "Stopped", "percent": 0,
-        "lengthStr": "00:00", "positionStr": "00:00", "timeStr": "--:-- / --:--",
-        "source": "Offline", "playerName": "", "blur": "", "grad": "",
-        "textColor": "#cdd6f4", "deviceIcon": "󰓃", "deviceName": "Speaker",
-        "artUrl": "", "players": []
-    }
+    // -------------------------------------------------------------------------
+    // DATA STATE & STABLE LIST MODEL
+    // -------------------------------------------------------------------------
+    ListModel { id: playersModel }
+    property var seekingPlayers: ({})
 
-    property var playersList: [musicData]
-    readonly property bool isMultiPlayer: playersList && playersList.length > 1
-
-    property var eqData: {
+    property var eqData: ({
         "b1": 0, "b2": 0, "b3": 0, "b4": 0, "b5": 0,
         "b6": 0, "b7": 0, "b8": 0, "b9": 0, "b10": 0,
         "preset": "Flat", "pending": false
-    }
+    })
 
-    // Accumulators for Process standard output
-    property string accumulatedMusicOut: ""
-    property string accumulatedEqOut: ""
-
-    // UI State for debouncing the slider and play button
-    property bool userIsSeeking: false
-    property bool userToggledPlay: false
-    
-    // ANTI-JITTER LOCK: Prevents background polling from reverting UI during processing
     property real lastEqUpdate: 0
 
-    // Decoupled Global Animation States
-    property real catppuccinFlowOffset: 0
-    NumberAnimation on catppuccinFlowOffset {
-        from: 0; to: 1.0
-        duration: 8000 // Slowed down significantly for a graceful, constant flow
-        loops: Animation.Infinite
+    function syncPlayersModel(arr) {
+        if (!arr || arr.length === 0) {
+            arr = [{
+                "title": "Not Playing", "artist": "", "status": "Stopped", "percent": 0,
+                "length": 0, "lengthStr": "00:00", "positionStr": "00:00", "timeStr": "--:-- / --:--",
+                "source": "Offline", "playerName": "__offline__", "deviceIcon": "󰓃", "deviceName": "Speaker",
+                "artUrl": ""
+            }];
+        }
+
+        // Trim excess rows if player count shrank
+        while (playersModel.count > arr.length) {
+            playersModel.remove(playersModel.count - 1);
+        }
+
+        // Insert or update each player slot by unique index key so duplicate playerNames (e.g. multiple browser instances) never collide
+        for (let i = 0; i < arr.length; i++) {
+            let d = arr[i];
+            let pKey = (d.playerName || d.source || "player") + "#" + i;
+            let obj = {
+                playerKey: pKey,
+                playerName: d.playerName || "",
+                title: d.title || "Not Playing",
+                artist: d.artist || "",
+                status: d.status || "Stopped",
+                percent: Number(d.percent) || 0,
+                lengthSec: Number(d.length) || 0,
+                lengthStr: d.lengthStr || "00:00",
+                positionStr: d.positionStr || "00:00",
+                timeStr: d.timeStr || "--:-- / --:--",
+                source: d.source || "Offline",
+                deviceIcon: d.deviceIcon || "󰓃",
+                deviceName: d.deviceName || "Speaker",
+                artUrl: d.artUrl || ""
+            };
+
+            if (i >= playersModel.count) {
+                playersModel.append(obj);
+            } else {
+                for (let key in obj) {
+                    if (key === "percent" && root.seekingPlayers[pKey]) continue;
+                    if (playersModel.get(i)[key] !== obj[key]) {
+                        playersModel.setProperty(i, key, obj[key]);
+                    }
+                }
+            }
+        }
+    }
+
+    // Crisp Entrance
+    property real introProgress: 0
+    NumberAnimation {
         running: true
-    }
-
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2
-        duration: 90000
-        loops: Animation.Infinite
-        running: true
-    }
-
-    // --- CANVAS LIGHTNING ANIMATION STATE ---
-    property real eqLightningProgress: 0.0
-    property real eqLightningFade: 1.0 // 1.0 = fully faded out
-
-    SequentialAnimation {
-        id: eqLightningAnim
-        running: false
-        ScriptAction { script: { root.eqLightningFade = 0.0; root.eqLightningProgress = 0.0; } }
-        NumberAnimation { 
-            target: root; property: "eqLightningProgress"; 
-            from: 0.0; to: 10.0; // 10 points = 9 segments
-            duration: 650; // Fast, snappy, energetic strike
-            easing.type: Easing.OutSine 
-        }
-        PauseAnimation { duration: 150 } // Hold the core flash at the end
-        NumberAnimation { 
-            target: root; property: "eqLightningFade"; 
-            from: 0.0; to: 1.0; 
-            duration: 800; // Smooth dissipation
-            easing.type: Easing.OutQuad 
-        }
-        ScriptAction { script: { root.eqLightningProgress = 0.0; } }
-    }
-
-    function triggerEqLightning() {
-        eqLightningAnim.restart();
-    }
-
-    // --- GLOBAL PLAY/PAUSE EVENT LISTENER ---
-    property string lastMusicStatus: "Stopped"
-    onMusicDataChanged: {
-        if (musicData && musicData.status && musicData.status !== lastMusicStatus) {
-            lastMusicStatus = musicData.status;
-        }
-    }
-
-    // --- ENHANCED STARTUP ANIMATION STATES ---
-    property real introMain: 0
-    property real introCover: 0
-    property real introText: 0
-    property real introControls: 0
-    property real introSeparator: 0
-    property real introEqHeader: 0
-    property real introEqSliders: 0
-    property real introPresets: 0
-
-    ParallelAnimation {
-        running: true
-
-        // 1. Base window fades, scales, and lifts smoothly (sped up by ~40ms)
-        NumberAnimation { target: root; property: "introMain"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutQuart }
-
-        // 2. Cover art snaps in with a premium elastic feel
-        SequentialAnimation {
-            PauseAnimation { duration: 70 }
-            NumberAnimation { target: root; property: "introCover"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
-        }
-
-        // 3. Text block glides in smoothly
-        SequentialAnimation {
-            PauseAnimation { duration: 150 }
-            NumberAnimation { target: root; property: "introText"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutQuart }
-        }
-
-        // 4. Progress bar and Media Controls bounce in
-        SequentialAnimation {
-            PauseAnimation { duration: 230 }
-            NumberAnimation { target: root; property: "introControls"; from: 0; to: 1.0; duration: 760; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
-        }
-
-        // 5. Separator line drops and fades
-        SequentialAnimation {
-            PauseAnimation { duration: 310 }
-            NumberAnimation { target: root; property: "introSeparator"; from: 0; to: 1.0; duration: 660; easing.type: Easing.OutQuart }
-        }
-
-        // 6. EQ header follows down seamlessly
-        SequentialAnimation {
-            PauseAnimation { duration: 370 }
-            NumberAnimation { target: root; property: "introEqHeader"; from: 0; to: 1.0; duration: 710; easing.type: Easing.OutQuart }
-        }
-
-        // 7. EQ Sliders sweep up in a sequential waterfall wave
-        SequentialAnimation {
-            PauseAnimation { duration: 430 }
-            NumberAnimation { target: root; property: "introEqSliders"; from: 0; to: 1.0; duration: 860; easing.type: Easing.OutExpo }
-        }
-
-        // 8. Presets finish the orchestration with a final pop
-        SequentialAnimation {
-            PauseAnimation { duration: 550 }
-            NumberAnimation { target: root; property: "introPresets"; from: 0; to: 1.0; duration: 810; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
-        }
-    }
-
-    // --- FIXED COLOR PARSING LOGIC ---
-    property var borderColors: {
-        var defaultColors = [root.mauve, root.blue, root.red, root.mauve];
-        if (!root.musicData || !root.musicData.grad) return defaultColors;
-        
-        var hexRegex = /#[0-9a-fA-F]{6}/g;
-        var matches = root.musicData.grad.match(hexRegex);
-        
-        if (matches && matches.length >= 3) {
-            return [matches[0], matches[1], matches[2], matches[0]]; // Wrap around for looping
-        }
-        return defaultColors;
-    }
-
-    // PROPER EXCEPTION-FREE FIX: Explicit bindings so GradientStop actually repaints
-    property color bc1: borderColors[0] || root.mauve
-    property color bc2: borderColors[1] || root.blue
-    property color bc3: borderColors[2] || root.red
-    property color bc4: borderColors[3] || root.mauve
-
-    property color dynamicTextColor: {
-        if (root.musicData && root.musicData.textColor) {
-            var c = String(root.musicData.textColor).trim();
-            // Securely extract exactly #RRGGBB, ignoring any alpha leak from the shell
-            var match = c.match(/^(#[0-9a-fA-F]{6})/);
-            if (match) return match[1];
-        }
-        return root.text;
+        target: root
+        property: "introProgress"
+        from: 0
+        to: 1.0
+        duration: 240
+        easing.type: Easing.OutCubic
     }
 
     // --- UTILITIES & OPTIMISTIC UPDATES ---
     function execCmd(cmdStr) {
-        var safeCmd = cmdStr.replace(/`/g, "\\`");
-        var p = Qt.createQmlObject(`
-            import Quickshell.Io
-            Process {
-                command: ["bash", "-c", \`${safeCmd}\`]
-                running: true
-                onExited: (exitCode) => destroy()
-            }
-        `, root);
+        Quickshell.execDetached(["bash", "-c", cmdStr]);
+    }
+
+    function setBandOptimistically(bandIdx, rawVal) {
+        let clamped = Math.max(-12, Math.min(12, Math.round(rawVal)));
+        let temp = Object.assign({}, root.eqData);
+        if (temp["b" + bandIdx] === clamped) return;
+        temp["b" + bandIdx] = clamped;
+        temp.preset = "Custom";
+        temp.pending = true;
+        root.eqData = temp;
+        root.lastEqUpdate = Date.now();
+    }
+
+    function commitBandValue(bandIdx, rawVal) {
+        let clamped = Math.max(-12, Math.min(12, Math.round(rawVal)));
+        let temp = Object.assign({}, root.eqData);
+        temp["b" + bandIdx] = clamped;
+        temp.preset = "Custom";
+        temp.pending = true;
+        root.eqData = temp;
+        root.lastEqUpdate = Date.now();
+        root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh set_band " + bandIdx + " " + clamped);
     }
 
     function applyPresetOptimistically(presetName) {
@@ -264,30 +223,16 @@ Item {
                 temp["b" + (i + 1)] = presets[presetName][i];
             }
             temp.preset = presetName;
-            temp.pending = false; 
-            root.eqData = temp; 
-            
-            // Blind the polling process to stop it from fetching old data
-            root.lastEqUpdate = Date.now(); 
-            
-            root.triggerEqLightning();
-            execCmd(`$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh preset ${presetName}`);
+            temp.pending = false;
+            root.eqData = temp;
+            root.lastEqUpdate = Date.now();
+            execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh preset " + presetName);
         }
     }
 
-    // --- DATA POLLING ---
-    Timer {
-        id: seekDebounceTimer
-        interval: 2500 
-        onTriggered: root.userIsSeeking = false
-    }
-
-    Timer {
-        id: playDebounceTimer
-        interval: 1500
-        onTriggered: root.userToggledPlay = false
-    }
-
+    // -------------------------------------------------------------------------
+    // DATA POLLING
+    // -------------------------------------------------------------------------
     Timer {
         interval: 500
         running: true
@@ -308,21 +253,11 @@ Item {
                 if (this.text) {
                     var outStr = this.text.trim();
                     if (outStr.length > 0) {
-                        try { 
-                            var newData = JSON.parse(outStr); 
-                            if (root.userToggledPlay) {
-                                newData.status = root.musicData.status; 
-                            }
-                            root.musicData = newData; 
+                        try {
+                            var newData = JSON.parse(outStr);
                             var newPlayers = (newData.players && newData.players.length > 0) ? newData.players : [newData];
-                            
-                            // Preserve scroll position so polling updates don't jerk the list to top
-                            var savedY = mediaScrollAnim.running ? mediaScrollAnim.to : mediaListView.contentY;
-                            root.playersList = newPlayers;
-                            if (savedY > 0) {
-                                mediaListView.contentY = savedY;
-                            }
-                        } catch(e) {}
+                            root.syncPlayersModel(newPlayers);
+                        } catch (e) {}
                     }
                 }
             }
@@ -336,162 +271,204 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (this.text) {
-                    // Ignore background data entirely if we recently pushed an optimistic update
                     if (Date.now() - root.lastEqUpdate < 2000) return;
-
                     var outStr = this.text.trim();
                     if (outStr.length > 0) {
-                        try { root.eqData = JSON.parse(outStr); } catch(e) {}
+                        try { root.eqData = JSON.parse(outStr); } catch (e) {}
                     }
                 }
             }
         }
     }
 
-    // --- UI LAYOUT ---
+    // -------------------------------------------------------------------------
+    // REUSABLE PRESET BUTTON
+    // -------------------------------------------------------------------------
+    component PresetButton: Rectangle {
+        id: presetBtn
+        property string name: ""
+        readonly property bool isActivePreset: root.eqData && root.eqData.preset === name
+
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        Layout.preferredHeight: root.s(28)
+        Layout.maximumHeight: root.s(28)
+        radius: root.s(7)
+        color: isActivePreset
+            ? root.mauve
+            : (presetMa.containsMouse ? root.cardBgHover : Qt.alpha(root.crust, 0.35))
+        border.width: 1
+        border.color: isActivePreset
+            ? Qt.lighter(root.mauve, 1.15)
+            : (presetMa.containsMouse ? root.hairlineStrong : root.hairline)
+        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on border.color { ColorAnimation { duration: 140 } }
+
+        Text {
+            anchors.centerIn: parent
+            text: presetBtn.name
+            color: presetBtn.isActivePreset ? root.crust : (presetMa.containsMouse ? root.text : root.subtext0)
+            font.family: "SF Pro Text"
+            font.pixelSize: root.s(11)
+            font.weight: presetBtn.isActivePreset ? Font.Bold : Font.DemiBold
+            Behavior on color { ColorAnimation { duration: 140 } }
+        }
+
+        MouseArea {
+            id: presetMa
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.applyPresetOptimistically(presetBtn.name)
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // MAIN UI LAYOUT
+    // -------------------------------------------------------------------------
     Item {
-        id: mainWrapper
         anchors.fill: parent
-        
-        scale: 0.95 + (0.05 * root.introMain)
-        opacity: root.introMain
-        transform: Translate { y: root.s(15) * (1 - root.introMain) }
+        opacity: root.introProgress
+        transform: Translate { y: root.s(8) * (1.0 - root.introProgress) }
 
         Rectangle {
-            id: mainBg
             anchors.fill: parent
-            radius: root.s(20)
+            radius: root.s(18)
             color: root.base
-            border.color: root.surface0
+            border.color: root.hairline
             border.width: 1
             clip: true
 
-            // Ambient background rotating blobs
-            Rectangle {
-                width: parent.width * 0.8; height: width; radius: width / 2
-                x: (parent.width / 2 - width / 2) + Math.cos(root.globalOrbitAngle * 2) * root.s(150)
-                y: (parent.height / 2 - height / 2) + Math.sin(root.globalOrbitAngle * 2) * root.s(100)
-                opacity: root.musicData.status === "Playing" ? 0.08 : (root.musicData.status === "Paused" ? 0.04 : 0.03)
-                color: root.mauve
-                Behavior on color { ColorAnimation { duration: 1000 } }
-                Behavior on opacity { NumberAnimation { duration: 1000 } }
-            }
-            
-            Rectangle {
-                width: parent.width * 0.9; height: width; radius: width / 2
-                x: (parent.width / 2 - width / 2) + Math.sin(root.globalOrbitAngle * 1.5) * root.s(-150)
-                y: (parent.height / 2 - height / 2) + Math.cos(root.globalOrbitAngle * 1.5) * root.s(-100)
-                opacity: root.musicData.status === "Playing" ? 0.08 : (root.musicData.status === "Paused" ? 0.02 : 0.02)
-                color: root.blue
-                Behavior on color { ColorAnimation { duration: 1000 } }
-                Behavior on opacity { NumberAnimation { duration: 1000 } }
-            }
-
-            // UI Content
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: root.s(20)
-                spacing: 0
+                anchors.margins: root.s(14)
+                spacing: root.s(10)
 
-                // ==========================================
-                // TOP INFO SECTION: STACKED MULTI-PLAYER LIST
-                // ==========================================
+                // =============================================================
+                // 1. MEDIA PLAYER SECTION (SINGLE HERO OR MULTI-PLAYER LIST)
+                // =============================================================
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
                     spacing: root.s(6)
 
-                    // Optional Header when multiple media sources are detected
+                    // Multi-Player Header Bar
                     RowLayout {
                         visible: root.isMultiPlayer
                         Layout.fillWidth: true
+                        Layout.fillHeight: false
                         Layout.preferredHeight: root.s(18)
-                        spacing: root.s(8)
+                        Layout.leftMargin: root.s(2)
+                        Layout.rightMargin: root.s(2)
+                        spacing: root.s(6)
 
                         Text {
-                            text: "ACTIVE MEDIA SOURCES (" + (root.playersList ? root.playersList.length : 0) + ")"
-                            color: root.mauve
+                            text: "ACTIVE PLAYERS"
+                            color: root.subtext0
                             font.family: "SF Pro Text"
-                            font.pixelSize: root.s(11)
-                            font.bold: true
-                            font.letterSpacing: 1
+                            font.weight: Font.DemiBold
+                            font.pixelSize: root.s(9)
+                            font.letterSpacing: root.s(1.0)
                         }
+
+                        Rectangle {
+                            Layout.preferredHeight: root.s(16)
+                            Layout.preferredWidth: countTxt.implicitWidth + root.s(10)
+                            radius: root.s(4)
+                            color: Qt.alpha(root.mauve, 0.18)
+
+                            Text {
+                                id: countTxt
+                                anchors.centerIn: parent
+                                text: root.playerCount.toString()
+                                color: root.mauve
+                                font.family: "SF Mono"
+                                font.weight: Font.Bold
+                                font.pixelSize: root.s(9)
+                            }
+                        }
+
                         Item { Layout.fillWidth: true }
 
-                        // Scroll up/down controls
                         RowLayout {
-                            spacing: root.s(6)
+                            spacing: root.s(4)
                             visible: mediaListView.contentHeight > mediaListView.height
 
-                            MouseArea {
-                                width: root.s(22); height: root.s(18); cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    let maxContentY = Math.max(0, mediaListView.contentHeight - mediaListView.height);
-                                    if (maxContentY > 0) {
-                                        let currentY = mediaScrollAnim.running ? mediaScrollAnim.to : mediaListView.contentY;
-                                        let targetY = Math.max(0, currentY - root.s(122));
-                                        mediaScrollAnim.stop();
-                                        mediaScrollAnim.to = targetY;
-                                        mediaScrollAnim.start();
+                            Rectangle {
+                                Layout.preferredWidth: root.s(22)
+                                Layout.preferredHeight: root.s(18)
+                                radius: root.s(5)
+                                color: upScrollMa.containsMouse ? root.cardBgHover : "transparent"
+                                Text { anchors.centerIn: parent; text: "󰅃"; color: upScrollMa.containsMouse ? root.text : root.subtext0; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(13) }
+                                MouseArea {
+                                    id: upScrollMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        let maxContentY = Math.max(0, mediaListView.contentHeight - mediaListView.height);
+                                        if (maxContentY > 0) {
+                                            let currentY = mediaScrollAnim.running ? mediaScrollAnim.to : mediaListView.contentY;
+                                            mediaScrollAnim.stop();
+                                            mediaScrollAnim.to = Math.max(0, currentY - root.s(96));
+                                            mediaScrollAnim.start();
+                                        }
                                     }
                                 }
-                                Text { anchors.centerIn: parent; text: "󰅃"; color: parent.pressed ? root.mauve : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14) }
                             }
-                            MouseArea {
-                                width: root.s(22); height: root.s(18); cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    let maxContentY = Math.max(0, mediaListView.contentHeight - mediaListView.height);
-                                    if (maxContentY > 0) {
-                                        let currentY = mediaScrollAnim.running ? mediaScrollAnim.to : mediaListView.contentY;
-                                        let targetY = Math.min(maxContentY, currentY + root.s(122));
-                                        mediaScrollAnim.stop();
-                                        mediaScrollAnim.to = targetY;
-                                        mediaScrollAnim.start();
-                                    }
-                                }
-                                Text { anchors.centerIn: parent; text: "󰅀"; color: parent.pressed ? root.mauve : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14) }
-                            }
-                        }
 
-                        Text {
-                            text: "Scroll to view all"
-                            color: root.overlay1
-                            font.family: "SF Pro Text"
-                            font.pixelSize: root.s(10)
-                            font.italic: true
+                            Rectangle {
+                                Layout.preferredWidth: root.s(22)
+                                Layout.preferredHeight: root.s(18)
+                                radius: root.s(5)
+                                color: downScrollMa.containsMouse ? root.cardBgHover : "transparent"
+                                Text { anchors.centerIn: parent; text: "󰅀"; color: downScrollMa.containsMouse ? root.text : root.subtext0; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(13) }
+                                MouseArea {
+                                    id: downScrollMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        let maxContentY = Math.max(0, mediaListView.contentHeight - mediaListView.height);
+                                        if (maxContentY > 0) {
+                                            let currentY = mediaScrollAnim.running ? mediaScrollAnim.to : mediaListView.contentY;
+                                            mediaScrollAnim.stop();
+                                            mediaScrollAnim.to = Math.min(maxContentY, currentY + root.s(96));
+                                            mediaScrollAnim.start();
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
+                    // Player ListView Container
                     Item {
-                        id: listContainer
                         Layout.fillWidth: true
-                        Layout.preferredHeight: root.isMultiPlayer ? root.s(208) : root.s(220)
+                        Layout.fillHeight: false
+                        Layout.preferredHeight: root.isMultiPlayer ? (root.mediaSectionHeight - root.s(24)) : root.s(158)
+                        Layout.maximumHeight: Layout.preferredHeight
                         clip: true
 
                         ListView {
                             id: mediaListView
                             anchors.fill: parent
                             clip: true
-                            boundsBehavior: Flickable.DragAndOvershootBounds
-                            interactive: true
-                            flickableDirection: Flickable.VerticalFlick
+                            boundsBehavior: Flickable.StopAtBounds
                             spacing: root.s(8)
-                            model: root.playersList
+                            model: playersModel
 
                             WheelHandler {
                                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                                 onWheel: (event) => {
                                     let delta = Math.abs(event.angleDelta.y) > 0 ? event.angleDelta.y : event.angleDelta.x;
                                     if (delta === 0) return;
-
                                     let maxContentY = Math.max(0, mediaListView.contentHeight - mediaListView.height);
                                     if (maxContentY <= 0) return;
-
-                                    let scrollStep = (Math.abs(delta) >= 120) ? (delta < 0 ? 1 : -1) * root.s(122) : -delta * 1.5;
+                                    let scrollStep = (Math.abs(delta) >= 120) ? (delta < 0 ? 1 : -1) * root.s(96) : -delta * 1.5;
                                     let currentY = mediaScrollAnim.running ? mediaScrollAnim.to : mediaListView.contentY;
-                                    let targetY = Math.max(0, Math.min(maxContentY, currentY + scrollStep));
-
                                     mediaScrollAnim.stop();
-                                    mediaScrollAnim.to = targetY;
+                                    mediaScrollAnim.to = Math.max(0, Math.min(maxContentY, currentY + scrollStep));
                                     mediaScrollAnim.start();
                                     event.accepted = true;
                                 }
@@ -502,607 +479,617 @@ Item {
                                 target: mediaListView
                                 property: "contentY"
                                 duration: 150
-                                easing.type: Easing.OutSine
+                                easing.type: Easing.OutCubic
                             }
 
                             ScrollBar.vertical: ScrollBar {
                                 id: mediaScrollBar
                                 anchors.right: parent.right
-                                anchors.rightMargin: root.s(2)
-                                width: root.s(5)
+                                anchors.rightMargin: root.s(1)
+                                width: root.s(4)
                                 policy: mediaListView.contentHeight > mediaListView.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                                interactive: true
-                                active: mediaListView.moving || mediaListView.movingVertically || mediaScrollBar.hovered || mediaScrollBar.pressed
                                 contentItem: Rectangle {
-                                    implicitWidth: root.s(5)
-                                    radius: root.s(2.5)
+                                    implicitWidth: root.s(4)
+                                    radius: root.s(2)
                                     color: root.mauve
-                                    opacity: mediaScrollBar.active || mediaScrollBar.hovered ? 0.9 : 0.35
-                                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                                    opacity: mediaScrollBar.hovered || mediaScrollBar.pressed ? 0.85 : 0.35
                                 }
                             }
 
                             delegate: Item {
                                 id: cardRoot
-                                width: root.isMultiPlayer ? (mediaListView.width - root.s(14)) : mediaListView.width
+                                width: root.isMultiPlayer && mediaListView.contentHeight > mediaListView.height
+                                    ? (mediaListView.width - root.s(10))
+                                    : mediaListView.width
                                 readonly property bool isCompact: root.isMultiPlayer
-                                height: root.isMultiPlayer ? root.s(114) : root.s(220)
-                                readonly property bool hasRealArt: modelData && modelData.artUrl && !String(modelData.artUrl).endsWith("placeholder_blank.png")
+                                height: isCompact ? root.s(88) : root.s(158)
+                                readonly property bool isPlaying: model.status === "Playing"
+                                readonly property bool hasRealArt: model.artUrl && !String(model.artUrl).endsWith("placeholder_blank.png")
 
-                            // -------------------------------------------------------------
-                            // MODE 1: SINGLE PLAYER FULL VIEW (!isCompact)
-                            // -------------------------------------------------------------
-                            RowLayout {
-                                anchors.fill: parent
-                                spacing: root.s(25)
-                                visible: !cardRoot.isCompact
-                                opacity: visible ? 1.0 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: 250 } }
+                                // ---------------------------------------------
+                                // MODE 1: SINGLE PLAYER HERO CARD
+                                // ---------------------------------------------
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !cardRoot.isCompact
+                                    radius: root.s(13)
+                                    color: root.cardBg
+                                    border.width: 1
+                                    border.color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.45) : root.hairline
+                                    Behavior on border.color { ColorAnimation { duration: 220 } }
 
-                                // Cover Art Wrapper
-                                Item {
-                                    Layout.preferredWidth: root.s(220)
-                                    Layout.preferredHeight: root.s(220)
-                                    Layout.alignment: Qt.AlignVCenter
-
-                                    opacity: root.introCover
-                                    transform: Translate { x: root.s(-40) * (1 - root.introCover); y: root.s(10) * (1 - root.introCover) }
-
-                                    scale: (modelData && modelData.status === "Playing") ? 1.0 : 0.95
-                                    Behavior on scale { NumberAnimation { duration: 800; easing.type: Easing.OutElastic; easing.overshoot: 1.2 } }
-
-                                    // Glow Effect surrounding thumbnail
+                                    // Inset Top Accent Hairline
                                     Rectangle {
-                                        z: -1
-                                        anchors.centerIn: parent
-                                        width: parent.width + root.s(16)
-                                        height: parent.height + root.s(16)
-                                        radius: root.s(20)
-                                        color: root.mauve
-                                        opacity: (modelData && modelData.status === "Playing") ? 0.4 : 0.0
-                                        Behavior on opacity { NumberAnimation { duration: 500 } }
-                                        layer.enabled: true
-                                        layer.effect: MultiEffect {
-                                            blurEnabled: true; blurMax: 32; blur: 1.0
+                                        anchors.top: parent.top
+                                        anchors.topMargin: 1
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.leftMargin: parent.radius
+                                        anchors.rightMargin: parent.radius
+                                        height: root.s(2)
+                                        radius: height / 2
+                                        opacity: cardRoot.isPlaying ? 0.85 : 0.35
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: "transparent" }
+                                            GradientStop { position: 0.15; color: root.mauve }
+                                            GradientStop { position: 0.85; color: Qt.alpha(root.blue, 0.5) }
+                                            GradientStop { position: 1.0; color: "transparent" }
                                         }
                                     }
 
-                                    // Container Box
-                                    Rectangle {
+                                    RowLayout {
                                         anchors.fill: parent
-                                        radius: root.s(16)
-                                        color: cardRoot.hasRealArt ? root.surface1 : Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.12)
-                                        border.width: (modelData && modelData.status === "Playing") ? root.s(2) : 1
-                                        border.color: (modelData && modelData.status === "Playing") ? root.mauve : root.overlay0
-                                        Behavior on border.color { ColorAnimation { duration: 500 } }
+                                        anchors.margins: root.s(14)
+                                        spacing: root.s(16)
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: root.getPlayerIcon(modelData ? modelData.source : "", modelData ? modelData.playerName : "")
-                                            font.family: "Iosevka Nerd Font"
-                                            font.pixelSize: root.s(64)
-                                            color: (modelData && modelData.status === "Playing") ? root.mauve : root.overlay0
-                                            opacity: (singleArtImg.status === Image.Ready && cardRoot.hasRealArt) ? 0.0 : 0.85
-                                            Behavior on opacity { NumberAnimation { duration: 400 } }
-                                        }
+                                        // Cover Art Container
+                                        Rectangle {
+                                            Layout.preferredWidth: root.s(130)
+                                            Layout.preferredHeight: root.s(130)
+                                            radius: root.s(10)
+                                            color: cardRoot.hasRealArt ? Qt.alpha(root.crust, 0.5) : Qt.alpha(root.mauve, 0.12)
+                                            border.width: 1
+                                            border.color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.5) : root.hairlineStrong
 
-                                        Item {
-                                            anchors.fill: parent
-                                            anchors.margins: root.s(3)
-
-                                            Image {
-                                                id: singleArtImg
-                                                anchors.fill: parent
-                                                source: cardRoot.hasRealArt ? ("file://" + modelData.artUrl) : ""
-                                                fillMode: Image.PreserveAspectCrop
-                                                visible: false
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: root.getPlayerIcon(model.source, model.playerName)
+                                                font.family: "Iosevka Nerd Font"
+                                                font.pixelSize: root.s(42)
+                                                color: cardRoot.isPlaying ? root.mauve : root.overlay0
+                                                opacity: (singleArtImg.status === Image.Ready && cardRoot.hasRealArt) ? 0.0 : 0.85
                                             }
-
-                                            Rectangle {
-                                                id: singleMaskRect
-                                                anchors.fill: parent
-                                                radius: root.s(13)
-                                                visible: false
-                                                layer.enabled: true
-                                            }
-
-                                            MultiEffect {
-                                                anchors.fill: parent
-                                                source: singleArtImg
-                                                maskEnabled: true
-                                                maskSource: singleMaskRect
-                                                opacity: (singleArtImg.status === Image.Ready && cardRoot.hasRealArt) ? 1.0 : 0.0
-                                                Behavior on opacity { NumberAnimation { duration: 800 } }
-                                            }
-
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                radius: root.s(13)
-                                                color: Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.15)
-                                                opacity: (singleArtImg.status === Image.Ready && modelData && modelData.artUrl) ? 1.0 : 0.0
-                                                Behavior on opacity { NumberAnimation { duration: 800 } }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.alignment: Qt.AlignVCenter
-                                    spacing: root.s(15)
-
-                                    // TEXT INFO CHUNK
-                                    ColumnLayout {
-                                        spacing: root.s(6)
-                                        opacity: root.introText
-                                        transform: Translate { x: root.s(30) * (1 - root.introText) }
-
-                                        Item {
-                                            id: singleTitleClipRect
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: root.s(28)
-                                            clip: true
-                                            property int marqueeSpacing: root.s(60)
 
                                             Item {
-                                                id: singleMarqueeContainer
-                                                height: parent.height
+                                                anchors.fill: parent
+                                                anchors.margins: 1
 
-                                                Row {
-                                                    spacing: singleTitleClipRect.marqueeSpacing
-                                                    Text {
-                                                        id: singleTitleTextMain
-                                                        text: (modelData && modelData.title) ? modelData.title : "Not Playing"
-                                                        color: root.dynamicTextColor
-                                                        font.family: "New York Medium"
-                                                        font.pixelSize: root.s(20)
-                                                        font.bold: true
-                                                        Behavior on color { ColorAnimation { duration: 600 } }
+                                                Image {
+                                                    id: singleArtImg
+                                                    anchors.fill: parent
+                                                    source: cardRoot.hasRealArt ? ("file://" + model.artUrl) : ""
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    visible: false
+                                                }
 
-                                                        onTextChanged: {
-                                                            singleMarqueeContainer.x = 0;
-                                                            if (implicitWidth > singleTitleClipRect.width) {
-                                                                singleTitleAnim.restart();
-                                                            } else {
-                                                                singleTitleAnim.stop();
+                                                Rectangle {
+                                                    id: singleMaskRect
+                                                    anchors.fill: parent
+                                                    radius: root.s(9)
+                                                    visible: false
+                                                    layer.enabled: true
+                                                }
+
+                                                MultiEffect {
+                                                    anchors.fill: parent
+                                                    source: singleArtImg
+                                                    maskEnabled: true
+                                                    maskSource: singleMaskRect
+                                                    opacity: (singleArtImg.status === Image.Ready && cardRoot.hasRealArt) ? 1.0 : 0.0
+                                                    Behavior on opacity { NumberAnimation { duration: 300 } }
+                                                }
+                                            }
+                                        }
+
+                                        // Info + Scrubber + Transport
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            spacing: root.s(8)
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: root.s(2)
+
+                                                Item {
+                                                    id: singleTitleClip
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: root.s(22)
+                                                    clip: true
+                                                    property int marqueeGap: root.s(48)
+
+                                                    Item {
+                                                        id: singleMarquee
+                                                        height: parent.height
+
+                                                        Row {
+                                                            spacing: singleTitleClip.marqueeGap
+                                                            Text {
+                                                                id: singleTitleMain
+                                                                text: model.title
+                                                                color: root.text
+                                                                font.family: "SF Pro Display"
+                                                                font.pixelSize: root.s(16)
+                                                                font.weight: Font.Bold
+                                                                onTextChanged: {
+                                                                    singleMarquee.x = 0;
+                                                                    if (implicitWidth > singleTitleClip.width) singleTitleAnim.restart();
+                                                                    else singleTitleAnim.stop();
+                                                                }
+                                                            }
+                                                            Text {
+                                                                text: singleTitleMain.text
+                                                                color: root.text
+                                                                font.family: "SF Pro Display"
+                                                                font.pixelSize: root.s(16)
+                                                                font.weight: Font.Bold
+                                                                visible: singleTitleMain.implicitWidth > singleTitleClip.width
+                                                            }
+                                                        }
+
+                                                        SequentialAnimation on x {
+                                                            id: singleTitleAnim
+                                                            loops: Animation.Infinite
+                                                            running: singleTitleMain.implicitWidth > singleTitleClip.width
+                                                            PauseAnimation { duration: 2500 }
+                                                            NumberAnimation {
+                                                                from: 0
+                                                                to: -(singleTitleMain.implicitWidth + singleTitleClip.marqueeGap)
+                                                                duration: (singleTitleMain.implicitWidth + singleTitleClip.marqueeGap) * 24
+                                                            }
+                                                            PropertyAction { target: singleMarquee; property: "x"; value: 0 }
+                                                        }
+                                                    }
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    elide: Text.ElideRight
+                                                    text: model.artist !== "" ? model.artist : "No artist"
+                                                    color: root.subtext0
+                                                    font.family: "SF Pro Text"
+                                                    font.pixelSize: root.s(12)
+                                                    font.weight: Font.Medium
+                                                }
+                                            }
+
+                                            // Badges: Output Device + Source
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: root.s(6)
+
+                                                Rectangle {
+                                                    Layout.preferredHeight: root.s(20)
+                                                    Layout.preferredWidth: devBadgeRow.implicitWidth + root.s(12)
+                                                    radius: root.s(5)
+                                                    color: Qt.alpha(root.crust, 0.45)
+                                                    border.width: 1
+                                                    border.color: root.hairline
+
+                                                    RowLayout {
+                                                        id: devBadgeRow
+                                                        anchors.centerIn: parent
+                                                        spacing: root.s(5)
+                                                        Text { text: model.deviceIcon; color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(11) }
+                                                        Text { text: model.deviceName; color: root.subtext0; font.family: "SF Pro Text"; font.pixelSize: root.s(10); font.weight: Font.DemiBold }
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    Layout.preferredHeight: root.s(20)
+                                                    Layout.preferredWidth: srcBadgeRow.implicitWidth + root.s(12)
+                                                    radius: root.s(5)
+                                                    color: Qt.alpha(root.crust, 0.45)
+                                                    border.width: 1
+                                                    border.color: root.hairline
+
+                                                    RowLayout {
+                                                        id: srcBadgeRow
+                                                        anchors.centerIn: parent
+                                                        spacing: root.s(5)
+                                                        Text { text: root.getPlayerIcon(model.source, model.playerName); color: root.blue; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(11) }
+                                                        Text { text: model.source; color: root.subtext0; font.family: "SF Pro Text"; font.pixelSize: root.s(10); font.weight: Font.DemiBold }
+                                                    }
+                                                }
+                                            }
+
+                                            Item { Layout.fillHeight: true }
+
+                                            // Precision Recessed Seek Slider + Timestamps & Transport
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: root.s(4)
+
+                                                Slider {
+                                                    id: singleProgBar
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: root.s(18)
+                                                    from: 0; to: 100
+                                                    value: pressed ? value : model.percent
+
+                                                    Behavior on value {
+                                                        enabled: !singleProgBar.pressed
+                                                        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+                                                    }
+
+                                                    onPressedChanged: {
+                                                        let sp = Object.assign({}, root.seekingPlayers);
+                                                        if (pressed) {
+                                                            sp[model.playerKey] = true;
+                                                            root.seekingPlayers = sp;
+                                                        } else {
+                                                            delete sp[model.playerKey];
+                                                            root.seekingPlayers = sp;
+                                                            root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek " + value.toFixed(2) + " " + model.lengthSec + " \"" + model.playerName + "\"");
+                                                        }
+                                                    }
+
+                                                    background: Rectangle {
+                                                        x: singleProgBar.leftPadding
+                                                        y: singleProgBar.topPadding + (singleProgBar.availableHeight - height) / 2
+                                                        width: singleProgBar.availableWidth
+                                                        height: singleProgBar.hovered || singleProgBar.pressed ? root.s(8) : root.s(6)
+                                                        radius: height / 2
+                                                        color: Qt.alpha(root.crust, 0.55)
+                                                        border.width: 1
+                                                        border.color: Qt.alpha(root.text, 0.10)
+                                                        Behavior on height { NumberAnimation { duration: 140 } }
+
+                                                        Rectangle {
+                                                            anchors.left: parent.left
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            height: parent.height
+                                                            width: singleProgBar.visualPosition > 0.005 ? Math.max(height, parent.width * singleProgBar.visualPosition) : 0
+                                                            radius: parent.radius
+                                                            gradient: Gradient {
+                                                                orientation: Gradient.Horizontal
+                                                                GradientStop { position: 0.0; color: root.blue }
+                                                                GradientStop { position: 1.0; color: root.mauve }
                                                             }
                                                         }
                                                     }
-                                                    Text {
-                                                        id: singleTitleTextClone
-                                                        text: singleTitleTextMain.text
-                                                        color: root.dynamicTextColor
-                                                        font.family: "New York Medium"
-                                                        font.pixelSize: root.s(20)
-                                                        font.bold: true
-                                                        visible: singleTitleTextMain.implicitWidth > singleTitleClipRect.width
+
+                                                    handle: Rectangle {
+                                                        x: singleProgBar.leftPadding + singleProgBar.visualPosition * (singleProgBar.availableWidth - width)
+                                                        y: singleProgBar.topPadding + (singleProgBar.availableHeight - height) / 2
+                                                        implicitWidth: singleProgBar.hovered || singleProgBar.pressed ? root.s(14) : root.s(11)
+                                                        implicitHeight: implicitWidth
+                                                        width: implicitWidth
+                                                        height: implicitHeight
+                                                        radius: width / 2
+                                                        color: root.text
+                                                        border.width: root.s(2)
+                                                        border.color: root.crust
+                                                        Behavior on implicitWidth { NumberAnimation { duration: 140 } }
                                                     }
                                                 }
 
-                                                SequentialAnimation on x {
-                                                    id: singleTitleAnim
-                                                    loops: Animation.Infinite
-                                                    running: singleTitleTextMain.implicitWidth > singleTitleClipRect.width
-                                                    PauseAnimation { duration: 3000 }
-                                                    NumberAnimation {
-                                                        from: 0
-                                                        to: -(singleTitleTextMain.implicitWidth + singleTitleClipRect.marqueeSpacing)
-                                                        duration: (singleTitleTextMain.implicitWidth + singleTitleClipRect.marqueeSpacing) * 25
-                                                    }
-                                                    PropertyAction { target: singleMarqueeContainer; property: "x"; value: 0 }
-                                                }
-                                            }
-                                        }
-
-                                        Text {
-                                            text: (modelData && modelData.artist) ? "BY " + modelData.artist : ""
-                                            color: root.subtext0
-                                            font.family: "SF Pro Text"
-                                            font.pixelSize: root.s(14)
-                                            font.bold: true
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 1
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: root.s(20)
-                                        }
-
-                                        RowLayout {
-                                            spacing: root.s(10)
-                                            Rectangle {
-                                                color: "#1AFFFFFF"
-                                                radius: root.s(4)
-                                                Layout.preferredHeight: root.s(24)
-                                                Layout.preferredWidth: singlePillContent.width + root.s(20)
                                                 RowLayout {
-                                                    id: singlePillContent
-                                                    anchors.centerIn: parent
-                                                    spacing: root.s(6)
-                                                    Text { text: (modelData && modelData.deviceIcon) || "󰓃"; color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14) }
-                                                    Text { text: (modelData && modelData.deviceName) || "Speaker"; color: root.overlay2; font.family: "SF Pro Text"; font.pixelSize: root.s(12); font.bold: true }
-                                                }
-                                            }
-                                            Text {
-                                                text: "VIA " + ((modelData && modelData.source) ? modelData.source : "Offline")
-                                                color: root.overlay2
-                                                font.family: "SF Pro Text"
-                                                font.pixelSize: root.s(12)
-                                                font.bold: true
-                                                font.italic: true
-                                            }
-                                        }
-                                    }
+                                                    Layout.fillWidth: true
+                                                    spacing: root.s(8)
 
-                                    // PROGRESS AREA
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: root.s(5)
-                                        opacity: root.introControls
-                                        transform: Translate { x: root.s(20) * (1 - root.introControls); y: root.s(10) * (1 - root.introControls) }
-
-                                        Slider {
-                                            id: singleProgBar
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: root.s(20)
-                                            from: 0; to: 100
-                                            property bool isSeekingThis: false
-
-                                            value: isSeekingThis ? value : (Number(modelData && modelData.percent) || 0)
-
-                                            Behavior on value {
-                                                enabled: !singleProgBar.pressed && !singleProgBar.isSeekingThis
-                                                NumberAnimation { duration: 400; easing.type: Easing.OutSine }
-                                            }
-
-                                            onPressedChanged: {
-                                                if (pressed) {
-                                                    isSeekingThis = true;
-                                                } else {
-                                                    isSeekingThis = false;
-                                                    var safePlayer = (modelData && modelData.playerName) || "";
-                                                    var safeLen = (modelData && modelData.length) || 0;
-                                                    root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek ${value.toFixed(2)} ${safeLen} "${safePlayer}"`);
-                                                }
-                                            }
-
-                                            background: Item {
-                                                x: singleProgBar.leftPadding
-                                                y: singleProgBar.topPadding + (singleProgBar.availableHeight - root.s(12)) / 2
-                                                width: singleProgBar.availableWidth
-                                                height: root.s(12)
-
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: root.s(6)
-                                                    color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.7)
-                                                    layer.enabled: true
-                                                    layer.effect: MultiEffect {
-                                                        shadowEnabled: true; shadowColor: "#000000"; shadowOpacity: 0.9; shadowBlur: 0.5; shadowVerticalOffset: 1
-                                                    }
-                                                }
-
-                                                Item {
-                                                    width: singleProgBar.handle.x - singleProgBar.leftPadding + (singleProgBar.handle.width / 2)
-                                                    height: parent.height
-                                                    layer.enabled: true
-                                                    layer.effect: MultiEffect {
-                                                        maskEnabled: true
-                                                        maskSource: singleSliderFillMask
-                                                    }
+                                                    Text { text: model.positionStr; color: root.subtext0; font.family: "SF Mono"; font.weight: Font.DemiBold; font.pixelSize: root.s(10) }
+                                                    Item { Layout.fillWidth: true }
 
                                                     Rectangle {
-                                                        id: singleSliderFillMask
-                                                        width: parent.width; height: parent.height; radius: root.s(6); visible: false; layer.enabled: true
-                                                    }
-
-                                                    Rectangle {
-                                                        width: root.s(2000)
-                                                        height: parent.height
-                                                        x: -(root.catppuccinFlowOffset * root.s(1000))
-                                                        gradient: Gradient {
-                                                            orientation: Gradient.Horizontal
-                                                            GradientStop { position: 0.0000; color: Qt.lighter(root.blue, 1.2) }
-                                                            GradientStop { position: 0.1666; color: Qt.lighter(root.sapphire, 1.15) }
-                                                            GradientStop { position: 0.3333; color: Qt.lighter(root.mauve, 1.15) }
-                                                            GradientStop { position: 0.5000; color: Qt.lighter(root.blue, 1.2) }
-                                                            GradientStop { position: 0.6666; color: Qt.lighter(root.sapphire, 1.15) }
-                                                            GradientStop { position: 0.8333; color: Qt.lighter(root.mauve, 1.15) }
-                                                            GradientStop { position: 1.0000; color: Qt.lighter(root.blue, 1.2) }
+                                                        Layout.preferredWidth: root.s(28)
+                                                        Layout.preferredHeight: root.s(28)
+                                                        radius: root.s(8)
+                                                        color: prevBtnMa.containsMouse ? root.cardBgHover : "transparent"
+                                                        Text { anchors.centerIn: parent; text: ""; color: prevBtnMa.containsMouse ? root.text : root.subtext0; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14) }
+                                                        MouseArea {
+                                                            id: prevBtnMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh prev \"\" \"\" \"" + model.playerName + "\"")
                                                         }
                                                     }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: root.s(34)
+                                                        Layout.preferredHeight: root.s(30)
+                                                        radius: root.s(9)
+                                                        color: playBtnMa.containsMouse ? Qt.lighter(root.mauve, 1.12) : root.mauve
+                                                        scale: playBtnMa.pressed ? 0.94 : 1.0
+                                                        Behavior on scale { NumberAnimation { duration: 120 } }
+                                                        Behavior on color { ColorAnimation { duration: 140 } }
+                                                        Text { anchors.centerIn: parent; text: cardRoot.isPlaying ? "" : ""; color: root.crust; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(15) }
+                                                        MouseArea {
+                                                            id: playBtnMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh play-pause \"\" \"\" \"" + model.playerName + "\"")
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: root.s(28)
+                                                        Layout.preferredHeight: root.s(28)
+                                                        radius: root.s(8)
+                                                        color: nextBtnMa.containsMouse ? root.cardBgHover : "transparent"
+                                                        Text { anchors.centerIn: parent; text: ""; color: nextBtnMa.containsMouse ? root.text : root.subtext0; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(14) }
+                                                        MouseArea {
+                                                            id: nextBtnMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh next \"\" \"\" \"" + model.playerName + "\"")
+                                                        }
+                                                    }
+
+                                                    Item { Layout.fillWidth: true }
+                                                    Text { text: model.lengthStr; color: root.subtext0; font.family: "SF Mono"; font.weight: Font.DemiBold; font.pixelSize: root.s(10) }
                                                 }
                                             }
-
-                                            handle: Rectangle {
-                                                x: singleProgBar.leftPadding + singleProgBar.visualPosition * (singleProgBar.availableWidth - width)
-                                                y: singleProgBar.topPadding + (singleProgBar.availableHeight - height) / 2
-                                                implicitWidth: root.s(18); implicitHeight: root.s(18)
-                                                width: root.s(18); height: root.s(18); radius: root.s(9); color: root.text
-                                                scale: singleProgBar.pressed ? 1.3 : 1.0
-                                                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                                            }
-                                        }
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            Text { text: (modelData && modelData.positionStr) || "00:00"; color: root.overlay2; font.family: "SF Mono"; font.bold: true; font.pixelSize: root.s(13) }
-                                            Item { Layout.fillWidth: true }
-                                            Text { text: (modelData && modelData.lengthStr) || "00:00"; color: root.overlay2; font.family: "SF Mono"; font.bold: true; font.pixelSize: root.s(13) }
-                                        }
-                                    }
-
-                                    // MEDIA CONTROLS
-                                    RowLayout {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        spacing: root.s(30)
-                                        opacity: root.introControls
-                                        transform: Translate { y: root.s(20) * (1 - root.introControls) }
-
-                                        MouseArea {
-                                            width: root.s(30); height: root.s(30); cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                var safePlayer = (modelData && modelData.playerName) || "";
-                                                root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh prev "" "" "${safePlayer}"`);
-                                            }
-                                            Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(24) }
-                                        }
-                                        MouseArea {
-                                            id: singlePlayPauseBtn
-                                            width: root.s(50); height: root.s(50); cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                var safePlayer = (modelData && modelData.playerName) || "";
-                                                root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh play-pause "" "" "${safePlayer}"`);
-                                            }
-
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: (modelData && modelData.status === "Playing") ? "" : ""
-                                                color: parent.pressed ? root.pink : root.mauve
-                                                font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: root.s(42)
-                                                scale: parent.pressed ? 0.8 : 1.0
-                                                Behavior on color { ColorAnimation { duration: 150 } }
-                                                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                                            }
-                                        }
-                                        MouseArea {
-                                            width: root.s(30); height: root.s(30); cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                var safePlayer = (modelData && modelData.playerName) || "";
-                                                root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh next "" "" "${safePlayer}"`);
-                                            }
-                                            Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(24) }
                                         }
                                     }
                                 }
-                            }
 
-                            // -------------------------------------------------------------
-                            // MODE 2: STACKED COMPACT CARD (isCompact = true)
-                            // -------------------------------------------------------------
-                            Rectangle {
-                                anchors.fill: parent
-                                visible: cardRoot.isCompact
-                                opacity: visible ? 1.0 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: 250 } }
-                                radius: root.s(14)
-                                color: root.surface0
-                                border.width: 1
-                                border.color: (modelData && modelData.status === "Playing") ? Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.5) : root.surface1
-
-                                RowLayout {
+                                // ---------------------------------------------
+                                // MODE 2: MULTI-PLAYER STACKED CARD
+                                // ---------------------------------------------
+                                Rectangle {
                                     anchors.fill: parent
-                                    anchors.margins: root.s(10)
-                                    spacing: root.s(12)
+                                    visible: cardRoot.isCompact
+                                    radius: root.s(11)
+                                    color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.10) : root.cardBg
+                                    border.width: 1
+                                    border.color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.5) : root.hairline
+                                    Behavior on color { ColorAnimation { duration: 180 } }
+                                    Behavior on border.color { ColorAnimation { duration: 180 } }
 
-                                    // Compact Cover Art
-                                    Item {
-                                        Layout.preferredWidth: root.s(88)
-                                        Layout.preferredHeight: root.s(88)
-                                        Layout.alignment: Qt.AlignVCenter
+                                    // Left playing indicator bar
+                                    Rectangle {
+                                        visible: cardRoot.isPlaying
+                                        anchors.left: parent.left
+                                        anchors.top: parent.top
+                                        anchors.bottom: parent.bottom
+                                        anchors.topMargin: root.s(12)
+                                        anchors.bottomMargin: root.s(12)
+                                        width: root.s(3)
+                                        radius: root.s(1.5)
+                                        color: root.mauve
+                                    }
 
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: root.s(12)
+                                        anchors.rightMargin: root.s(12)
+                                        anchors.topMargin: root.s(10)
+                                        anchors.bottomMargin: root.s(10)
+                                        spacing: root.s(11)
+
+                                        // Cover Art
                                         Rectangle {
-                                            anchors.fill: parent
-                                            radius: root.s(10)
-                                            color: cardRoot.hasRealArt ? root.surface1 : Qt.rgba(root.mauve.r, root.mauve.g, root.mauve.b, 0.12)
+                                            Layout.preferredWidth: root.s(66)
+                                            Layout.preferredHeight: root.s(66)
+                                            radius: root.s(8)
+                                            color: cardRoot.hasRealArt ? Qt.alpha(root.crust, 0.5) : Qt.alpha(root.mauve, 0.14)
+                                            border.width: 1
+                                            border.color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.5) : root.hairline
                                             clip: true
-                                            border.width: (modelData && modelData.status === "Playing") ? 1.5 : 1
-                                            border.color: (modelData && modelData.status === "Playing") ? root.mauve : root.overlay0
 
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: root.getPlayerIcon(modelData ? modelData.source : "", modelData ? modelData.playerName : "")
+                                                text: root.getPlayerIcon(model.source, model.playerName)
                                                 font.family: "Iosevka Nerd Font"
-                                                font.pixelSize: root.s(36)
-                                                color: (modelData && modelData.status === "Playing") ? root.mauve : root.subtext0
+                                                font.pixelSize: root.s(26)
+                                                color: cardRoot.isPlaying ? root.mauve : root.subtext0
                                                 opacity: (compactArtImg.status === Image.Ready && cardRoot.hasRealArt) ? 0.0 : 0.9
-                                                Behavior on opacity { NumberAnimation { duration: 300 } }
                                             }
 
                                             Image {
                                                 id: compactArtImg
                                                 anchors.fill: parent
-                                                source: cardRoot.hasRealArt ? ("file://" + modelData.artUrl) : ""
+                                                source: cardRoot.hasRealArt ? ("file://" + model.artUrl) : ""
                                                 fillMode: Image.PreserveAspectCrop
                                                 opacity: (status === Image.Ready && cardRoot.hasRealArt) ? 1.0 : 0.0
-                                                Behavior on opacity { NumberAnimation { duration: 400 } }
-                                            }
-                                        }
-                                    }
-
-                                    // Compact Content Column
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        spacing: root.s(4)
-
-                                        // Line 1: Title, Source badge, Device badge
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: root.s(8)
-
-                                            Text {
-                                                text: (modelData && modelData.title) ? modelData.title : "Not Playing"
-                                                color: root.text
-                                                font.family: "SF Pro Display"
-                                                font.pixelSize: root.s(14)
-                                                font.bold: true
-                                                elide: Text.ElideRight
-                                                Layout.fillWidth: true
-                                            }
-
-                                            // Source badge
-                                            Rectangle {
-                                                color: "#1AFFFFFF"
-                                                radius: root.s(4)
-                                                Layout.preferredHeight: root.s(20)
-                                                Layout.preferredWidth: compactSourceRow.width + root.s(12)
-                                                RowLayout {
-                                                    id: compactSourceRow
-                                                    anchors.centerIn: parent
-                                                    spacing: root.s(4)
-                                                    Text { text: root.getPlayerIcon(modelData ? modelData.source : "", modelData ? modelData.playerName : ""); color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(12) }
-                                                    Text { text: (modelData && modelData.source) ? modelData.source : "Player"; color: root.overlay2; font.family: "SF Pro Text"; font.pixelSize: root.s(11); font.bold: true }
-                                                }
-                                            }
-
-                                            // Device sink badge
-                                            Rectangle {
-                                                color: "#1AFFFFFF"
-                                                radius: root.s(4)
-                                                Layout.preferredHeight: root.s(20)
-                                                Layout.preferredWidth: compactDevRow.width + root.s(12)
-                                                RowLayout {
-                                                    id: compactDevRow
-                                                    anchors.centerIn: parent
-                                                    spacing: root.s(4)
-                                                    Text { text: (modelData && modelData.deviceIcon) || "󰓃"; color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(12) }
-                                                    Text { text: (modelData && modelData.deviceName) || "Speaker"; color: root.overlay2; font.family: "SF Pro Text"; font.pixelSize: root.s(11); font.bold: true }
-                                                }
                                             }
                                         }
 
-                                        // Line 2: Artist & Controls
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: root.s(8)
+                                            Layout.fillHeight: true
+                                            spacing: root.s(4)
 
-                                            Text {
-                                                text: (modelData && modelData.artist) ? modelData.artist : (modelData ? modelData.source : "")
-                                                color: root.subtext0
-                                                font.family: "SF Pro Text"
-                                                font.pixelSize: root.s(12)
-                                                elide: Text.ElideRight
-                                                Layout.fillWidth: true
-                                            }
-
-                                            // Compact Controls
+                                            // Line 1: Title + Playing Badge + Source Badge
                                             RowLayout {
-                                                spacing: root.s(12)
-
-                                                MouseArea {
-                                                    width: root.s(22); height: root.s(22); cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        var safePlayer = (modelData && modelData.playerName) || "";
-                                                        root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh prev "" "" "${safePlayer}"`);
-                                                    }
-                                                    Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(16) }
-                                                }
-
-                                                MouseArea {
-                                                    width: root.s(26); height: root.s(26); cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        var safePlayer = (modelData && modelData.playerName) || "";
-                                                        root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh play-pause "" "" "${safePlayer}"`);
-                                                    }
-                                                    Text {
-                                                        anchors.centerIn: parent
-                                                        text: (modelData && modelData.status === "Playing") ? "" : ""
-                                                        color: parent.pressed ? root.pink : root.mauve
-                                                        font.family: "Iosevka Nerd Font"
-                                                        font.pixelSize: root.s(24)
-                                                        scale: parent.pressed ? 0.85 : 1.0
-                                                        Behavior on scale { NumberAnimation { duration: 120 } }
-                                                    }
-                                                }
-
-                                                MouseArea {
-                                                    width: root.s(22); height: root.s(22); cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        var safePlayer = (modelData && modelData.playerName) || "";
-                                                        root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh next "" "" "${safePlayer}"`);
-                                                    }
-                                                    Text { anchors.centerIn: parent; text: ""; color: parent.pressed ? root.text : root.overlay2; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(16) }
-                                                }
-                                            }
-                                        }
-
-                                        // Line 3: Scrubber slider and time string
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: root.s(12)
-
-                                            Slider {
-                                                id: compactProgBar
                                                 Layout.fillWidth: true
-                                                Layout.preferredHeight: root.s(14)
-                                                from: 0; to: 100
-                                                property bool isSeekingThis: false
+                                                spacing: root.s(6)
 
-                                                value: isSeekingThis ? value : (Number(modelData && modelData.percent) || 0)
-
-                                                Behavior on value {
-                                                    enabled: !compactProgBar.pressed && !compactProgBar.isSeekingThis
-                                                    NumberAnimation { duration: 300; easing.type: Easing.OutSine }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    elide: Text.ElideRight
+                                                    text: model.title
+                                                    color: root.text
+                                                    font.family: "SF Pro Display"
+                                                    font.pixelSize: root.s(13)
+                                                    font.weight: Font.Bold
                                                 }
 
-                                                onPressedChanged: {
-                                                    if (pressed) {
-                                                        isSeekingThis = true;
-                                                    } else {
-                                                        isSeekingThis = false;
-                                                        var safePlayer = (modelData && modelData.playerName) || "";
-                                                        var safeLen = (modelData && modelData.length) || 0;
-                                                        root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek ${value.toFixed(2)} ${safeLen} "${safePlayer}"`);
+                                                Rectangle {
+                                                    Layout.preferredHeight: root.s(18)
+                                                    Layout.preferredWidth: cStatusTxt.implicitWidth + root.s(10)
+                                                    radius: root.s(4)
+                                                    color: cardRoot.isPlaying ? Qt.alpha(root.green, 0.18) : Qt.alpha(root.text, 0.06)
+
+                                                    Text {
+                                                        id: cStatusTxt
+                                                        anchors.centerIn: parent
+                                                        text: cardRoot.isPlaying ? "PLAYING" : "PAUSED"
+                                                        color: cardRoot.isPlaying ? root.green : root.overlay1
+                                                        font.family: "SF Pro Text"
+                                                        font.weight: Font.Bold
+                                                        font.pixelSize: root.s(8)
+                                                        font.letterSpacing: root.s(0.5)
                                                     }
                                                 }
 
-                                                background: Item {
-                                                    x: compactProgBar.leftPadding
-                                                    y: compactProgBar.topPadding + (compactProgBar.availableHeight - root.s(6)) / 2
-                                                    width: compactProgBar.availableWidth
-                                                    height: root.s(6)
-
-                                                    Rectangle {
-                                                        anchors.fill: parent
-                                                        radius: root.s(3)
-                                                        color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.7)
+                                                Rectangle {
+                                                    Layout.preferredHeight: root.s(18)
+                                                    Layout.preferredWidth: cSrcRow.implicitWidth + root.s(10)
+                                                    radius: root.s(4)
+                                                    color: Qt.alpha(root.crust, 0.45)
+                                                    border.width: 1
+                                                    border.color: root.hairline
+                                                    RowLayout {
+                                                        id: cSrcRow
+                                                        anchors.centerIn: parent
+                                                        spacing: root.s(4)
+                                                        Text { text: root.getPlayerIcon(model.source, model.playerName); color: root.mauve; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(10) }
+                                                        Text { text: model.source; color: root.subtext0; font.family: "SF Pro Text"; font.pixelSize: root.s(9); font.weight: Font.Bold }
                                                     }
-
-                                                    Rectangle {
-                                                        width: Math.max(0, Math.min(parent.width, parent.width * (compactProgBar.visualPosition)))
-                                                        height: parent.height
-                                                        radius: root.s(3)
-                                                        color: root.mauve
-                                                    }
-                                                }
-
-                                                handle: Rectangle {
-                                                    x: compactProgBar.leftPadding + compactProgBar.visualPosition * (compactProgBar.availableWidth - width)
-                                                    y: compactProgBar.topPadding + (compactProgBar.availableHeight - height) / 2
-                                                    implicitWidth: root.s(10); implicitHeight: root.s(10)
-                                                    width: root.s(10); height: root.s(10)
-                                                    radius: root.s(5); color: root.text
-                                                    scale: compactProgBar.pressed ? 1.3 : 1.0
-                                                    Behavior on scale { NumberAnimation { duration: 120 } }
                                                 }
                                             }
 
-                                            Text {
-                                                text: (modelData && modelData.timeStr) || "--:-- / --:--"
-                                                color: root.overlay2
-                                                font.family: "SF Mono"
-                                                font.bold: true
-                                                font.pixelSize: root.s(11)
+                                            // Line 2: Artist + Transport Buttons
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: root.s(8)
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    elide: Text.ElideRight
+                                                    text: model.artist !== "" ? model.artist : model.deviceName
+                                                    color: root.subtext0
+                                                    font.family: "SF Pro Text"
+                                                    font.pixelSize: root.s(11)
+                                                }
+
+                                                RowLayout {
+                                                    spacing: root.s(6)
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: root.s(22)
+                                                        Layout.preferredHeight: root.s(22)
+                                                        radius: root.s(6)
+                                                        color: cPrevMa.containsMouse ? root.cardBgHover : "transparent"
+                                                        Text { anchors.centerIn: parent; text: ""; color: cPrevMa.containsMouse ? root.text : root.subtext0; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(12) }
+                                                        MouseArea {
+                                                            id: cPrevMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh prev \"\" \"\" \"" + model.playerName + "\"")
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: root.s(26)
+                                                        Layout.preferredHeight: root.s(22)
+                                                        radius: root.s(6)
+                                                        color: cardRoot.isPlaying
+                                                            ? (cPlayMa.containsMouse ? Qt.lighter(root.mauve, 1.12) : root.mauve)
+                                                            : (cPlayMa.containsMouse ? root.cardBgHover : Qt.alpha(root.text, 0.12))
+                                                        Text { anchors.centerIn: parent; text: cardRoot.isPlaying ? "" : ""; color: cardRoot.isPlaying ? root.crust : root.text; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(12) }
+                                                        MouseArea {
+                                                            id: cPlayMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh play-pause \"\" \"\" \"" + model.playerName + "\"")
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: root.s(22)
+                                                        Layout.preferredHeight: root.s(22)
+                                                        radius: root.s(6)
+                                                        color: cNextMa.containsMouse ? root.cardBgHover : "transparent"
+                                                        Text { anchors.centerIn: parent; text: ""; color: cNextMa.containsMouse ? root.text : root.subtext0; font.family: "Iosevka Nerd Font"; font.pixelSize: root.s(12) }
+                                                        MouseArea {
+                                                            id: cNextMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh next \"\" \"\" \"" + model.playerName + "\"")
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            // Line 3: Scrubber + Time
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: root.s(8)
+
+                                                Slider {
+                                                    id: compactProgBar
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: root.s(14)
+                                                    from: 0; to: 100
+                                                    value: pressed ? value : model.percent
+
+                                                    Behavior on value {
+                                                        enabled: !compactProgBar.pressed
+                                                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                                                    }
+
+                                                    onPressedChanged: {
+                                                        let sp = Object.assign({}, root.seekingPlayers);
+                                                        if (pressed) {
+                                                            sp[model.playerKey] = true;
+                                                            root.seekingPlayers = sp;
+                                                        } else {
+                                                            delete sp[model.playerKey];
+                                                            root.seekingPlayers = sp;
+                                                            root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek " + value.toFixed(2) + " " + model.lengthSec + " \"" + model.playerName + "\"");
+                                                        }
+                                                    }
+
+                                                    background: Rectangle {
+                                                        x: compactProgBar.leftPadding
+                                                        y: compactProgBar.topPadding + (compactProgBar.availableHeight - height) / 2
+                                                        width: compactProgBar.availableWidth
+                                                        height: root.s(5)
+                                                        radius: height / 2
+                                                        color: Qt.alpha(root.crust, 0.55)
+                                                        border.width: 1
+                                                        border.color: Qt.alpha(root.text, 0.08)
+
+                                                        Rectangle {
+                                                            anchors.left: parent.left
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            height: parent.height
+                                                            width: compactProgBar.visualPosition > 0.005 ? Math.max(height, parent.width * compactProgBar.visualPosition) : 0
+                                                            radius: parent.radius
+                                                            color: cardRoot.isPlaying ? root.mauve : root.overlay1
+                                                        }
+                                                    }
+
+                                                    handle: Rectangle {
+                                                        x: compactProgBar.leftPadding + compactProgBar.visualPosition * (compactProgBar.availableWidth - width)
+                                                        y: compactProgBar.topPadding + (compactProgBar.availableHeight - height) / 2
+                                                        implicitWidth: root.s(10)
+                                                        implicitHeight: root.s(10)
+                                                        width: root.s(10)
+                                                        height: root.s(10)
+                                                        radius: root.s(5)
+                                                        color: root.text
+                                                        border.width: root.s(1.5)
+                                                        border.color: root.crust
+                                                    }
+                                                }
+
+                                                Text {
+                                                    text: model.timeStr
+                                                    color: root.subtext0
+                                                    font.family: "SF Mono"
+                                                    font.pixelSize: root.s(9)
+                                                }
                                             }
                                         }
                                     }
@@ -1111,527 +1098,335 @@ Item {
                         }
                     }
                 }
-            }
 
-                // ==========================================
-                // SEPARATOR
-                // ==========================================
+                // =============================================================
+                // 2. 10-BAND GRAPHIC EQUALIZER CARD (COLLAPSIBLE)
+                // =============================================================
                 Rectangle {
+                    id: eqCard
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.s(2)
-                    Layout.topMargin: root.isMultiPlayer ? root.s(10) : root.s(16)
-                    Layout.bottomMargin: root.isMultiPlayer ? root.s(12) : root.s(16)
-                    color: "#1AFFFFFF"
-                    radius: root.s(1)
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: root.s(44)
+                    radius: root.s(13)
+                    color: (!musicSettings.eqExpanded && eqHeaderMa.containsMouse) ? root.cardBgHover : root.cardBg
+                    border.width: 1
+                    border.color: eqHeaderMa.containsMouse ? root.hairlineStrong : root.hairline
+                    clip: true
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
 
-                    opacity: root.introSeparator
-                    transform: Translate { y: root.s(15) * (1 - root.introSeparator) }
-                }
+                    // Clickable EQ Header Bar
+                    Item {
+                        id: eqHeader
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: root.s(44)
 
-                // ==========================================
-                // EQUALIZER
-                // ==========================================
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: root.s(15)
+                        MouseArea {
+                            id: eqHeaderMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: musicSettings.eqExpanded = !musicSettings.eqExpanded
+                        }
 
-                    // Header Row
-                    RowLayout {
-                        Layout.fillWidth: true
-                        opacity: root.introEqHeader
-                        transform: Translate { y: root.s(15) * (1 - root.introEqHeader) }
-
-                        Text { text: "Equalizer"; color: root.mauve; font.family: "SF Pro Display"; font.pixelSize: root.s(16); font.bold: true; Layout.fillWidth: true }
-                        
-                        // Redesigned Apply Button
-                        Rectangle {
-                            Layout.preferredHeight: root.s(28)
-                            Layout.preferredWidth: applyTxt.width + root.s(30)
-                            radius: root.s(10)
-                            color: root.eqData.pending ? root.mauve : root.surface1
-                            border.color: root.eqData.pending ? root.mauve : root.surface2
-                            border.width: 1
-                            
-                            Behavior on color { ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
-                            Behavior on border.color { ColorAnimation { duration: 300; easing.type: Easing.OutCubic } }
-
-                            layer.enabled: root.eqData.pending
-                            layer.effect: MultiEffect {
-                                shadowEnabled: true; shadowColor: root.mauve; shadowOpacity: 0.4; shadowBlur: 0.6
-                            }
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: root.s(14)
+                            anchors.rightMargin: root.s(14)
+                            spacing: root.s(8)
 
                             Text {
-                                id: applyTxt
-                                anchors.centerIn: parent
-                                text: root.eqData.pending ? "Apply" : "Saved"
-                                color: root.eqData.pending ? root.base : root.subtext0
+                                text: "EQUALIZER"
+                                color: eqHeaderMa.containsMouse ? root.text : root.subtext0
                                 font.family: "SF Pro Text"
-                                font.pixelSize: root.s(12)
-                                font.bold: true
-                                Behavior on color { ColorAnimation { duration: 300 } }
+                                font.weight: Font.DemiBold
+                                font.pixelSize: root.s(10)
+                                font.letterSpacing: root.s(0.9)
+                                Behavior on color { ColorAnimation { duration: 140 } }
                             }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: root.eqData.pending ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: {
-                                    if (root.eqData.pending) {
-                                        var temp = Object.assign({}, root.eqData);
-                                        temp.pending = false;
-                                        root.eqData = temp;
-                                        
-                                        // Blind the polling process to stop it from fetching old data
-                                        root.lastEqUpdate = Date.now(); 
-                                        
-                                        root.triggerEqLightning();
-                                        root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh apply");
-                                    }
+
+                            Rectangle {
+                                Layout.preferredHeight: root.s(20)
+                                Layout.preferredWidth: presetPillTxt.implicitWidth + root.s(12)
+                                radius: root.s(5)
+                                color: Qt.alpha(root.mauve, 0.16)
+                                border.width: 1
+                                border.color: Qt.alpha(root.mauve, 0.35)
+
+                                Text {
+                                    id: presetPillTxt
+                                    anchors.centerIn: parent
+                                    text: (root.eqData && root.eqData.preset) ? root.eqData.preset.toUpperCase() : "FLAT"
+                                    color: root.mauve
+                                    font.family: "SF Pro Text"
+                                    font.weight: Font.Bold
+                                    font.pixelSize: root.s(8)
+                                    font.letterSpacing: root.s(0.6)
                                 }
                             }
-                        }
-                        Text { text: root.eqData.preset || "Flat"; color: root.subtext0; font.family: "SF Pro Text"; font.pixelSize: root.s(14); font.bold: true; Layout.leftMargin: root.s(15) }
-                    }
 
-                    // Eq Sliders Container with Canvas Lightning Overlay
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: root.s(180)
+                            Item { Layout.fillWidth: true }
 
-                        Row {
-                            id: eqSliderRow
-                            anchors.fill: parent
-                            z: 1 // Ensures sliders (and their handles) render over the lightning
+                            // Apply / Saved Button
+                            Rectangle {
+                                visible: musicSettings.eqExpanded || Boolean(root.eqData && root.eqData.pending)
+                                Layout.preferredHeight: root.s(24)
+                                Layout.preferredWidth: applyTxt.implicitWidth + root.s(18)
+                                radius: root.s(6)
+                                color: root.eqData.pending
+                                    ? (applyMa.containsMouse ? Qt.lighter(root.mauve, 1.12) : root.mauve)
+                                    : Qt.alpha(root.crust, 0.4)
+                                border.width: 1
+                                border.color: root.eqData.pending ? root.mauve : root.hairline
+                                Behavior on color { ColorAnimation { duration: 160 } }
 
-                            Repeater {
-                                model: [
-                                    {"idx": 1, "lbl": "31"}, {"idx": 2, "lbl": "63"}, {"idx": 3, "lbl": "125"},
-                                    {"idx": 4, "lbl": "250"}, {"idx": 5, "lbl": "500"}, {"idx": 6, "lbl": "1k"},
-                                    {"idx": 7, "lbl": "2k"}, {"idx": 8, "lbl": "4k"}, {"idx": 9, "lbl": "8k"},
-                                    {"idx": 10, "lbl": "16k"}
-                                ]
-                                delegate: Item {
-                                    id: sliderDelegate
-                                    width: eqSliderRow.width / 10 
-                                    height: eqSliderRow.height
+                                Text {
+                                    id: applyTxt
+                                    anchors.centerIn: parent
+                                    text: root.eqData.pending ? "Apply" : "Saved"
+                                    color: root.eqData.pending ? root.crust : root.subtext0
+                                    font.family: "SF Pro Text"
+                                    font.pixelSize: root.s(10)
+                                    font.weight: Font.Bold
+                                }
 
-                                    // --- ENHANCED SLIDER CASCADING ANIMATION ---
-                                    opacity: root.introEqSliders
-                                    transform: Translate {
-                                        y: root.s(30) * (1 - root.introEqSliders) + (index * root.s(8) * (1 - root.introEqSliders))
-                                    }
-
-                                    // Mathematical evaluation mapping to the exact timeline of the strike
-                                    property real dist: root.eqLightningProgress - (modelData.idx - 1)
-                                    property real hitPulse: dist >= 0 && dist < 1.0 ? Math.sin((dist) * Math.PI) : 0.0
-                                    
-                                    // Massive Energy Pulses
-                                    property real trackPulse: 0.0
-                                    property real ringPulse: 0.0
-                                    property real flashFade: 0.0
-                                    property bool hasFired: false
-
-                                    onDistChanged: {
-                                        // Reset the fire lock when the animation sweeps past or starts over
-                                        if (dist <= 0.05) {
-                                            hasFired = false;
-                                        } else if (dist > 0.4 && !hasFired) {
-                                            // Trigger strictly once per bolt passing over
-                                            hasFired = true;
-                                            trackPulseAnim.restart();
-                                            ringPulseAnim.restart();
-                                            flashFadeAnim.restart();
-                                        }
-                                    }
-
-                                    SequentialAnimation {
-                                        id: trackPulseAnim
-                                        // Animates the bolt perfectly down the track
-                                        NumberAnimation { target: sliderDelegate; property: "trackPulse"; from: 0.0; to: 1.0; duration: 1000; easing.type: Easing.OutQuart }
-                                    }
-                                    SequentialAnimation {
-                                        id: ringPulseAnim
-                                        // Explodes outward creating a physical shockwave
-                                        NumberAnimation { target: sliderDelegate; property: "ringPulse"; from: 1.0; to: 0.0; duration: 1500; easing.type: Easing.OutExpo }
-                                    }
-                                    SequentialAnimation {
-                                        id: flashFadeAnim
-                                        // Slowly cools the inner track gradient back to normal
-                                        NumberAnimation { target: sliderDelegate; property: "flashFade"; from: 1.0; to: 0.0; duration: 1500; easing.type: Easing.OutSine }
-                                    }
-
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        spacing: root.s(5)
-                                        Slider {
-                                            id: eqSlider
-                                            Layout.fillHeight: true
-                                            Layout.alignment: Qt.AlignHCenter
-                                            orientation: Qt.Vertical
-                                            from: -12; to: 12
-                                            stepSize: 1
-
-                                            Connections {
-                                                target: root
-                                                function onEqDataChanged() {
-                                                    if (!eqSlider.pressed) {
-                                                        if (root.eqData && root.eqData["b" + modelData.idx] !== undefined) {
-                                                            var p = Number(root.eqData["b" + modelData.idx]);
-                                                            if (!isNaN(p)) eqSlider.value = p;
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            Behavior on value {
-                                                enabled: !eqSlider.pressed
-                                                NumberAnimation {
-                                                    duration: 350
-                                                    easing.type: Easing.OutQuart
-                                                }
-                                            }
-
-                                            onPressedChanged: {
-                                                if (!pressed) {
-                                                    var temp = Object.assign({}, root.eqData);
-                                                    temp["b" + modelData.idx] = Math.round(value);
-                                                    temp.preset = "Custom";
-                                                    temp.pending = true;
-                                                    root.eqData = temp;
-                                                    
-                                                    // Set lock here too to protect individual slider tweaks
-                                                    root.lastEqUpdate = Date.now();
-                                                    
-                                                    root.execCmd(`$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
-                                                }
-                                            }
-
-                                            background: Rectangle {
-                                                id: trackBg
-                                                x: eqSlider.leftPadding + (eqSlider.availableWidth - width) / 2
-                                                y: eqSlider.topPadding
-                                                implicitWidth: root.s(10) 
-                                                implicitHeight: root.s(150)
-                                                width: root.s(10); height: eqSlider.availableHeight
-                                                radius: root.s(4); 
-                                                
-                                                // Dynamic tint: surface0 with 70% opacity for a softer dark look
-                                                color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.7)
-
-                                                layer.enabled: true
-                                                layer.effect: MultiEffect {
-                                                    id: trackEffect
-                                                    shadowEnabled: true
-                                                    shadowColor: "#000000"
-                                                    shadowOpacity: 0.9
-                                                    shadowBlur: 0.5
-                                                    shadowVerticalOffset: 1
-                                                }
-
-                                                // MASSIVE Outer Energy Shockwave Ring 
-                                                Rectangle {
-                                                    z: -1
-                                                    anchors.centerIn: parent
-                                                    width: parent.width + root.s(20) + sliderDelegate.ringPulse * root.s(40)
-                                                    height: parent.height + root.s(20) + sliderDelegate.ringPulse * root.s(60)
-                                                    radius: parent.radius + root.s(10) + sliderDelegate.ringPulse * root.s(20)
-                                                    color: "transparent"
-                                                    border.color: root.mauve
-                                                    border.width: root.s(2) + sliderDelegate.ringPulse * root.s(4)
-                                                    opacity: sliderDelegate.ringPulse * 0.8 * (1.0 - root.eqLightningFade)
-                                                    
-                                                    layer.enabled: true
-                                                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: 1.0 }
-                                                }
-
-                                                // The Track Fill Base (FIXED THE SQUARE CORNERS ISSUE)
-                                                Item {
-                                                    width: parent.width
-                                                    height: (1 - eqSlider.visualPosition) * parent.height
-                                                    y: eqSlider.visualPosition * parent.height
-                                                    
-                                                    layer.enabled: true
-                                                    layer.effect: MultiEffect {
-                                                        maskEnabled: true
-                                                        maskSource: eqFillMask
-                                                    }
-
-                                                    Rectangle {
-                                                        id: eqFillMask
-                                                        anchors.fill: parent
-                                                        radius: root.s(4)
-                                                        visible: false
-                                                        layer.enabled: true 
-                                                    }
-
-                                                    Rectangle {
-                                                        anchors.fill: parent
-                                                        color: root.blue
-
-                                                        // Track Override: Changes entire gradient of track
-                                                        Rectangle {
-                                                            anchors.fill: parent
-                                                            opacity: sliderDelegate.flashFade
-                                                            gradient: Gradient {
-                                                                orientation: Gradient.Vertical
-                                                                GradientStop { position: 0.0; color: root.mauve }
-                                                                GradientStop { position: 0.5; color: root.blue }
-                                                                GradientStop { position: 1.0; color: "transparent" }
-                                                            }
-                                                        }
-
-                                                        // The Internal Charging Surge Bolt 
-                                                        Rectangle {
-                                                            width: parent.width
-                                                            height: root.s(80) // Massive physical bolt
-                                                            y: (sliderDelegate.trackPulse * (parent.height + height)) - height
-                                                            opacity: Math.sin(sliderDelegate.trackPulse * Math.PI) * 2.0 * (1.0 - root.eqLightningFade)
-                                                            
-                                                            gradient: Gradient {
-                                                                orientation: Gradient.Vertical
-                                                                GradientStop { position: 0.0; color: "transparent" }
-                                                                GradientStop { position: 0.2; color: root.blue }
-                                                                GradientStop { position: 0.5; color: root.text } // Theme integrated bright center
-                                                                GradientStop { position: 0.8; color: root.mauve }
-                                                                GradientStop { position: 1.0; color: "transparent" }
-                                                            }
-                                                            
-                                                            layer.enabled: true
-                                                            layer.effect: MultiEffect {
-                                                                shadowEnabled: true; shadowColor: root.blue; shadowBlur: 1.0; shadowOpacity: 1.0
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            handle: Rectangle {
-                                                x: eqSlider.leftPadding + (eqSlider.availableWidth - width) / 2
-                                                y: eqSlider.topPadding + eqSlider.visualPosition * (eqSlider.availableHeight - height)
-                                                implicitWidth: root.s(18)
-                                                implicitHeight: root.s(18)
-                                                width: root.s(18); height: root.s(18)
-                                                radius: root.s(9); color: root.text
-
-                                                property var catColors: [root.mauve, root.pink, root.lavender, root.mauve, root.blue]
-
-                                                // Core glow flare that cleanly fades out matching the canvas
-                                                Rectangle {
-                                                    anchors.centerIn: parent
-                                                    width: parent.width + root.s(36) * sliderDelegate.hitPulse // Bigger bloom
-                                                    height: width
-                                                    radius: width / 2
-                                                    color: parent.catColors[index % parent.catColors.length]
-                                                    opacity: sliderDelegate.hitPulse * (1.0 - root.eqLightningFade)
-                                                    layer.enabled: true
-                                                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: 1.0 }
-                                                }
-
-                                                // Pop the handle itself slightly as the beam passes
-                                                scale: 1.0 + (sliderDelegate.hitPulse * 0.4 * (1.0 - root.eqLightningFade))
-                                            }
-                                        }
-                                        Text {
-                                            text: modelData.lbl
-                                            color: root.overlay1
-                                            font.family: "SF Pro Text"
-                                            font.pixelSize: root.s(10)
-                                            font.bold: true
-                                            Layout.alignment: Qt.AlignHCenter
+                                MouseArea {
+                                    id: applyMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: root.eqData.pending ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: {
+                                        if (root.eqData.pending) {
+                                            var temp = Object.assign({}, root.eqData);
+                                            temp.pending = false;
+                                            root.eqData = temp;
+                                            root.lastEqUpdate = Date.now();
+                                            root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/equalizer.sh apply");
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        // --- THE FLUID CANVAS LIGHTNING (Optimized for Realism and multiple waves) ---
-                        Canvas {
-                            id: lightningCanvas
-                            anchors.fill: parent
-                            opacity: 1.0 - root.eqLightningFade
-                            z: 0 // Draw securely behind the sliders
+                            // Expand / Collapse Chevron Indicator
+                            Rectangle {
+                                Layout.preferredWidth: root.s(24)
+                                Layout.preferredHeight: root.s(24)
+                                radius: root.s(6)
+                                color: eqHeaderMa.containsMouse ? Qt.alpha(root.text, 0.08) : "transparent"
+                                Behavior on color { ColorAnimation { duration: 140 } }
 
-                            // Force hardware FBO backend instead of slow software rendering
-                            renderTarget: Canvas.FramebufferObject 
-
-                            // GPU Layer effect to provide bloom WITHOUT locking up the CPU via ctx.shadowBlur
-                            layer.enabled: true
-                            layer.effect: MultiEffect {
-                                shadowEnabled: true
-                                shadowColor: root.mauve
-                                shadowBlur: 1.0 // 1.0 is max blur in MultiEffect
-                                shadowOpacity: 0.6
-                                shadowVerticalOffset: 0
-                                shadowHorizontalOffset: 0
-                            }
-
-                            Timer {
-                                interval: 16 // ~60fps for silky smooth arcs
-                                running: root.eqLightningFade < 1.0 && root.eqLightningProgress > 0.0
-                                repeat: true
-                                onTriggered: lightningCanvas.requestPaint()
-                            }
-
-                            onPaint: {
-                                var ctx = getContext("2d");
-                                ctx.clearRect(0, 0, width, height);
-
-                                if (root.eqLightningProgress <= 0.0 || root.eqLightningFade >= 1.0) return;
-
-                                var time = Date.now() / 1000;
-                                var maxIdx = root.eqLightningProgress; // 0 to 9
-
-                                ctx.lineJoin = "round";
-                                ctx.lineCap = "round";
-
-                                // Step 1: Map the spatial coordinates of the 10 handles
-                                var pts = [];
-                                for (var i = 1; i <= 10; i++) {
-                                    var val = root.eqData["b" + i] !== undefined ? Number(root.eqData["b" + i]) : 0;
-                                    var norm = 1.0 - ((val + 12) / 24);
-                                    
-                                    // Py uses margins rough mapping to the handles visible track
-                                    var py = root.s(10) + norm * (height - root.s(35)); 
-                                    var px = (i - 0.5) * (width / 10);
-                                    pts.push({ x: px, y: py });
-                                }
-
-                                // Step 2: Draw the multi-wave arcing structure
-                                // Strand 0: Slow erratic mauve glow/wave
-                                // Strand 1: Complex pink glow
-                                // Strand 2: Crackling secondary core
-                                // Strand 3: Hot white center core
-                                for (var s = 0; s < 4; s++) { 
-                                    ctx.beginPath();
-                                    ctx.moveTo(pts[0].x, pts[0].y);
-
-                                    for (var i = 0; i < pts.length - 1; i++) {
-                                        if (i > maxIdx) break; // Stop drawing ahead of current progress
-
-                                        var p1 = pts[i];
-                                        var p2 = pts[i+1];
-
-                                        var fraction = 1.0;
-                                        if (maxIdx < i + 1) {
-                                            fraction = maxIdx - i;
-                                        }
-
-                                        // Subdivision steps create the crackle noise
-                                        var steps = s === 3 ? 6 : 8; // Ultra smooth subdivision, s=3 core has less subdiv for straighter look
-                                        for (var j = 1; j <= steps; j++) {
-                                            var t = j / steps;
-                                            if (t > fraction) t = fraction;
-
-                                            var cx = p1.x + (p2.x - p1.x) * t;
-                                            var cy = p1.y + (p2.y - p1.y) * t;
-
-                                            // Wave calculations: create distinct arcs and noise branching
-                                            var envelope = Math.sin(t * Math.PI);
-
-                                            // s=3 core noise (straightest) to s=0 outer glow noise (most waves)
-                                            var noiseAmpX = s === 3 ? 1.0 : (4 - s) * 4; 
-                                            var noiseAmpY = s === 3 ? 1.0 : (4 - s) * 5; 
-                                            
-                                            // Combine multiple frequencies for complex branching/crackle appearance
-                                            // Glow strands (0, 1) also get a sweeping sine wave applied to create distinct separating waves
-                                            var sepWaveX = (s < 2) ? Math.sin(time * 3 + i + j + s) * root.s(10) * envelope : 0;
-                                            var sepWaveY = (s < 2) ? Math.cos(time * 2.5 + i - j - s) * root.s(15) * envelope : 0;
-
-                                            // Primary erratic crackle noise using high frequency combined sine/cos
-                                            var noiseX = Math.sin(time * (10+s) + i + j) * Math.cos(time * 8 - i + j) * noiseAmpX * envelope * (1 - root.eqLightningFade);
-                                            var noiseY = Math.cos(time * (9-s) + i - j) * Math.sin(time * 7 + i - j) * noiseAmpY * envelope * (1 - root.eqLightningFade);
-
-                                            ctx.lineTo(cx + sepWaveX + noiseX, cy + sepWaveY + noiseY);
-
-                                            if (t === fraction) break;
-                                        }
-                                    }
-
-                                    // Step 3: Theme and render each distinct strand
-                                    if (s === 0) { // Massive Sweeping Outer Glow (Mauve)
-                                        ctx.lineWidth = root.s(20);
-                                        ctx.strokeStyle = root.mauve;
-                                        ctx.globalAlpha = 0.2;
-                                    } else if (s === 1) { // Medium Sweeping Wave (Pink)
-                                        ctx.lineWidth = root.s(8);
-                                        ctx.strokeStyle = root.pink;
-                                        ctx.globalAlpha = 0.45;
-                                    } else if (s === 2) { // Tight erratic core (Lavender)
-                                        ctx.lineWidth = root.s(3.5);
-                                        ctx.strokeStyle = root.lavender;
-                                        ctx.globalAlpha = 0.85;
-                                    } else if (s === 3) { // Pure white straight hot core - heavily transparent
-                                        ctx.lineWidth = root.s(1.0);
-                                        ctx.strokeStyle = "#ffffff";
-                                        ctx.globalAlpha = 0.1;
-                                    }
-
-                                    ctx.stroke();
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰅀"
+                                    color: eqHeaderMa.containsMouse ? root.text : root.subtext0
+                                    font.family: "Iosevka Nerd Font"
+                                    font.pixelSize: root.s(14)
+                                    rotation: musicSettings.eqExpanded ? 180 : 0
+                                    Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                                    Behavior on color { ColorAnimation { duration: 140 } }
                                 }
                             }
                         }
                     }
 
-                    // Presets Grid
+                    // Collapsible EQ Body (Fader Bank + Presets)
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: root.s(8)
-                        
-                        opacity: root.introPresets
-                        transform: Translate { y: root.s(20) * (1 - root.introPresets) }
+                        id: eqBody
+                        anchors.top: eqHeader.bottom
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: root.s(14)
+                        anchors.rightMargin: root.s(14)
+                        height: root.s(228)
+                        spacing: root.s(10)
+                        opacity: musicSettings.eqExpanded ? 1.0 : 0.0
+                        visible: opacity > 0.01
+                        enabled: musicSettings.eqExpanded
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-                        RowLayout {
+                        // 10-Band Precision Fader Bank (Clean Hardware Graphic EQ)
+                        Rectangle {
                             Layout.fillWidth: true
-                            spacing: root.s(10)
-                            Repeater {
-                                model: ["Flat", "Bass", "Treble", "Vocal"]
-                                delegate: PresetButton { name: modelData }
+                            Layout.fillHeight: true
+                            radius: root.s(10)
+                            color: Qt.alpha(root.crust, 0.35)
+                            border.width: 1
+                            border.color: root.hairline
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: root.s(10)
+                                anchors.rightMargin: root.s(10)
+                                anchors.topMargin: root.s(10)
+                                anchors.bottomMargin: root.s(8)
+                                spacing: root.s(4)
+
+                                Repeater {
+                                    model: [
+                                        { "idx": 1, "lbl": "31" }, { "idx": 2, "lbl": "63" }, { "idx": 3, "lbl": "125" },
+                                        { "idx": 4, "lbl": "250" }, { "idx": 5, "lbl": "500" }, { "idx": 6, "lbl": "1k" },
+                                        { "idx": 7, "lbl": "2k" }, { "idx": 8, "lbl": "4k" }, { "idx": 9, "lbl": "8k" },
+                                        { "idx": 10, "lbl": "16k" }
+                                    ]
+
+                                    delegate: Item {
+                                        id: bandCol
+                                        required property var modelData
+                                        readonly property int rawDb: (root.eqData && root.eqData["b" + modelData.idx] !== undefined)
+                                            ? Math.round(Number(root.eqData["b" + modelData.idx])) : 0
+                                        property real animDb: rawDb
+                                        Behavior on animDb {
+                                            enabled: !bandMa.pressed
+                                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                                        }
+                                        readonly property real normPos: Math.max(0.0, Math.min(1.0, (animDb + 12.0) / 24.0))
+
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            spacing: root.s(6)
+
+                                            // Top live dB readout
+                                            Text {
+                                                Layout.alignment: Qt.AlignHCenter
+                                                text: (bandCol.rawDb > 0 ? "+" : "") + bandCol.rawDb
+                                                font.family: "SF Mono"
+                                                font.weight: (bandCol.rawDb !== 0 || bandMa.containsMouse) ? Font.Bold : Font.Medium
+                                                font.pixelSize: root.s(9)
+                                                color: bandMa.containsMouse || bandMa.pressed
+                                                    ? root.text
+                                                    : (bandCol.rawDb > 0 ? root.mauve : (bandCol.rawDb < 0 ? root.blue : root.overlay0))
+                                            }
+
+                                            // Interactive Vertical Fader Track
+                                            Item {
+                                                id: faderArea
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+
+                                                // Subtle 0 dB center notch tick behind track
+                                                Rectangle {
+                                                    anchors.centerIn: parent
+                                                    width: root.s(18)
+                                                    height: 1
+                                                    color: Qt.alpha(root.text, 0.14)
+                                                }
+
+                                                // Recessed vertical pill track
+                                                Rectangle {
+                                                    id: faderTrack
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.top: parent.top
+                                                    anchors.bottom: parent.bottom
+                                                    width: bandMa.containsMouse || bandMa.pressed ? root.s(8) : root.s(7)
+                                                    radius: width / 2
+                                                    color: Qt.alpha(root.crust, 0.85)
+                                                    border.width: 1
+                                                    border.color: bandMa.containsMouse || bandMa.pressed ? root.hairlineStrong : Qt.alpha(root.text, 0.08)
+                                                    Behavior on width { NumberAnimation { duration: 120 } }
+
+                                                    // Clean bottom-up gradient fill
+                                                    Rectangle {
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        anchors.bottom: parent.bottom
+                                                        height: bandCol.normPos > 0.01 ? Math.max(width, parent.height * bandCol.normPos) : 0
+                                                        radius: width / 2
+                                                        gradient: Gradient {
+                                                            orientation: Gradient.Vertical
+                                                            GradientStop { position: 0.0; color: root.mauve }
+                                                            GradientStop { position: 1.0; color: root.blue }
+                                                        }
+                                                    }
+                                                }
+
+                                                // Machined horizontal studio fader cap
+                                                Rectangle {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    width: bandMa.containsMouse || bandMa.pressed ? root.s(20) : root.s(16)
+                                                    height: root.s(7)
+                                                    radius: root.s(3)
+                                                    y: Math.max(0, Math.min(parent.height - height, (1.0 - bandCol.normPos) * (parent.height - height)))
+                                                    color: root.text
+                                                    border.width: 1
+                                                    border.color: root.crust
+                                                    Behavior on width { NumberAnimation { duration: 120 } }
+                                                }
+
+                                                MouseArea {
+                                                    id: bandMa
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+
+                                                    function dbFromY(my) {
+                                                        let ratio = 1.0 - Math.max(0.0, Math.min(1.0, my / Math.max(1, height)));
+                                                        return Math.round((ratio * 24.0) - 12.0);
+                                                    }
+
+                                                    onPressed: (mouse) => {
+                                                        let v = dbFromY(mouse.y);
+                                                        bandCol.animDb = v;
+                                                        root.setBandOptimistically(bandCol.modelData.idx, v);
+                                                    }
+                                                    onPositionChanged: (mouse) => {
+                                                        if (pressed) {
+                                                            let v = dbFromY(mouse.y);
+                                                            bandCol.animDb = v;
+                                                            root.setBandOptimistically(bandCol.modelData.idx, v);
+                                                        }
+                                                    }
+                                                    onReleased: (mouse) => {
+                                                        let v = dbFromY(mouse.y);
+                                                        root.commitBandValue(bandCol.modelData.idx, v);
+                                                    }
+                                                    onWheel: (wheel) => {
+                                                        let step = wheel.angleDelta.y > 0 ? 1 : -1;
+                                                        let nextVal = Math.max(-12, Math.min(12, bandCol.rawDb + step));
+                                                        root.commitBandValue(bandCol.modelData.idx, nextVal);
+                                                        wheel.accepted = true;
+                                                    }
+                                                }
+                                            }
+
+                                            // Bottom frequency label
+                                            Text {
+                                                Layout.alignment: Qt.AlignHCenter
+                                                text: bandCol.modelData.lbl
+                                                font.family: "SF Mono"
+                                                font.weight: bandMa.containsMouse ? Font.Bold : Font.Medium
+                                                font.pixelSize: root.s(9)
+                                                color: bandMa.containsMouse ? root.text : root.overlay1
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                        RowLayout {
+
+                        // Presets Grid (2 x 4)
+                        GridLayout {
                             Layout.fillWidth: true
-                            spacing: root.s(10)
+                            Layout.fillHeight: false
+                            columns: 4
+                            rowSpacing: root.s(6)
+                            columnSpacing: root.s(6)
+
                             Repeater {
-                                model: ["Pop", "Rock", "Jazz", "Classic"]
-                                delegate: PresetButton { name: modelData }
+                                model: ["Flat", "Bass", "Treble", "Vocal", "Pop", "Rock", "Jazz", "Classic"]
+                                delegate: PresetButton {
+                                    required property string modelData
+                                    name: modelData
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-
-    // --- HELPER COMPONENT FOR PRESETS ---
-    component PresetButton : Rectangle {
-        property string name: ""
-        Layout.fillWidth: true
-        Layout.preferredHeight: root.s(32)
-        radius: root.s(8)
-        
-        property bool isActivePreset: root.eqData && root.eqData.preset === name
-        property bool isHovered: hoverMa.containsMouse
-
-        color: isActivePreset ? root.mauve : (isHovered ? root.surface1 : root.surface0)
-        scale: isHovered && !isActivePreset ? 1.05 : 1.0
-
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
-
-        Text {
-            anchors.centerIn: parent
-            text: parent.name
-            color: parent.isActivePreset ? root.base : (parent.isHovered ? root.text : root.subtext0)
-            font.family: "SF Pro Text"
-            font.pixelSize: root.s(12)
-            font.bold: true
-            Behavior on color { ColorAnimation { duration: 200 } }
-        }
-
-        MouseArea {
-            id: hoverMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.applyPresetOptimistically(parent.name)
         }
     }
 }

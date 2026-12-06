@@ -27,11 +27,17 @@ Item {
     readonly property color surface1: _theme.surface1
     readonly property color surface2: _theme.surface2
     readonly property color overlay0: _theme.overlay0 || "#6c7086"
+    readonly property color overlay1: _theme.overlay1 || "#7f849c"
     readonly property color mauve: _theme.mauve || "#cba6f7"
     readonly property color blue: _theme.blue || "#89b4fa"
 
+    readonly property color cardBg: Qt.alpha(window.surface0, 0.55)
+    readonly property color cardBgHover: Qt.alpha(window.surface1, 0.65)
+    readonly property color hairline: Qt.alpha(window.text, 0.08)
+    readonly property color hairlineStrong: Qt.alpha(window.text, 0.16)
+
     // -------------------------------------------------------------------------
-    // STATE & DATA
+    // STATE & DATA (UNCHANGED)
     // -------------------------------------------------------------------------
     property var allWindows: []
     property int currentActiveWsId: 1
@@ -40,7 +46,6 @@ Item {
         id: filteredModel
     }
 
-    // Icon overrides & class map
     readonly property var iconOverrides: ({
         "zen": "zen-browser",
         "code": "com.visualstudio.code",
@@ -88,7 +93,6 @@ Item {
         return key;
     }
 
-    // --- FETCH WINDOWS FROM HYPRLAND ---
     function refreshWindows() {
         if (typeof Hyprland === "undefined") return;
 
@@ -145,7 +149,6 @@ Item {
         filterWindows(searchInput.text);
     }
 
-    // --- FILTERING & SCORING ---
     function filterWindows(query) {
         let q = (query || "").trim();
         let scored = [];
@@ -189,12 +192,12 @@ Item {
 
         if (filteredModel.count > 0) {
             windowList.currentIndex = 0;
+            windowList.positionViewAtBeginning();
         } else {
             windowList.currentIndex = -1;
         }
     }
 
-    // --- FOCUS WINDOW ACTION ---
     function focusSelectedWindow() {
         if (windowList.currentIndex < 0 || windowList.currentIndex >= filteredModel.count) return;
         let item = filteredModel.get(windowList.currentIndex);
@@ -208,7 +211,6 @@ Item {
         Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
     }
 
-    // --- EVENT HOOKS ---
     Connections {
         target: Hyprland || null
         function onRawEvent(event) {
@@ -222,12 +224,10 @@ Item {
 
     Timer {
         id: focusTimer
-        interval: 50
+        interval: 40
         running: true
         repeat: false
-        onTriggered: {
-            searchInput.forceActiveFocus();
-        }
+        onTriggered: searchInput.forceActiveFocus()
     }
 
     Component.onCompleted: {
@@ -242,8 +242,20 @@ Item {
                 searchInput.text = "";
                 window.refreshWindows();
                 focusTimer.restart();
+                introPhaseAnim.restart();
             }
         }
+    }
+
+    // --- CRISP ENTRANCE ---
+    property real introPhase: 0
+    NumberAnimation on introPhase {
+        id: introPhaseAnim
+        from: 0
+        to: 1
+        duration: 220
+        easing.type: Easing.OutCubic
+        running: true
     }
 
     // -------------------------------------------------------------------------
@@ -251,12 +263,57 @@ Item {
     // -------------------------------------------------------------------------
     Rectangle {
         id: mainCard
-        anchors.fill: parent
-        radius: window.s(16)
+        width: parent.width
+
+        readonly property real searchHeight: window.s(54)
+        readonly property real footerHeight: window.s(28)
+        readonly property real itemHeight: window.s(50)
+        readonly property real listSpacing: window.s(4)
+        readonly property real maxListHeight: (7 * itemHeight) + (6 * listSpacing)
+        readonly property real emptyHeight: window.s(76)
+
+        readonly property real targetListHeight: filteredModel.count === 0
+            ? emptyHeight
+            : Math.min((filteredModel.count * itemHeight) + ((filteredModel.count - 1) * listSpacing), maxListHeight)
+        readonly property real targetMargins: window.s(16)
+
+        property real animatedListHeight: targetListHeight
+        Behavior on animatedListHeight {
+            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+        }
+
+        height: Math.min(parent.height, searchHeight + 1 + targetMargins + animatedListHeight + 1 + footerHeight)
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        radius: window.s(14)
         color: window.base
-        border.color: window.surface1
+        border.color: window.hairlineStrong
         border.width: 1
         clip: true
+
+        transform: Translate { y: (window.introPhase - 1) * window.s(12) }
+        opacity: window.introPhase
+
+        // Inset Top Accent Hairline
+        Rectangle {
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            height: window.s(2)
+            radius: height / 2
+            opacity: 0.85
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.15; color: window.blue }
+                GradientStop { position: 0.85; color: Qt.alpha(window.mauve, 0.50) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -267,20 +324,21 @@ Item {
             // =================================================================
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(60)
+                Layout.fillHeight: false
+                Layout.preferredHeight: mainCard.searchHeight
+                Layout.maximumHeight: mainCard.searchHeight
                 color: "transparent"
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: window.s(20)
-                    anchors.rightMargin: window.s(20)
-                    spacing: window.s(14)
+                    anchors.leftMargin: window.s(16)
+                    anchors.rightMargin: window.s(14)
+                    spacing: window.s(11)
 
-                    // Search Icon
                     Text {
-                        text: ""
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: window.s(16)
+                        text: "󰍉"
+                        font.family: "Iosevka Nerd Font"
+                        font.pixelSize: window.s(17)
                         color: searchInput.activeFocus ? window.mauve : window.subtext0
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
@@ -291,156 +349,268 @@ Item {
                         Layout.fillHeight: true
                         background: Item {}
                         color: window.text
+                        selectionColor: Qt.alpha(window.mauve, 0.35)
+                        selectedTextColor: window.text
                         font.family: "SF Pro Display"
-                        font.pixelSize: window.s(16)
+                        font.weight: Font.Medium
+                        font.pixelSize: window.s(15)
                         placeholderText: "Search windows..."
-                        placeholderTextColor: window.subtext0
+                        placeholderTextColor: window.overlay1
                         verticalAlignment: TextInput.AlignVCenter
                         focus: true
 
                         onTextChanged: window.filterWindows(text)
 
-                        Keys.onDownPressed: {
+                        Keys.onDownPressed: (event) => {
                             if (windowList.currentIndex < filteredModel.count - 1) {
                                 windowList.currentIndex++;
                             }
                             event.accepted = true;
                         }
-                        Keys.onUpPressed: {
+                        Keys.onUpPressed: (event) => {
                             if (windowList.currentIndex > 0) {
                                 windowList.currentIndex--;
                             }
                             event.accepted = true;
                         }
-                        Keys.onReturnPressed: {
+                        Keys.onReturnPressed: (event) => {
                             window.focusSelectedWindow();
                             event.accepted = true;
                         }
-                        Keys.onEnterPressed: {
+                        Keys.onEnterPressed: (event) => {
                             window.focusSelectedWindow();
                             event.accepted = true;
                         }
-                        Keys.onEscapePressed: {
+                        Keys.onEscapePressed: (event) => {
                             window.closePicker();
                             event.accepted = true;
                         }
-
                         Keys.onPressed: (event) => {
-                            // Ctrl + J / Ctrl + N (Down)
                             if (event.modifiers & Qt.ControlModifier && (event.key === Qt.Key_J || event.key === Qt.Key_N)) {
                                 if (windowList.currentIndex < filteredModel.count - 1) windowList.currentIndex++;
                                 event.accepted = true;
-                            }
-                            // Ctrl + K / Ctrl + P (Up)
-                            else if (event.modifiers & Qt.ControlModifier && (event.key === Qt.Key_K || event.key === Qt.Key_P)) {
+                            } else if (event.modifiers & Qt.ControlModifier && (event.key === Qt.Key_K || event.key === Qt.Key_P)) {
                                 if (windowList.currentIndex > 0) windowList.currentIndex--;
                                 event.accepted = true;
                             }
                         }
                     }
 
-                    // Matches Count Badge
+                    // Clear query button
                     Rectangle {
-                        Layout.preferredHeight: window.s(26)
-                        Layout.preferredWidth: countText.implicitWidth + window.s(16)
+                        visible: searchInput.text.length > 0
+                        Layout.preferredWidth: window.s(22)
+                        Layout.preferredHeight: window.s(22)
                         radius: window.s(6)
-                        color: window.surface0
-                        border.color: window.surface1
+                        color: clearMa.containsMouse ? window.cardBgHover : Qt.alpha(window.text, 0.06)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰅖"
+                            font.family: "Iosevka Nerd Font"
+                            font.pixelSize: window.s(12)
+                            color: clearMa.containsMouse ? window.text : window.subtext0
+                        }
+
+                        MouseArea {
+                            id: clearMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                searchInput.text = "";
+                                searchInput.forceActiveFocus();
+                            }
+                        }
+                    }
+
+                    // Matches Count Pill
+                    Rectangle {
+                        Layout.preferredHeight: window.s(22)
+                        Layout.preferredWidth: countText.implicitWidth + window.s(12)
+                        radius: window.s(6)
+                        color: Qt.alpha(window.crust, 0.45)
+                        border.color: window.hairline
                         border.width: 1
 
                         Text {
                             id: countText
                             anchors.centerIn: parent
-                            text: (windowList.currentIndex >= 0 ? (windowList.currentIndex + 1) : 0) + " / " + filteredModel.count
-                            font.family: "SF Pro Text"
-                            font.pixelSize: window.s(12)
+                            text: (windowList.currentIndex >= 0 ? (windowList.currentIndex + 1) : 0) + "/" + filteredModel.count
+                            font.family: "SF Mono"
+                            font.pixelSize: window.s(10)
                             font.weight: Font.DemiBold
-                            color: filteredModel.count > 0 ? window.mauve : window.overlay0
+                            color: filteredModel.count > 0 ? window.subtext0 : window.overlay0
                         }
                     }
                 }
             }
 
-            // Separator
+            // Hairline Separator
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.5)
+                color: window.hairline
             }
 
             // =================================================================
             // 2. RESULTS LIST
             // =================================================================
-            ListView {
-                id: windowList
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.margins: window.s(8)
-                model: filteredModel
-                spacing: window.s(4)
-                currentIndex: 0
-                boundsBehavior: Flickable.StopAtBounds
+                Layout.topMargin: mainCard.targetMargins / 2
+                Layout.bottomMargin: mainCard.targetMargins / 2
+                Layout.leftMargin: window.s(10)
+                Layout.rightMargin: window.s(6)
                 clip: true
 
-                onCurrentIndexChanged: {
-                    if (currentIndex >= 0) {
-                        positionViewAtIndex(currentIndex, ListView.Contain);
+                // Empty State
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: window.s(8)
+                    visible: filteredModel.count === 0
+
+                    Text {
+                        text: "󰍉"
+                        font.family: "Iosevka Nerd Font"
+                        font.pixelSize: window.s(16)
+                        color: window.overlay0
+                    }
+                    Text {
+                        text: "No matching windows"
+                        font.family: "SF Pro Text"
+                        font.pixelSize: window.s(13)
+                        font.weight: Font.Medium
+                        color: window.subtext0
                     }
                 }
 
-                delegate: Item {
-                    id: rowDelegate
-                    width: windowList.width
-                    height: window.s(56)
+                ListView {
+                    id: windowList
+                    anchors.fill: parent
+                    model: filteredModel
+                    spacing: mainCard.listSpacing
+                    currentIndex: 0
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    highlightFollowsCurrentItem: false
 
-                    readonly property bool isCurrent: index === windowList.currentIndex
+                    onCurrentIndexChanged: {
+                        if (currentIndex >= 0) {
+                            positionViewAtIndex(currentIndex, ListView.Contain);
+                        }
+                    }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: window.s(10)
-                        color: isCurrent ? Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, 0.16)
-                                         : (rowMa.containsMouse ? Qt.rgba(window.surface0.r, window.surface0.g, window.surface0.b, 0.4) : "transparent")
-                        border.color: isCurrent ? Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, 0.6) : "transparent"
-                        border.width: 1
+                    ScrollBar.vertical: ScrollBar {
+                        id: vScrollBar
+                        policy: windowList.contentHeight > windowList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                        width: window.s(6)
+                        topPadding: window.s(2)
+                        bottomPadding: window.s(2)
+                        background: Item {}
+                        contentItem: Rectangle {
+                            implicitWidth: window.s(4)
+                            radius: window.s(2)
+                            color: vScrollBar.pressed || vScrollBar.hovered ? window.mauve : window.overlay1
+                            opacity: vScrollBar.pressed ? 0.95 : (vScrollBar.hovered ? 0.75 : 0.40)
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
+                        }
+                    }
+
+                    readonly property real rowWidth: windowList.width - (vScrollBar.visible ? window.s(10) : window.s(4))
+
+                    // Crisp Sliding Selection Highlight
+                    highlight: Item {
+                        z: 0
+
+                        Rectangle {
+                            x: 0
+                            width: windowList.rowWidth
+                            y: windowList.currentItem ? windowList.currentItem.y : 0
+                            height: windowList.currentItem ? windowList.currentItem.height : mainCard.itemHeight
+                            radius: window.s(10)
+                            color: Qt.alpha(window.mauve, 0.14)
+                            border.width: 1
+                            border.color: Qt.alpha(window.mauve, 0.50)
+                            opacity: windowList.count > 0 && windowList.currentIndex >= 0 ? 1.0 : 0.0
+
+                            Behavior on y { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                anchors.topMargin: window.s(9)
+                                anchors.bottomMargin: window.s(9)
+                                width: window.s(3)
+                                radius: window.s(2)
+                                color: window.mauve
+                            }
+                        }
+                    }
+
+                    delegate: Item {
+                        id: rowDelegate
+                        width: windowList.rowWidth
+                        height: mainCard.itemHeight
+                        z: 1
+
+                        readonly property bool isCurrent: index === windowList.currentIndex
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: window.s(10)
+                            color: window.cardBgHover
+                            opacity: rowMa.containsMouse && !rowDelegate.isCurrent ? 0.55 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 120 } }
+                        }
 
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: window.s(12)
-                            anchors.rightMargin: window.s(14)
-                            spacing: window.s(14)
+                            anchors.rightMargin: window.s(12)
+                            spacing: window.s(12)
 
-                            // App Icon Container
+                            // Clean Icon Container
                             Rectangle {
-                                Layout.preferredWidth: window.s(38)
-                                Layout.preferredHeight: window.s(38)
-                                radius: window.s(10)
-                                color: isCurrent ? Qt.rgba(window.mauve.r, window.mauve.g, window.mauve.b, 0.22) : window.surface0
+                                Layout.preferredWidth: window.s(32)
+                                Layout.preferredHeight: window.s(32)
+                                radius: window.s(8)
+                                color: rowDelegate.isCurrent ? Qt.alpha(window.crust, 0.55) : Qt.alpha(window.text, 0.05)
+                                border.width: 1
+                                border.color: rowDelegate.isCurrent ? Qt.alpha(window.mauve, 0.35) : window.hairline
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Behavior on border.color { ColorAnimation { duration: 140 } }
 
                                 Image {
                                     anchors.centerIn: parent
-                                    width: window.s(24)
-                                    height: window.s(24)
+                                    width: window.s(22)
+                                    height: window.s(22)
                                     source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
                                     sourceSize: Qt.size(48, 48)
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     smooth: true
+                                    mipmap: true
                                 }
                             }
 
                             // Class Name & Title
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: window.s(2)
+                                spacing: window.s(1)
 
                                 Text {
                                     Layout.fillWidth: true
                                     text: model.displayClass
                                     textFormat: Text.RichText
                                     font.family: "SF Pro Text"
-                                    font.pixelSize: window.s(14)
-                                    font.weight: isCurrent ? Font.Bold : Font.DemiBold
-                                    color: isCurrent ? window.mauve : window.text
+                                    font.pixelSize: window.s(13)
+                                    font.weight: rowDelegate.isCurrent ? Font.Bold : Font.Medium
+                                    color: window.text
                                     elide: Text.ElideRight
                                 }
 
@@ -449,29 +619,32 @@ Item {
                                     text: model.displayTitle
                                     textFormat: Text.RichText
                                     font.family: "SF Pro Text"
-                                    font.pixelSize: window.s(12)
-                                    color: isCurrent ? window.subtext1 : window.subtext0
+                                    font.pixelSize: window.s(10)
+                                    color: rowDelegate.isCurrent ? window.subtext0 : window.overlay1
                                     elide: Text.ElideRight
                                 }
                             }
 
                             // Workspace Badge
                             Rectangle {
-                                Layout.preferredHeight: window.s(24)
-                                Layout.preferredWidth: wsBadgeText.implicitWidth + window.s(14)
-                                radius: window.s(6)
-                                color: model.isCurrentWs ? Qt.rgba(window.blue.r, window.blue.g, window.blue.b, 0.22)
-                                                         : Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.5)
-                                border.color: model.isCurrentWs ? Qt.rgba(window.blue.r, window.blue.g, window.blue.b, 0.6) : "transparent"
+                                Layout.preferredHeight: window.s(20)
+                                Layout.preferredWidth: wsBadgeText.implicitWidth + window.s(12)
+                                radius: window.s(5)
+                                color: model.isCurrentWs
+                                    ? Qt.alpha(window.blue, 0.20)
+                                    : Qt.alpha(window.crust, 0.45)
+                                border.color: model.isCurrentWs
+                                    ? Qt.alpha(window.blue, 0.50)
+                                    : window.hairline
                                 border.width: 1
 
                                 Text {
                                     id: wsBadgeText
                                     anchors.centerIn: parent
                                     text: "WS " + model.workspaceId
-                                    font.family: "SF Pro Text"
-                                    font.pixelSize: window.s(12)
-                                    font.weight: Font.DemiBold
+                                    font.family: "SF Mono"
+                                    font.pixelSize: window.s(9)
+                                    font.weight: Font.Bold
                                     color: model.isCurrentWs ? window.blue : window.subtext0
                                 }
                             }
@@ -489,65 +662,52 @@ Item {
                         }
                     }
                 }
-
-                // Empty State
-                Item {
-                    anchors.centerIn: parent
-                    visible: filteredModel.count === 0
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: window.s(8)
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "No matching windows"
-                            font.family: "SF Pro Text"
-                            font.pixelSize: window.s(14)
-                            font.weight: Font.Medium
-                            color: window.overlay0
-                        }
-                    }
-                }
             }
 
-            // Separator
+            // Footer Hairline Separator
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Qt.rgba(window.surface1.r, window.surface1.g, window.surface1.b, 0.5)
+                color: window.hairline
             }
 
             // =================================================================
-            // 3. FOOTER
+            // 3. COMPACT KEYBIND FOOTER
             // =================================================================
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(36)
-                color: "transparent"
+                Layout.fillHeight: false
+                Layout.preferredHeight: mainCard.footerHeight
+                Layout.maximumHeight: mainCard.footerHeight
+                color: Qt.alpha(window.crust, 0.30)
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: window.s(18)
-                    anchors.rightMargin: window.s(18)
-                    spacing: window.s(16)
+                    anchors.leftMargin: window.s(14)
+                    anchors.rightMargin: window.s(14)
+                    spacing: window.s(14)
 
-                    RowLayout {
-                        spacing: window.s(5)
-                        Text { text: "↵"; font.family: "SF Pro Text"; font.pixelSize: window.s(12); font.weight: Font.Bold; color: window.mauve }
-                        Text { text: "Focus"; font.family: "SF Pro Text"; font.pixelSize: window.s(12); color: window.subtext0 }
+                    Text {
+                        font.family: "SF Mono"
+                        font.pixelSize: window.s(9)
+                        color: window.overlay1
+                        text: "↑↓ / C-j k  Navigate"
+                    }
+
+                    Text {
+                        font.family: "SF Mono"
+                        font.pixelSize: window.s(9)
+                        color: window.overlay1
+                        text: "↵  Focus"
                     }
 
                     Item { Layout.fillWidth: true }
 
-                    RowLayout {
-                        spacing: window.s(5)
-                        Text { text: "↑↓ / ^J ^K"; font.family: "SF Pro Text"; font.pixelSize: window.s(12); font.weight: Font.Medium; color: window.overlay0 }
-                        Text { text: "Navigate"; font.family: "SF Pro Text"; font.pixelSize: window.s(12); color: window.overlay0 }
-                    }
-
-                    RowLayout {
-                        spacing: window.s(5)
-                        Text { text: "Esc"; font.family: "SF Pro Text"; font.pixelSize: window.s(12); font.weight: Font.Medium; color: window.overlay0 }
-                        Text { text: "Close"; font.family: "SF Pro Text"; font.pixelSize: window.s(12); color: window.overlay0 }
+                    Text {
+                        font.family: "SF Mono"
+                        font.pixelSize: window.s(9)
+                        color: window.overlay1
+                        text: "Esc  Close"
                     }
                 }
             }
