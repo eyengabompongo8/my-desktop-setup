@@ -35,17 +35,11 @@ Item {
     property int selectedIndex: 0
     property var hoveredEmojiItem: null
 
-    // Ambient orbit animation
-    property real globalOrbitAngle: 0
-    NumberAnimation on globalOrbitAngle {
-        from: 0; to: Math.PI * 2; duration: 90000; loops: Animation.Infinite; running: true
-    }
-
     // Intro slide/fade animation
     property real introPhase: 0
     NumberAnimation on introPhase {
         id: introPhaseAnim
-        from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic; running: true
+        from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic; running: true
     }
 
     Connections {
@@ -82,11 +76,17 @@ Item {
         if (!emojiStr) return
         Quickshell.execDetached(["wl-copy", emojiStr])
         Quickshell.execDetached(["bash", "-c", "notify-send -a 'Emoji Picker' -i 'preferences-desktop-emoticons' 'Copied to Clipboard' '" + emojiStr + "' -t 1500"])
-        Quickshell.execDetached(["bash", Qt.resolvedUrl("../qs_manager.sh").toString().replace("file://", ""), "toggle", "emoji"])
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"])
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.visible
+        onActivated: Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"])
     }
 
     Keys.onEscapePressed: {
-        Quickshell.execDetached(["bash", Qt.resolvedUrl("../qs_manager.sh").toString().replace("file://", ""), "toggle", "emoji"])
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"])
     }
 
     Keys.onDownPressed: {
@@ -130,72 +130,69 @@ Item {
     Rectangle {
         id: mainCard
         anchors.fill: parent
-        color: window.base
-        radius: window.s(20)
-        border.color: Qt.alpha(window.surface1, 0.2)
+        color: Qt.alpha(window.base, 0.84)
+        radius: window.s(12)
+        border.color: Qt.alpha(window.text, 0.10)
         border.width: 1
         clip: true
 
-        transform: Translate { y: (window.introPhase - 1) * window.s(25) }
+        transform: Translate { y: (window.introPhase - 1) * window.s(16) }
         opacity: window.introPhase
 
-        // Ambient glow orbs in the background (matching FocusTimePopup)
+        // Inset top accent hairline
         Rectangle {
-            width: parent.width * 1.2
-            height: width
-            radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.cos(window.globalOrbitAngle * 2) * window.s(150)
-            y: (parent.height / 2 - height / 2) + Math.sin(window.globalOrbitAngle * 2) * window.s(100)
-            opacity: 0.015
-            color: window.mauve
-        }
-
-        Rectangle {
-            width: parent.width * 1.1
-            height: width
-            radius: width / 2
-            x: (parent.width / 2 - width / 2) + Math.sin(window.globalOrbitAngle * 1.5) * window.s(-150)
-            y: (parent.height / 2 - height / 2) + Math.cos(window.globalOrbitAngle * 1.5) * window.s(-100)
-            opacity: 0.010
-            color: window.blue
+            height: 1
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: parent.radius
+            anchors.rightMargin: parent.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.alpha(window.primary, 0.65) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
         }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: window.s(16)
-            spacing: window.s(12)
+            anchors.margins: window.s(14)
+            spacing: window.s(10)
 
+            // Search bar well
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(44)
-                color: window.surface0
-                radius: window.s(14)
-                border.color: searchField.activeFocus ? (window.mauve || window.primary) : Qt.alpha(window.surface1, 0.25)
+                Layout.preferredHeight: window.s(40)
+                color: Qt.alpha(window.crust, 0.55)
+                radius: window.s(8)
+                border.color: searchField.activeFocus ? Qt.alpha(window.primary, 0.35) : Qt.alpha(window.text, 0.08)
                 border.width: 1
 
-                Behavior on border.color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: window.s(12)
-                    anchors.rightMargin: window.s(12)
+                    anchors.rightMargin: window.s(10)
                     spacing: window.s(8)
 
                     Text {
                         text: "󰞅"
-                        color: searchField.activeFocus ? (window.mauve || window.primary) : window.subtext0
-                        font.family: "Material Design Icons, Symbols Nerd Font"
-                        font.pixelSize: window.s(18)
+                        color: searchField.activeFocus ? window.primary : window.subtext0
+                        font.family: "SF Pro "
+                        font.pixelSize: window.s(16)
 
-                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
                     }
 
                     TextInput {
                         id: searchField
                         Layout.fillWidth: true
                         color: window.text
-                        font.family: "SF Pro Display"
-                        font.pixelSize: window.s(14)
+                        font.family: "SF Compact Text"
+                        font.pixelSize: window.s(13)
                         clip: true
                         selectByMouse: true
 
@@ -211,14 +208,29 @@ Item {
                         onTextChanged: window.search(text)
                     }
 
-                    Text {
-                        text: "󰅖"
-                        color: window.subtext0
-                        font.family: "Material Design Icons, Symbols Nerd Font"
-                        font.pixelSize: window.s(16)
+                    Rectangle {
+                        Layout.preferredWidth: window.s(24)
+                        Layout.preferredHeight: window.s(24)
+                        radius: window.s(6)
                         visible: searchField.text.length > 0
+                        color: clearMouse.containsMouse ? Qt.alpha(window.text, 0.08) : "transparent"
+                        border.color: clearMouse.containsMouse ? Qt.alpha(window.text, 0.10) : "transparent"
+                        border.width: 1
+
+                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰅖"
+                            color: clearMouse.containsMouse ? window.text : window.subtext0
+                            font.family: "SF Pro "
+                            font.pixelSize: window.s(13)
+                        }
+
                         MouseArea {
+                            id: clearMouse
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 searchField.text = ""
@@ -226,42 +238,70 @@ Item {
                             }
                         }
                     }
+
+                    Rectangle {
+                        Layout.preferredWidth: escLabel.implicitWidth + window.s(10)
+                        Layout.preferredHeight: window.s(20)
+                        radius: window.s(5)
+                        color: Qt.alpha(window.surface0, 0.65)
+                        border.color: Qt.alpha(window.text, 0.10)
+                        border.width: 1
+
+                        Text {
+                            id: escLabel
+                            anchors.centerIn: parent
+                            text: "ESC"
+                            color: window.subtext0
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(10)
+                            font.weight: Font.Medium
+                        }
+                    }
                 }
             }
 
-            Item {
+            // Emoji grid well
+            Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                color: Qt.alpha(window.crust, 0.42)
+                radius: window.s(8)
+                border.color: Qt.alpha(window.text, 0.08)
+                border.width: 1
                 clip: true
 
                 GridView {
                     id: emojiGrid
                     anchors.fill: parent
-                    anchors.margins: window.s(4)
+                    anchors.margins: window.s(6)
                     cellWidth: width / 8
-                    cellHeight: window.s(44)
+                    cellHeight: window.s(42)
                     model: window.filteredEmojis
                     boundsBehavior: Flickable.StopAtBounds
 
                     delegate: Rectangle {
                         width: emojiGrid.cellWidth
                         height: emojiGrid.cellHeight
-                        radius: window.s(10)
+                        radius: window.s(7)
                         color: {
-                            if (index === window.selectedIndex) return Qt.alpha(window.mauve, 0.25)
-                            if (mouseArea.containsMouse) return Qt.alpha(window.surface1, 0.35)
+                            if (index === window.selectedIndex) return Qt.alpha(window.primary, 0.22)
+                            if (mouseArea.containsMouse) return Qt.alpha(window.text, 0.06)
                             return "transparent"
                         }
-                        border.color: (index === window.selectedIndex) ? (window.mauve || window.primary) : "transparent"
+                        border.color: {
+                            if (index === window.selectedIndex) return Qt.alpha(window.primary, 0.35)
+                            if (mouseArea.containsMouse) return Qt.alpha(window.text, 0.10)
+                            return "transparent"
+                        }
                         border.width: 1
 
-                        Behavior on color { ColorAnimation { duration: 120 } }
-                        Behavior on border.color { ColorAnimation { duration: 120 } }
+                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on border.color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
                         Text {
                             anchors.centerIn: parent
                             text: modelData.emoji
-                            font.pixelSize: window.s(22)
+                            font.pixelSize: window.s(21)
                         }
 
                         MouseArea {
@@ -283,25 +323,26 @@ Item {
                         anchors.centerIn: parent
                         text: "No emojis found"
                         color: window.subtext0
-                        font.family: "SF Pro Display"
-                        font.pixelSize: window.s(14)
+                        font.family: "SF Compact Display"
+                        font.pixelSize: window.s(13)
                         visible: window.filteredEmojis.length === 0
                     }
                 }
             }
 
+            // Bottom preview & keycap hint bar
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(40)
-                color: window.surface0
-                radius: window.s(14)
-                border.color: Qt.alpha(window.surface1, 0.25)
+                Layout.preferredHeight: window.s(42)
+                color: Qt.alpha(window.crust, 0.55)
+                radius: window.s(8)
+                border.color: Qt.alpha(window.text, 0.08)
                 border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: window.s(12)
-                    anchors.rightMargin: window.s(12)
+                    anchors.rightMargin: window.s(10)
                     spacing: window.s(10)
 
                     Text {
@@ -311,12 +352,12 @@ Item {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 0
+                        spacing: window.s(1)
 
                         Text {
                             text: window.hoveredEmojiItem ? (window.hoveredEmojiItem.name.charAt(0).toUpperCase() + window.hoveredEmojiItem.name.slice(1)) : "Select an emoji"
                             color: window.text
-                            font.family: "SF Pro Display"
+                            font.family: "SF Compact Display"
                             font.pixelSize: window.s(12)
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -326,10 +367,29 @@ Item {
                         Text {
                             text: (window.hoveredEmojiItem && window.hoveredEmojiItem.keywords) ? (window.hoveredEmojiItem.keywords.slice(0, 5).join(", ")) : "Click or Enter to copy"
                             color: window.subtext0
-                            font.family: "SF Pro Display"
+                            font.family: "SF Compact Text"
                             font.pixelSize: window.s(10)
                             elide: Text.ElideRight
                             Layout.fillWidth: true
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: enterLabel.implicitWidth + window.s(10)
+                        Layout.preferredHeight: window.s(20)
+                        radius: window.s(5)
+                        color: Qt.alpha(window.surface0, 0.65)
+                        border.color: Qt.alpha(window.text, 0.10)
+                        border.width: 1
+
+                        Text {
+                            id: enterLabel
+                            anchors.centerIn: parent
+                            text: "↵ Copy"
+                            color: window.subtext0
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(10)
+                            font.weight: Font.Medium
                         }
                     }
                 }
