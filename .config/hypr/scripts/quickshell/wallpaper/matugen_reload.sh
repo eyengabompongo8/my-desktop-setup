@@ -4,7 +4,7 @@
 # 1. Flatten Matugen v4.0 Nested JSON for Quickshell
 # ------------------------------------------------------------------------------
 # Updated to match your config.toml output path
-QS_JSON="~/.config/hypr/scripts/quickshell/qs_colors.json"
+QS_JSON="$HOME/.config/hypr/scripts/quickshell/qs_colors.json"
 
 python3 -c '
 import json
@@ -62,7 +62,57 @@ for file in "${TEXT_FILES[@]}"; do
 done
 
 # ------------------------------------------------------------------------------
-# 3. Reload System Components
+# 3. Sync SDDM Theme Wallpaper & Colors (if writable without sudo)
+# ------------------------------------------------------------------------------
+SDDM_THEME_DIR="/usr/share/sddm/themes/matugen-minimal"
+CURRENT_WP="$HOME/.cache/quickshell/wallpaper_picker/current_wallpaper.png"
+
+if [ -f "$CURRENT_WP" ] && { [ -w "$SDDM_THEME_DIR/wallpaper.jpg" ] || [ -w "$SDDM_THEME_DIR" ]; }; then
+    cp "$CURRENT_WP" "$SDDM_THEME_DIR/wallpaper.jpg" 2>/dev/null || true
+    chmod 644 "$SDDM_THEME_DIR/wallpaper.jpg" 2>/dev/null || true
+fi
+
+if [ -f "$QS_JSON" ] && { [ -w "$SDDM_THEME_DIR/Colors.qml" ] || [ -w "$SDDM_THEME_DIR" ]; }; then
+    python3 -c '
+import json
+import sys
+
+qs_json_path, colors_qml_path = sys.argv[1], sys.argv[2]
+keys = [
+    ("base", "#1e1e2e"),
+    ("crust", "#11111b"),
+    ("mantle", "#181825"),
+    ("text", "#cdd6f4"),
+    ("subtext0", "#a6adc8"),
+    ("surface0", "#313244"),
+    ("surface1", "#45475a"),
+    ("surface2", "#585b70"),
+    ("mauve", "#cba6f7"),
+    ("red", "#f38ba8"),
+    ("peach", "#fab387"),
+    ("blue", "#89b4fa"),
+    ("green", "#a6e3a1"),
+]
+try:
+    with open(qs_json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    lines = ["pragma Singleton", "import QtQuick", "QtObject {"]
+    for key, fallback in keys:
+        val = data.get(key, fallback)
+        if not isinstance(val, str) or not val.startswith("#"):
+            val = fallback
+        lines.append(f"    readonly property color {key}: \"{val}\"")
+    lines.append("}")
+    with open(colors_qml_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+except (OSError, json.JSONDecodeError) as e:
+    print(f"Error syncing SDDM Colors.qml: {e}")
+' "$QS_JSON" "$SDDM_THEME_DIR/Colors.qml"
+    chmod 644 "$SDDM_THEME_DIR/Colors.qml" 2>/dev/null || true
+fi
+
+# ------------------------------------------------------------------------------
+# 4. Reload System Components
 # ------------------------------------------------------------------------------
 
 # Reload Kitty instances

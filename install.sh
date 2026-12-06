@@ -252,6 +252,32 @@ setup_sddm() {
     sudo mkdir -p /usr/share/sddm/themes/matugen-minimal
     sudo cp -r "$REPO_DIR/.config/sddm/themes/matugen-minimal/"* /usr/share/sddm/themes/matugen-minimal/
 
+    # Ensure default Colors.qml exists and allow the user's wallpaper hook to sync
+    # wallpaper.jpg and Colors.qml without sudo (while keeping both world-readable for sddm).
+    if [ ! -f /usr/share/sddm/themes/matugen-minimal/Colors.qml ]; then
+      cat <<'EOF' | sudo tee /usr/share/sddm/themes/matugen-minimal/Colors.qml >/dev/null
+pragma Singleton
+import QtQuick
+QtObject {
+    readonly property color base: "#1e1e2e"
+    readonly property color crust: "#11111b"
+    readonly property color mantle: "#181825"
+    readonly property color text: "#cdd6f4"
+    readonly property color subtext0: "#a6adc8"
+    readonly property color surface0: "#313244"
+    readonly property color surface1: "#45475a"
+    readonly property color surface2: "#585b70"
+    readonly property color mauve: "#cba6f7"
+    readonly property color red: "#f38ba8"
+    readonly property color peach: "#fab387"
+    readonly property color blue: "#89b4fa"
+    readonly property color green: "#a6e3a1"
+}
+EOF
+    fi
+    sudo chown "$USER:$(id -gn)" /usr/share/sddm/themes/matugen-minimal/wallpaper.jpg /usr/share/sddm/themes/matugen-minimal/Colors.qml
+    sudo chmod 644 /usr/share/sddm/themes/matugen-minimal/wallpaper.jpg /usr/share/sddm/themes/matugen-minimal/Colors.qml
+
     sudo mkdir -p /etc/sddm.conf.d
     cat <<EOF | sudo tee /etc/sddm.conf.d/10-wayland-matugen.conf >/dev/null
 [Theme]

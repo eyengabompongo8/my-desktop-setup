@@ -9,19 +9,21 @@ Rectangle {
     height: 1080
     color: Colors.base
 
+    readonly property real sc: Math.max(0.65, Math.min(width / 1920, height / 1080))
+
     // Core States
     property int currentUserIndex: 0
     property int nextUserIndexTarget: 0
     property string currentUserName: userModel.count > 0 ? userModel.data(userModel.index(currentUserIndex, 0), 257) : "User"
-    
+
     property bool inputActive: false
     property bool loginFailed: false
+    property bool loggingIn: false
 
     Component.onCompleted: {
-        // Find the index of the last logged-in user at startup
-        var idx = 0;
+        let idx = 0;
         if (userModel.lastUser !== "") {
-            for (var i = 0; i < userModel.count; ++i) {
+            for (let i = 0; i < userModel.count; ++i) {
                 if (userModel.data(userModel.index(i, 0), 257) === userModel.lastUser) {
                     idx = i;
                     break;
@@ -43,14 +45,33 @@ Rectangle {
         switchUserAnim.restart();
     }
 
+    function submitLogin() {
+        if (passwordField.text.length === 0 || root.loggingIn) return;
+        root.loginFailed = false;
+        root.loggingIn = true;
+        sddm.login(root.currentUserName, passwordField.text, sessionMenu.currentIndex);
+    }
+
     onInputActiveChanged: {
         if (inputActive) {
-            passwordField.forceActiveFocus()
+            passwordField.forceActiveFocus();
+            idleTimer.restart();
         } else {
-            root.forceActiveFocus()
-            passwordField.text = ""
-            loginFailed = false
-            errorMessage.opacity = 0.0
+            idleCapture.forceActiveFocus();
+            passwordField.text = "";
+            root.loginFailed = false;
+            root.loggingIn = false;
+        }
+    }
+
+    // Auto-return to idle clock after 15s when input is empty and session menu is closed
+    Timer {
+        id: idleTimer
+        interval: 15000
+        running: root.inputActive && passwordField.text.length === 0 && !root.loggingIn && !sessionMenu.popup.visible
+        repeat: false
+        onTriggered: {
+            root.inputActive = false;
         }
     }
 
@@ -58,44 +79,44 @@ Rectangle {
     SequentialAnimation {
         id: switchUserAnim
         ParallelAnimation {
-            NumberAnimation { target: innerAuthLayout; property: "opacity"; to: 0.0; duration: 150; easing.type: Easing.InSine }
-            NumberAnimation { target: innerAuthLayout; property: "scale"; to: 0.95; duration: 150; easing.type: Easing.InSine }
+            NumberAnimation { target: innerAuthLayout; property: "opacity"; to: 0.0; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation { target: innerAuthLayout; property: "scale"; to: 0.96; duration: 140; easing.type: Easing.OutCubic }
         }
         ScriptAction {
             script: {
                 root.currentUserIndex = root.nextUserIndexTarget;
                 passwordField.text = "";
                 root.loginFailed = false;
-                errorMessage.opacity = 0.0;
+                root.loggingIn = false;
             }
         }
         ParallelAnimation {
-            NumberAnimation { target: innerAuthLayout; property: "opacity"; to: 1.0; duration: 200; easing.type: Easing.OutOutExpo }
-            NumberAnimation { target: innerAuthLayout; property: "scale"; to: 1.0; duration: 200; easing.type: Easing.OutBack }
+            NumberAnimation { target: innerAuthLayout; property: "opacity"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { target: innerAuthLayout; property: "scale"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
         }
     }
 
-    // Capture global key presses to activate input mode
+    // Capture global key presses while idle to activate input mode
     Item {
+        id: idleCapture
         anchors.fill: parent
         focus: !root.inputActive
         Keys.onPressed: (event) => {
             if (!root.inputActive) {
-                root.inputActive = true
-                event.accepted = true
-            }
-        }
-    }
-
-    // Click anywhere to activate input mode
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        onClicked: {
-            if (!root.inputActive) {
-                root.inputActive = true
-            } else {
-                passwordField.forceActiveFocus()
+                let isPrintable = event.text.length === 1
+                    && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                    && event.key !== Qt.Key_Escape
+                    && event.key !== Qt.Key_Return
+                    && event.key !== Qt.Key_Enter
+                    && event.key !== Qt.Key_Tab
+                    && event.key !== Qt.Key_Backtab
+                    && event.key !== Qt.Key_Backspace;
+                root.inputActive = true;
+                if (isPrintable) {
+                    passwordField.text = event.text;
+                    passwordField.cursorPosition = passwordField.text.length;
+                }
+                event.accepted = true;
             }
         }
     }
@@ -104,38 +125,84 @@ Rectangle {
     Connections {
         target: sddm
         function onLoginFailed() {
-            passwordField.text = ""
-            root.loginFailed = true
-            errorMessage.opacity = 1.0
-            shakeAnim.restart()
-            errorHideTimer.restart()
+            passwordField.text = "";
+            root.loggingIn = false;
+            root.loginFailed = true;
+            shakeAnim.restart();
+            errorResetTimer.restart();
+            passwordField.forceActiveFocus();
+        }
+        function onLoginSucceeded() {
+            root.loggingIn = false;
+            root.loginFailed = false;
         }
     }
 
-    // 1. BACKGROUND & BLUR
+    Timer {
+        id: errorResetTimer
+        interval: 3500
+        onTriggered: {
+            if (passwordField.text.length === 0) {
+                root.loginFailed = false;
+            }
+        }
+    }
+
+    // 1. BACKGROUND & DYNAMIC BLUR (Sharp on idle, blurred on login)
     Item {
         anchors.fill: parent
+        clip: true
+
+        property real bgBlur: root.inputActive ? 1.0 : 0.0
+        Behavior on bgBlur { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
         Image {
             id: bgWallpaper
             anchors.fill: parent
+            anchors.margins: -48 * root.sc
             source: config.background
             fillMode: Image.PreserveAspectCrop
-            visible: false 
+            visible: true
         }
 
         MultiEffect {
             anchors.fill: bgWallpaper
             source: bgWallpaper
-            blurEnabled: true
-            blurMax: 64
-            blur: 1.0
+            autoPaddingEnabled: false
+            blurEnabled: parent.bgBlur > 0.01
+            blurMax: 64 * root.sc
+            blur: parent.bgBlur
+            opacity: parent.bgBlur
+            visible: parent.bgBlur > 0.01
         }
-        
+
         Rectangle {
             anchors.fill: parent
             color: "black"
-            opacity: 0.25 
+            opacity: root.inputActive ? 0.34 : 0.18
+            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        }
+
+        // Subtle semantic failure tint
+        Rectangle {
+            anchors.fill: parent
+            color: Colors.red
+            opacity: root.loginFailed ? 0.06 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        }
+    }
+
+    // Click anywhere on backdrop to activate input mode or refocus password field
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        onClicked: {
+            if (!root.inputActive) {
+                root.inputActive = true;
+            } else {
+                passwordField.forceActiveFocus();
+                idleTimer.restart();
+            }
         }
     }
 
@@ -147,76 +214,107 @@ Rectangle {
         ColumnLayout {
             id: clockModule
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: root.inputActive ? -120 : -40
-            spacing: -10
-            
+            anchors.verticalCenterOffset: root.inputActive ? (-120 * root.sc) : (-40 * root.sc)
+            spacing: -10 * root.sc
+
             opacity: root.inputActive ? 0.0 : 1.0
-            scale: root.inputActive ? 0.9 : 1.0
+            scale: root.inputActive ? 0.96 : 1.0
             visible: opacity > 0.01
 
-            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
-            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutBack } }
+            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
-            Text {
-                id: timeText
-                text: Qt.formatTime(new Date(), "hh:mm")
-                font.family: "SF Pro Display"
-                font.pixelSize: 140
-                font.weight: Font.Bold
-                color: Qt.alpha(Colors.text, 0.8)
+            RowLayout {
                 Layout.alignment: Qt.AlignHCenter
+                spacing: 0
+
+                Text {
+                    id: clockHours
+                    font.family: "SF Pro Display"
+                    font.pixelSize: 140 * root.sc
+                    font.weight: Font.Bold
+                    color: Qt.alpha(Colors.text, 0.80)
+                }
+
+                Text {
+                    text: ":"
+                    font.family: "SF Pro Display"
+                    font.pixelSize: 140 * root.sc
+                    font.weight: Font.Bold
+                    opacity: 0.5
+                    color: Qt.alpha(Colors.text, 0.80)
+                }
+
+                Text {
+                    id: clockMinutes
+                    font.family: "SF Pro Display"
+                    font.pixelSize: 140 * root.sc
+                    font.weight: Font.Bold
+                    color: Qt.alpha(Colors.text, 0.80)
+                }
             }
 
             Text {
                 id: dateText
-                text: Qt.formatDate(new Date(), "dddd, MMMM dd")
-                font.family: "SF Pro Display"
-                font.pixelSize: 22
-                font.weight: Font.Bold
-                color: Qt.alpha(Colors.text, 0.8)
                 Layout.alignment: Qt.AlignHCenter
+                font.family: "SF Pro Text"
+                font.pixelSize: 22 * root.sc
+                font.weight: Font.Bold
+                color: Qt.alpha(Colors.text, 0.80)
             }
 
             Timer {
-                interval: 1000; running: true; repeat: true
+                interval: 1000
+                running: true
+                repeat: true
+                triggeredOnStart: true
                 onTriggered: {
-                    timeText.text = Qt.formatTime(new Date(), "hh:mm")
-                    dateText.text = Qt.formatDate(new Date(), "dddd, MMMM dd")
+                    let d = new Date();
+                    clockHours.text = Qt.formatDateTime(d, "hh");
+                    clockMinutes.text = Qt.formatDateTime(d, "mm");
+                    dateText.text = Qt.formatDateTime(d, "dddd, MMMM dd");
                 }
             }
         }
 
         // --- AUTHENTICATION MODULE (Input State) ---
         RowLayout {
-            id: authModule
+            id: authContainer
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: root.inputActive ? -40 : 40
-            spacing: 24 
-            
+            anchors.verticalCenterOffset: root.inputActive ? (-24 * root.sc) : (16 * root.sc)
+            spacing: 16 * root.sc
+
             opacity: root.inputActive ? 1.0 : 0.0
-            scale: root.inputActive ? 1.0 : 0.9
-            visible: opacity > 0.01
+            scale: root.inputActive ? 1.0 : 0.96
+            visible: opacity > 0.001 || root.inputActive
 
-            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 600; easing.type: Easing.OutExpo } }
-            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutBack } }
+            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-            // Left Arrow
+            // Left User Switcher Arrow
             Rectangle {
-                width: 48; height: 48; radius: 24
+                Layout.preferredWidth: 36 * root.sc
+                Layout.preferredHeight: 36 * root.sc
                 Layout.alignment: Qt.AlignVCenter
-                color: leftArrowMa.containsMouse ? Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.1) : "transparent"
+                radius: 8 * root.sc
                 visible: userModel.count > 1
-                
+                color: leftArrowMa.containsMouse ? Qt.alpha(Colors.base, 0.60) : Qt.alpha(Colors.base, 0.35)
+                border.width: Math.max(1, 1 * root.sc)
+                border.color: leftArrowMa.containsMouse ? Qt.alpha(Colors.mauve, 0.35) : Qt.alpha(Colors.text, 0.10)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
+
                 Text {
                     anchors.centerIn: parent
                     text: ""
-                    font.family: "SF Pro"
-                    font.pixelSize: 24
-                    color: Colors.text
+                    font.family: "SF Pro "
+                    font.pixelSize: 15 * root.sc
+                    color: leftArrowMa.containsMouse ? Colors.text : Colors.subtext0
+                    Behavior on color { ColorAnimation { duration: 150 } }
                 }
-                
+
                 MouseArea {
                     id: leftArrowMa
                     anchors.fill: parent
@@ -225,192 +323,382 @@ Rectangle {
                 }
             }
 
-            // Wrapper to isolate the user swap animation from the arrows
-            Item {
+            // Frosted Auth Card (matching LockAuthView.qml)
+            Rectangle {
+                id: authCard
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: innerAuthLayout.implicitWidth
-                Layout.preferredHeight: innerAuthLayout.implicitHeight
+                Layout.preferredWidth: innerAuthLayout.implicitWidth + (48 * root.sc)
+                Layout.preferredHeight: innerAuthLayout.implicitHeight + (40 * root.sc)
+                radius: 13 * root.sc
+                clip: true
+
+                color: Qt.alpha(Colors.base, 0.42)
+                border.width: Math.max(1, 1 * root.sc)
+                border.color: root.loginFailed
+                    ? Qt.alpha(Colors.red, 0.35)
+                    : (root.loggingIn ? Qt.alpha(Colors.peach, 0.35) : Qt.alpha(Colors.text, 0.10))
+
+                Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                // Absorb clicks inside the card
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        passwordField.forceActiveFocus();
+                        idleTimer.restart();
+                    }
+                }
+
+                // Inset top accent hairline
+                Rectangle {
+                    height: 1
+                    anchors.top: parent.top
+                    anchors.topMargin: 1
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: parent.radius
+                    anchors.rightMargin: parent.radius
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop {
+                            position: 0.5
+                            color: root.loginFailed
+                                ? Qt.alpha(Colors.red, 0.55)
+                                : (root.loggingIn ? Qt.alpha(Colors.peach, 0.55) : Qt.alpha(Colors.mauve, 0.45))
+                        }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
 
                 RowLayout {
                     id: innerAuthLayout
                     anchors.centerIn: parent
-                    spacing: 32
+                    spacing: 24 * root.sc
 
-                    // Avatar
+                    // Avatar (rounded square matching LockAuthView.qml)
                     Item {
-                        Layout.alignment: Qt.AlignVCenter | Qt.AlignTop
-                        width: 150; height: 150
-                    
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.preferredWidth: 108 * root.sc
+                        Layout.preferredHeight: 108 * root.sc
+
+                        Rectangle {
+                            id: avatarMask
+                            anchors.fill: parent
+                            radius: 10 * root.sc
+                            color: "black"
+                            visible: false
+                            layer.enabled: true
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 10 * root.sc
+                            color: Qt.alpha(Colors.crust, 0.55)
+                            visible: avatarImage.status !== Image.Ready
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰄽"
+                                font.family: "SF Pro "
+                                font.pixelSize: 44 * root.sc
+                                color: Colors.subtext0
+                            }
+                        }
+
                         Image {
                             id: avatarImage
                             anchors.fill: parent
                             source: "/usr/share/sddm/faces/" + root.currentUserName + ".face.icon"
                             fillMode: Image.PreserveAspectCrop
                             visible: false
-                            layer.enabled: true
+                            asynchronous: true
                             onStatusChanged: {
-                                if (status == Image.Error) source = ""
+                                if (status === Image.Error) source = "";
                             }
                         }
-                    
-                        Rectangle {
-                            id: avatarMask
-                            anchors.fill: parent
-                            radius: 75
-                            visible: false
-                            layer.enabled: true
-                        }
-                    
+
                         MultiEffect {
-                            anchors.fill: parent
+                            anchors.fill: avatarImage
                             source: avatarImage
                             maskEnabled: true
                             maskSource: avatarMask
-                            maskThresholdMin: 0.5
-                            maskSpreadAtMin: 1.0
+                            visible: avatarImage.status === Image.Ready
                         }
-                    
+
                         Rectangle {
                             anchors.fill: parent
-                            radius: 75
+                            radius: 10 * root.sc
                             color: "transparent"
-                            border.color: root.loginFailed ? Colors.red : Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.5)
-                            border.width: root.loginFailed ? 4 : 3
-                    
-                            Behavior on border.color { ColorAnimation { duration: 300 } }
-                            Behavior on border.width { NumberAnimation { duration: 300; easing.type: Easing.OutExpo } }
+                            border.color: root.loginFailed
+                                ? Qt.alpha(Colors.red, 0.55)
+                                : (root.loggingIn ? Qt.alpha(Colors.peach, 0.55) : Qt.alpha(Colors.text, 0.14))
+                            border.width: Math.max(1, 1 * root.sc)
+                            Behavior on border.color { ColorAnimation { duration: 160 } }
                         }
                     }
-                    
-                    // Details & Input
+
+                    // User Details & Password Input
                     ColumnLayout {
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: 12
+                        spacing: 10 * root.sc
 
-                        Text {
-                            text: root.currentUserName
-                            font.family: "SF Pro Display"
-                            font.pixelSize: 28
-                            font.weight: Font.Bold
-                            color: Colors.text
-                            Layout.alignment: Qt.AlignLeft
-                        }
+                        // Username + Status Badge
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: false
+                            spacing: 10 * root.sc
 
-                        Rectangle {
-                            Layout.preferredWidth: 280
-                            Layout.preferredHeight: 60
-                            radius: 30
-                            clip: true 
-                            
-                            color: root.loginFailed ? Qt.rgba(Colors.red.r, Colors.red.g, Colors.red.b, 0.1) : Qt.rgba(Colors.surface0.r, Colors.surface0.g, Colors.surface0.b, 0.5)
-                            border.width: 2
-                            border.color: {
-                                if (root.loginFailed) return Colors.red;
-                                if (passwordField.focus) return Colors.text;
-                                return Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.08);
+                            Text {
+                                text: root.currentUserName
+                                font.family: "SF Compact Display"
+                                font.pixelSize: 22 * root.sc
+                                font.weight: Font.Bold
+                                color: Colors.text
                             }
 
-                            Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                            Behavior on border.color { ColorAnimation { duration: 250; easing.type: Easing.OutExpo } }
-                            
+                            Rectangle {
+                                Layout.preferredHeight: 22 * root.sc
+                                Layout.preferredWidth: statusRow.implicitWidth + (14 * root.sc)
+                                radius: 6 * root.sc
+                                color: root.loginFailed
+                                    ? Qt.alpha(Colors.red, 0.14)
+                                    : (root.loggingIn ? Qt.alpha(Colors.peach, 0.14) : Qt.alpha(Colors.mauve, 0.12))
+                                border.width: Math.max(1, 1 * root.sc)
+                                border.color: root.loginFailed
+                                    ? Qt.alpha(Colors.red, 0.35)
+                                    : (root.loggingIn ? Qt.alpha(Colors.peach, 0.35) : Qt.alpha(Colors.mauve, 0.25))
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                                Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                                RowLayout {
+                                    id: statusRow
+                                    anchors.centerIn: parent
+                                    spacing: 5 * root.sc
+
+                                    Text {
+                                        text: root.loggingIn ? "󰌿" : "󰌾"
+                                        font.family: "SF Pro "
+                                        font.pixelSize: 11 * root.sc
+                                        color: root.loginFailed
+                                            ? Colors.red
+                                            : (root.loggingIn ? Colors.peach : Colors.mauve)
+                                        Behavior on color { ColorAnimation { duration: 160 } }
+                                    }
+
+                                    Text {
+                                        font.family: "SF Compact Text"
+                                        font.pixelSize: 10 * root.sc
+                                        font.weight: Font.Bold
+                                        font.letterSpacing: 1.0
+                                        color: root.loginFailed
+                                            ? Colors.red
+                                            : (root.loggingIn ? Colors.peach : Colors.mauve)
+                                        text: root.loginFailed
+                                            ? "LOGIN FAILED"
+                                            : (root.loggingIn ? "AUTHENTICATING..." : (passwordField.text.length > 0 ? "ENTER PASSWORD" : "SIGN IN"))
+                                        Behavior on color { ColorAnimation { duration: 160 } }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Recessed Password Well
+                        Rectangle {
+                            id: passwordWell
+                            Layout.alignment: Qt.AlignLeft
+                            Layout.preferredWidth: 268 * root.sc
+                            Layout.preferredHeight: 44 * root.sc
+                            radius: 8 * root.sc
+                            clip: true
+
+                            color: root.loginFailed ? Qt.alpha(Colors.red, 0.12) : Qt.alpha(Colors.crust, 0.38)
+                            border.width: Math.max(1, 1 * root.sc)
+                            border.color: {
+                                if (root.loginFailed) return Qt.alpha(Colors.red, 0.55);
+                                if (root.loggingIn) return Qt.alpha(Colors.peach, 0.50);
+                                if (passwordField.text.length > 0) return Qt.alpha(Colors.mauve, 0.40);
+                                return Qt.alpha(Colors.text, 0.12);
+                            }
+
+                            Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            Behavior on border.color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
                             transform: Translate { id: shakeTranslate; x: 0 }
-                            
-                            // Elegant Shake Animation on Error
+
                             SequentialAnimation {
                                 id: shakeAnim
-                                NumberAnimation { target: shakeTranslate; property: "x"; from: 0; to: -8; duration: 120; easing.type: Easing.InOutSine }
-                                NumberAnimation { target: shakeTranslate; property: "x"; from: -8; to: 8; duration: 120; easing.type: Easing.InOutSine }
-                                NumberAnimation { target: shakeTranslate; property: "x"; from: 8; to: 0; duration: 120; easing.type: Easing.InOutSine }
+                                NumberAnimation { target: shakeTranslate; property: "x"; from: 0; to: -7 * root.sc; duration: 70; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: shakeTranslate; property: "x"; from: -7 * root.sc; to: 7 * root.sc; duration: 70; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: shakeTranslate; property: "x"; from: 7 * root.sc; to: 0; duration: 70; easing.type: Easing.OutCubic }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Enter password..."
+                                font.family: "SF Compact Text"
+                                font.pixelSize: 13 * root.sc
+                                font.weight: Font.Medium
+                                color: Qt.alpha(Colors.subtext0, 0.55)
+                                visible: passwordField.text.length === 0 && !passwordField.inputMethodComposing && !root.loggingIn
                             }
 
                             TextInput {
                                 id: passwordField
                                 anchors.fill: parent
-                                anchors.leftMargin: 20
-                                anchors.rightMargin: 20
+                                anchors.leftMargin: 16 * root.sc
+                                anchors.rightMargin: 16 * root.sc
                                 verticalAlignment: TextInput.AlignVCenter
-                                clip: true 
+                                horizontalAlignment: TextInput.AlignHCenter
+                                clip: true
                                 echoMode: TextInput.Password
-                                font.family: "SF Mono"
-                                font.pixelSize: 24
-                                color: root.loginFailed ? Colors.red : Colors.text
-
-                                Text {
-                                    text: "Password..."
-                                    color: Qt.rgba(Colors.subtext0.r, Colors.subtext0.g, Colors.subtext0.b, 0.5)
-                                    font: passwordField.font
-                                    visible: !passwordField.text && !passwordField.inputMethodComposing
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
+                                passwordCharacter: "•"
+                                font.family: "JetBrainsMono"
+                                font.pixelSize: 20 * root.sc
+                                font.weight: Font.Bold
+                                color: root.loginFailed ? Colors.red : (root.loggingIn ? Colors.peach : Colors.text)
+                                selectionColor: Qt.alpha(Colors.mauve, 0.35)
+                                selectedTextColor: Colors.text
+                                enabled: !root.loggingIn
 
                                 Keys.onEscapePressed: {
-                                    root.inputActive = false
+                                    root.inputActive = false;
                                 }
 
-                                // Tab navigation
                                 Keys.onPressed: (event) => {
                                     if (event.key === Qt.Key_Tab) {
-                                        root.nextUser()
-                                        event.accepted = true
+                                        root.nextUser();
+                                        event.accepted = true;
                                     } else if (event.key === Qt.Key_Backtab) {
-                                        root.prevUser()
-                                        event.accepted = true
+                                        root.prevUser();
+                                        event.accepted = true;
                                     }
                                 }
 
                                 onAccepted: {
-                                    if (text !== "") {
-                                        errorMessage.opacity = 0.0
-                                        sddm.login(root.currentUserName, text, sessionMenu.currentIndex)
-                                    }
+                                    root.submitLogin();
                                 }
-                                
+
                                 onTextChanged: {
-                                    if (root.loginFailed) {
-                                        root.loginFailed = false
-                                        errorMessage.opacity = 0.0
+                                    idleTimer.restart();
+                                    if (root.loginFailed && text.length > 0) {
+                                        root.loginFailed = false;
                                     }
                                 }
                             }
                         }
 
-                        // Error Message Label
-                        Text {
-                            id: errorMessage
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "Login failed. Please try again."
-                            font.family: "SF Mono"
-                            font.pixelSize: 12
-                            font.weight: Font.Bold
-                            color: Colors.red
-                            opacity: 0.0
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                        // Compact Keycap Hints
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: false
+                            spacing: 12 * root.sc
 
-                            Timer {
-                                id: errorHideTimer
-                                interval: 3000
-                                onTriggered: errorMessage.opacity = 0.0
+                            RowLayout {
+                                spacing: 5 * root.sc
+                                Rectangle {
+                                    Layout.preferredWidth: enterKeyText.implicitWidth + (10 * root.sc)
+                                    Layout.preferredHeight: 18 * root.sc
+                                    radius: 5 * root.sc
+                                    color: Qt.alpha(Colors.crust, 0.40)
+                                    border.width: Math.max(1, 1 * root.sc)
+                                    border.color: Qt.alpha(Colors.text, 0.12)
+                                    Text {
+                                        id: enterKeyText
+                                        anchors.centerIn: parent
+                                        text: "Enter"
+                                        font.family: "JetBrainsMono"
+                                        font.pixelSize: 10 * root.sc
+                                        color: Colors.subtext0
+                                    }
+                                }
+                                Text {
+                                    text: "Sign in"
+                                    font.family: "SF Compact Text"
+                                    font.pixelSize: 11 * root.sc
+                                    color: Qt.alpha(Colors.subtext0, 0.70)
+                                }
+                            }
+
+                            RowLayout {
+                                spacing: 5 * root.sc
+                                Rectangle {
+                                    Layout.preferredWidth: escKeyText.implicitWidth + (10 * root.sc)
+                                    Layout.preferredHeight: 18 * root.sc
+                                    radius: 5 * root.sc
+                                    color: Qt.alpha(Colors.crust, 0.40)
+                                    border.width: Math.max(1, 1 * root.sc)
+                                    border.color: Qt.alpha(Colors.text, 0.12)
+                                    Text {
+                                        id: escKeyText
+                                        anchors.centerIn: parent
+                                        text: "Esc"
+                                        font.family: "JetBrainsMono"
+                                        font.pixelSize: 10 * root.sc
+                                        color: Colors.subtext0
+                                    }
+                                }
+                                Text {
+                                    text: "Idle"
+                                    font.family: "SF Compact Text"
+                                    font.pixelSize: 11 * root.sc
+                                    color: Qt.alpha(Colors.subtext0, 0.70)
+                                }
+                            }
+
+                            RowLayout {
+                                spacing: 5 * root.sc
+                                visible: userModel.count > 1
+                                Rectangle {
+                                    Layout.preferredWidth: tabKeyText.implicitWidth + (10 * root.sc)
+                                    Layout.preferredHeight: 18 * root.sc
+                                    radius: 5 * root.sc
+                                    color: Qt.alpha(Colors.crust, 0.40)
+                                    border.width: Math.max(1, 1 * root.sc)
+                                    border.color: Qt.alpha(Colors.text, 0.12)
+                                    Text {
+                                        id: tabKeyText
+                                        anchors.centerIn: parent
+                                        text: "Tab"
+                                        font.family: "JetBrainsMono"
+                                        font.pixelSize: 10 * root.sc
+                                        color: Colors.subtext0
+                                    }
+                                }
+                                Text {
+                                    text: "User"
+                                    font.family: "SF Compact Text"
+                                    font.pixelSize: 11 * root.sc
+                                    color: Qt.alpha(Colors.subtext0, 0.70)
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Right Arrow
+            // Right User Switcher Arrow
             Rectangle {
-                width: 48; height: 48; radius: 24
+                Layout.preferredWidth: 36 * root.sc
+                Layout.preferredHeight: 36 * root.sc
                 Layout.alignment: Qt.AlignVCenter
-                color: rightArrowMa.containsMouse ? Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.1) : "transparent"
+                radius: 8 * root.sc
                 visible: userModel.count > 1
-                
+                color: rightArrowMa.containsMouse ? Qt.alpha(Colors.base, 0.60) : Qt.alpha(Colors.base, 0.35)
+                border.width: Math.max(1, 1 * root.sc)
+                border.color: rightArrowMa.containsMouse ? Qt.alpha(Colors.mauve, 0.35) : Qt.alpha(Colors.text, 0.10)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
+
                 Text {
                     anchors.centerIn: parent
                     text: ""
-                    font.family: "SF Pro"
-                    font.pixelSize: 24
-                    color: Colors.text
+                    font.family: "SF Pro "
+                    font.pixelSize: 15 * root.sc
+                    color: rightArrowMa.containsMouse ? Colors.text : Colors.subtext0
+                    Behavior on color { ColorAnimation { duration: 150 } }
                 }
-                
+
                 MouseArea {
                     id: rightArrowMa
                     anchors.fill: parent
@@ -420,183 +708,267 @@ Rectangle {
             }
         }
     }
-    
-    // 3. BOTTOM CONTROLS (Session & Power)
-    ColumnLayout {
+
+    // 3. BOTTOM CONTROLS (Session Switcher & Power Pill)
+    RowLayout {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 40
-        spacing: 16
+        anchors.bottomMargin: 40 * root.sc
+        spacing: 12 * root.sc
 
-        // Styled Session Switcher 
+        // Session Switcher Pill
         ComboBox {
             id: sessionMenu
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 192
-            Layout.preferredHeight: 48
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: 196 * root.sc
+            Layout.preferredHeight: 38 * root.sc
             model: sessionModel
             textRole: "name"
             currentIndex: sessionModel.lastIndex
-            font.family: "SF Pro Text"
-            font.pixelSize: 14
-            
+            font.family: "SF Compact Text"
+            font.pixelSize: 12 * root.sc
+            font.weight: Font.Bold
+
             background: Rectangle {
-                color: sessionMenu.hovered || sessionMenu.popup.visible ? Qt.rgba(Colors.surface0.r, Colors.surface0.g, Colors.surface0.b, 0.7) : Qt.rgba(Colors.surface0.r, Colors.surface0.g, Colors.surface0.b, 0.5)
-                radius: 24
-                border.width: 1
-                border.color: sessionMenu.hovered || sessionMenu.popup.visible ? Colors.text : Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.1)
-                
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on border.color { ColorAnimation { duration: 200 } }
+                color: (sessionMenu.hovered || sessionMenu.popup.visible)
+                    ? Qt.alpha(Colors.base, 0.88)
+                    : Qt.alpha(Colors.base, 0.80)
+                radius: 8 * root.sc
+                border.width: Math.max(1, 1 * root.sc)
+                border.color: (sessionMenu.hovered || sessionMenu.popup.visible)
+                    ? Qt.alpha(Colors.mauve, 0.32)
+                    : Qt.alpha(Colors.text, 0.10)
+
+                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on border.color { ColorAnimation { duration: 160 } }
             }
 
-            contentItem: Text {
-                leftPadding: 16
-                rightPadding: sessionMenu.indicator.width + 12
-                text: "󰧨  " + sessionMenu.currentText
-                color: sessionMenu.hovered || sessionMenu.popup.visible ? Colors.text : Colors.subtext0
-                font: sessionMenu.font
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-                Behavior on color { ColorAnimation { duration: 200 } }
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12 * root.sc
+                anchors.rightMargin: 28 * root.sc
+                spacing: 7 * root.sc
+
+                Text {
+                    text: "󰧨"
+                    font.family: "SF Pro "
+                    font.pixelSize: 15 * root.sc
+                    color: (sessionMenu.hovered || sessionMenu.popup.visible) ? Colors.mauve : Colors.subtext0
+                    Behavior on color { ColorAnimation { duration: 160 } }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: sessionMenu.currentText
+                    color: Colors.text
+                    font: sessionMenu.font
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
             }
 
             indicator: Text {
-                x: sessionMenu.width - width - 16
-                y: sessionMenu.topPadding + (sessionMenu.availableHeight - height) / 2
+                x: sessionMenu.width - width - (12 * root.sc)
+                y: (sessionMenu.height - height) / 2
                 text: sessionMenu.popup.visible ? "" : ""
-                font.family: "SF Pro"
-                font.pixelSize: 14
-                color: sessionMenu.hovered || sessionMenu.popup.visible ? Colors.text : Colors.subtext0
-                Behavior on color { ColorAnimation { duration: 200 } }
+                font.family: "SF Pro "
+                font.pixelSize: 11 * root.sc
+                color: (sessionMenu.hovered || sessionMenu.popup.visible) ? Colors.text : Colors.subtext0
+                Behavior on color { ColorAnimation { duration: 160 } }
             }
 
             popup: Popup {
-                y: -(sessionMenu.popup.height + 8)
+                y: -(height + (8 * root.sc))
                 width: sessionMenu.width
-                padding: 8
-                
+                padding: 6 * root.sc
+
                 background: Rectangle {
-                    color: Qt.rgba(Colors.base.r, Colors.base.g, Colors.base.b, 0.95)
-                    radius: 16
-                    border.width: 1
-                    border.color: Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.15)
+                    color: Qt.alpha(Colors.base, 0.88)
+                    radius: 12 * root.sc
+                    border.width: Math.max(1, 1 * root.sc)
+                    border.color: Qt.alpha(Colors.text, 0.10)
+                    clip: true
+
+                    // Inset top accent hairline
+                    Rectangle {
+                        height: 1
+                        anchors.top: parent.top
+                        anchors.topMargin: 1
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: parent.radius
+                        anchors.rightMargin: parent.radius
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.5; color: Qt.alpha(Colors.mauve, 0.55) }
+                            GradientStop { position: 1.0; color: "transparent" }
+                        }
+                    }
                 }
 
                 contentItem: ListView {
                     clip: true
-                    implicitHeight: Math.min(contentHeight, 200)
+                    implicitHeight: Math.min(contentHeight, 220 * root.sc)
+                    spacing: 2 * root.sc
                     model: sessionMenu.popup.visible ? sessionMenu.delegateModel : null
-                    ScrollIndicator.vertical: ScrollIndicator { }
+                    ScrollIndicator.vertical: ScrollIndicator {}
                 }
             }
 
             delegate: ItemDelegate {
-                width: sessionMenu.popup.width - 16
-                padding: 12
-                
+                width: sessionMenu.popup.width - (12 * root.sc)
+                height: 34 * root.sc
+                padding: 8 * root.sc
+                highlighted: sessionMenu.highlightedIndex === index
+
                 contentItem: Text {
                     text: model.name
-                    color: hovered ? Colors.base : Colors.text
+                    color: hovered || highlighted ? Colors.mauve : Colors.text
                     font: sessionMenu.font
                     elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
+                    Behavior on color { ColorAnimation { duration: 140 } }
                 }
-                
+
                 background: Rectangle {
-                    radius: 8
-                    color: hovered ? Colors.text : "transparent"
-                    Behavior on color { ColorAnimation { duration: 150 } }
+                    radius: 7 * root.sc
+                    color: hovered || highlighted ? Qt.alpha(Colors.mauve, 0.14) : "transparent"
+                    border.width: Math.max(1, 1 * root.sc)
+                    border.color: hovered || highlighted ? Qt.alpha(Colors.mauve, 0.25) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
                 }
             }
         }
 
-        // Power Buttons Row
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 24
+        // Power Actions Pill
+        Rectangle {
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredHeight: 38 * root.sc
+            Layout.preferredWidth: powerRow.implicitWidth + (8 * root.sc)
+            radius: 8 * root.sc
+            color: Qt.alpha(Colors.base, 0.80)
+            border.width: Math.max(1, 1 * root.sc)
+            border.color: Qt.alpha(Colors.text, 0.10)
 
-            // Suspend
-            Rectangle {
-                width: 48; height: 48; radius: 24
-                color: suspendMa.containsMouse ? Qt.rgba(Colors.mauve.r, Colors.mauve.g, Colors.mauve.b, 0.2) : Qt.rgba(Colors.surface0.r, Colors.surface0.g, Colors.surface0.b, 0.5)
-                border.color: suspendMa.containsMouse ? Colors.mauve : Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.1)
-                
-                scale: suspendMa.pressed ? 0.9 : (suspendMa.containsMouse ? 1.05 : 1.0)
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on border.color { ColorAnimation { duration: 200 } }
+            RowLayout {
+                id: powerRow
+                anchors.centerIn: parent
+                spacing: 4 * root.sc
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰒲"
-                    font.family: "SF Pro"
-                    font.pixelSize: 20
-                    color: suspendMa.containsMouse ? Colors.mauve : Colors.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                // Suspend
+                Rectangle {
+                    Layout.preferredWidth: 30 * root.sc
+                    Layout.preferredHeight: 30 * root.sc
+                    radius: 6 * root.sc
+                    visible: sddm.canSuspend
+                    color: suspendMa.containsMouse ? Qt.alpha(Colors.mauve, 0.14) : "transparent"
+                    border.width: Math.max(1, 1 * root.sc)
+                    border.color: suspendMa.containsMouse ? Qt.alpha(Colors.mauve, 0.28) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰒲"
+                        font.family: "SF Pro "
+                        font.pixelSize: 16 * root.sc
+                        color: suspendMa.containsMouse ? Colors.mauve : Colors.subtext0
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    MouseArea {
+                        id: suspendMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: sddm.suspend()
+                    }
                 }
-                MouseArea {
-                    id: suspendMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: sddm.suspend()
-                }
-            }
 
-            // Reboot
-            Rectangle {
-                width: 48; height: 48; radius: 24
-                color: rebootMa.containsMouse ? Qt.rgba(Colors.blue.r, Colors.blue.g, Colors.blue.b, 0.2) : Qt.rgba(Colors.surface0.r, Colors.surface0.g, Colors.surface0.b, 0.5)
-                border.color: rebootMa.containsMouse ? Colors.blue : Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.1)
-                
-                scale: rebootMa.pressed ? 0.9 : (rebootMa.containsMouse ? 1.05 : 1.0)
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on border.color { ColorAnimation { duration: 200 } }
+                // Hibernate
+                Rectangle {
+                    Layout.preferredWidth: 30 * root.sc
+                    Layout.preferredHeight: 30 * root.sc
+                    radius: 6 * root.sc
+                    visible: sddm.canHibernate
+                    color: hibernateMa.containsMouse ? Qt.alpha(Colors.peach, 0.14) : "transparent"
+                    border.width: Math.max(1, 1 * root.sc)
+                    border.color: hibernateMa.containsMouse ? Qt.alpha(Colors.peach, 0.28) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰜉"
-                    font.family: "SF Pro"
-                    font.pixelSize: 20
-                    color: rebootMa.containsMouse ? Colors.blue : Colors.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: ""
+                        font.family: "SF Pro "
+                        font.pixelSize: 15 * root.sc
+                        color: hibernateMa.containsMouse ? Colors.peach : Colors.subtext0
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    MouseArea {
+                        id: hibernateMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: sddm.hibernate()
+                    }
                 }
-                MouseArea {
-                    id: rebootMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: sddm.reboot()
-                }
-            }
 
-            // Power Off
-            Rectangle {
-                width: 48; height: 48; radius: 24
-                color: powerMa.containsMouse ? Qt.rgba(Colors.red.r, Colors.red.g, Colors.red.b, 0.2) : Qt.rgba(Colors.surface0.r, Colors.surface0.g, Colors.surface0.b, 0.5)
-                border.color: powerMa.containsMouse ? Colors.red : Qt.rgba(Colors.text.r, Colors.text.g, Colors.text.b, 0.1)
-                
-                scale: powerMa.pressed ? 0.9 : (powerMa.containsMouse ? 1.05 : 1.0)
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
-                Behavior on color { ColorAnimation { duration: 200 } }
-                Behavior on border.color { ColorAnimation { duration: 200 } }
+                // Reboot
+                Rectangle {
+                    Layout.preferredWidth: 30 * root.sc
+                    Layout.preferredHeight: 30 * root.sc
+                    radius: 6 * root.sc
+                    visible: sddm.canReboot
+                    color: rebootMa.containsMouse ? Qt.alpha(Colors.blue, 0.14) : "transparent"
+                    border.width: Math.max(1, 1 * root.sc)
+                    border.color: rebootMa.containsMouse ? Qt.alpha(Colors.blue, 0.28) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
 
-                Text {
-                    anchors.centerIn: parent
-                    text: "󰐥"
-                    font.family: "SF Pro"
-                    font.pixelSize: 20
-                    color: powerMa.containsMouse ? Colors.red : Colors.text
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰜉"
+                        font.family: "SF Pro "
+                        font.pixelSize: 16 * root.sc
+                        color: rebootMa.containsMouse ? Colors.blue : Colors.subtext0
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    MouseArea {
+                        id: rebootMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: sddm.reboot()
+                    }
                 }
-                MouseArea {
-                    id: powerMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: sddm.powerOff()
+
+                // Power Off
+                Rectangle {
+                    Layout.preferredWidth: 30 * root.sc
+                    Layout.preferredHeight: 30 * root.sc
+                    radius: 6 * root.sc
+                    visible: sddm.canPowerOff
+                    color: powerMa.containsMouse ? Qt.alpha(Colors.red, 0.14) : "transparent"
+                    border.width: Math.max(1, 1 * root.sc)
+                    border.color: powerMa.containsMouse ? Qt.alpha(Colors.red, 0.28) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰐥"
+                        font.family: "SF Pro "
+                        font.pixelSize: 16 * root.sc
+                        color: powerMa.containsMouse ? Colors.red : Colors.subtext0
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    MouseArea {
+                        id: powerMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: sddm.powerOff()
+                    }
                 }
             }
         }
     }
 }
-
