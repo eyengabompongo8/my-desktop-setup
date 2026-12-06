@@ -27,15 +27,14 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 1
         height: Math.max(0, parent.height - floatingWidget.s(30))
-        color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+        color: Qt.alpha(mocha.text, 0.10)
         visible: floatingWidget.expandProgress > 0.05
     }
 
     component EmptyBlock : Rectangle {
-        radius: floatingWidget.s(12)
-        color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.05)
-        border.width: 1
-        border.color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.08)
+        radius: floatingWidget.s(11)
+        color: Qt.alpha(mocha.crust, 0.32)
+        border.width: 0
         clip: true
     }
 

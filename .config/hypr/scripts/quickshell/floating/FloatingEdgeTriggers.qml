@@ -12,6 +12,9 @@ Item {
     readonly property bool anyEdgeHovered: leftEdge.containsMouse || rightEdge.containsMouse || bottomEdge.containsMouse
     readonly property bool isHoldingTrigger: anyEdgeHovered || (floatingWidget.peekMouse && (floatingWidget.peekMouse.containsMouse || floatingWidget.peekMouse.pressed))
 
+    property string pendingEdge: ""
+    property real pendingPos: 0
+
     function startCharge(edge, pos) {
         peekHideTimer.stop();
         if (floatingWidget.isSidebarVisible || floatingWidget.pendingMode === "sidebar") {
@@ -29,15 +32,28 @@ Item {
             }
             return;
         }
-        floatingWidget.showPeek(edge, pos);
-        if (!chargeAnim.running && floatingWidget.edgeCharge < 1.0) {
-            chargeAnim.from = floatingWidget.edgeCharge;
-            chargeAnim.restart();
-        }
+        pendingEdge = edge;
+        pendingPos = pos;
+        peekDelayTimer.restart();
     }
 
     function cancelOrRetract() {
+        peekDelayTimer.stop();
         peekHideTimer.restart();
+    }
+
+    Timer {
+        id: peekDelayTimer
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (!mainHitArea.anyEdgeHovered || floatingWidget.isSidebarVisible) return;
+            floatingWidget.showPeek(mainHitArea.pendingEdge, mainHitArea.pendingPos);
+            if (!chargeAnim.running && floatingWidget.edgeCharge < 1.0) {
+                chargeAnim.from = floatingWidget.edgeCharge;
+                chargeAnim.restart();
+            }
+        }
     }
 
     NumberAnimation {
@@ -46,8 +62,8 @@ Item {
         property: "edgeCharge"
         from: 0.0
         to: 1.0
-        duration: 580
-        easing.type: Easing.InOutQuad
+        duration: 900
+        easing.type: Easing.OutCubic
         onFinished: {
             if (floatingWidget.edgeCharge >= 0.99 && mainHitArea.isHoldingTrigger && !floatingWidget.isSidebarVisible) {
                 floatingWidget.edgeCharge = 0.0;
@@ -74,7 +90,7 @@ Item {
 
     MouseArea {
         id: leftEdge
-        x: 0; y: 0; width: 4; height: floatingWidget.height
+        x: 0; y: 0; width: 1; height: floatingWidget.height
         hoverEnabled: true
         onEntered: mainHitArea.startCharge("left", mouseY + y)
         onExited: mainHitArea.cancelOrRetract()
@@ -82,7 +98,7 @@ Item {
 
     MouseArea {
         id: rightEdge
-        x: floatingWidget.width - 4; y: 0; width: 4; height: floatingWidget.height
+        x: floatingWidget.width - 1; y: 0; width: 1; height: floatingWidget.height
         hoverEnabled: true
         onEntered: mainHitArea.startCharge("right", mouseY + y)
         onExited: mainHitArea.cancelOrRetract()
@@ -90,7 +106,7 @@ Item {
 
     MouseArea {
         id: bottomEdge
-        x: 0; y: floatingWidget.height - 4; width: floatingWidget.width; height: 4
+        x: 0; y: floatingWidget.height - 1; width: floatingWidget.width; height: 1
         hoverEnabled: true
         onEntered: mainHitArea.startCharge("bottom", mouseX + x)
         onExited: mainHitArea.cancelOrRetract()

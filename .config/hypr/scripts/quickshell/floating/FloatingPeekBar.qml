@@ -18,27 +18,19 @@ Item {
     property real animPeekWidth: targetPeekWidth
     Behavior on animPeekWidth {
         enabled: !floatingWidget.disableAnim
-        SpringAnimation {
-            spring: 3.8
-            damping: 0.32
-            epsilon: 0.25
-        }
+        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
     }
 
     property real targetPeekHeight: (floatingWidget.isPeekVisible && !floatingWidget.isSidebarVisible) ? height : 0
     property real animPeekHeight: targetPeekHeight
     Behavior on animPeekHeight {
         enabled: !floatingWidget.disableAnim
-        SpringAnimation {
-            spring: 3.4
-            damping: 0.30
-            epsilon: 0.25
-        }
+        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
     }
 
     transformOrigin: Item.Center
     rotation: floatingWidget.targetRotation
-    Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 220; easing.type: Easing.OutExpo } }
+    Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
     property real visualDragOffset: {
         if (!peekMouse.pressed) return 0;
@@ -59,8 +51,8 @@ Item {
     }
 
     // Snap directly to cursor when hidden; only glide smoothly while already visible on the same edge
-    Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isPeekVisible && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
-    Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isPeekVisible && !peekMouse.pressed; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+    Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isPeekVisible && !peekMouse.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isPeekVisible && !peekMouse.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
     Item {
         id: peekVisual
@@ -82,10 +74,12 @@ Item {
             pillHeight: parent.height
             earRadius: floatingWidget.s(10)
             cornerRadius: floatingWidget.s(8)
-            fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.78)
-            strokeColor: Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.18 + 0.45 * floatingWidget.edgeCharge)
-            strokeWidth: floatingWidget.s(1.2)
-            Behavior on fillColor { ColorAnimation { duration: 180 } }
+            fillColor: Qt.alpha(mocha.base, 0.84)
+            strokeColor: floatingWidget.edgeCharge > 0.05
+                ? Qt.alpha(mocha.mauve, 0.25 + 0.40 * floatingWidget.edgeCharge)
+                : Qt.alpha(mocha.text, 0.12)
+            strokeWidth: 1
+            Behavior on fillColor { ColorAnimation { duration: 160 } }
         }
 
         // Visual Dwell Charge Indicator (fills symmetrically from center as you hold the edge)
@@ -93,7 +87,7 @@ Item {
             anchors.fill: parent
             clip: true
 
-            // Subtle track
+            // Recessed track
             Rectangle {
                 id: chargeTrack
                 anchors.centerIn: parent
@@ -101,17 +95,7 @@ Item {
                 width: floatingWidget.s(3.5)
                 height: floatingWidget.s(54)
                 radius: width / 2
-                color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.16)
-
-                // Soft glowing aura around the fill as it charges
-                Rectangle {
-                    anchors.centerIn: chargeFill
-                    width: chargeFill.width + floatingWidget.s(4)
-                    height: chargeFill.height + floatingWidget.s(4)
-                    radius: width / 2
-                    color: Qt.rgba(mocha.mauve.r, mocha.mauve.g, mocha.mauve.b, 0.25 * floatingWidget.edgeCharge)
-                    visible: floatingWidget.edgeCharge > 0.05
-                }
+                color: Qt.alpha(mocha.crust, 0.55)
 
                 // Active mauve charge bar
                 Rectangle {

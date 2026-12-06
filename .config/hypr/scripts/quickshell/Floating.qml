@@ -254,11 +254,11 @@ Variants {
                 }
             }
             
-            property real h_in: s(34)
-            property real h_ac: s(34)
+            property real h_in: s(32)
+            property real h_ac: s(32)
             property real itemSpacing: s(8)
 
-            property real buttonSize: s(26)
+            property real buttonSize: s(28)
             property real controlAreaHeight: buttonSize * 2 + s(8)
 
             property real barOffsetY: activeEdge === "left" ? (controlAreaHeight + s(14)) : 0
@@ -281,59 +281,35 @@ Variants {
 
             Behavior on expandedWidth {
                 enabled: !floatingWidget.disableAnim
-                SpringAnimation {
-                    spring: 3.4
-                    damping: 0.30
-                    epsilon: 0.25
-                }
+                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
             }
             Behavior on expandedExtraLength {
                 enabled: !floatingWidget.disableAnim
-                SpringAnimation {
-                    spring: 3.6
-                    damping: 0.32
-                    epsilon: 0.25
-                }
+                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
             }
 
             property real expandProgress: isExpanded ? 1.0 : 0.0
             Behavior on expandProgress { 
                 enabled: !floatingWidget.disableAnim
-                SpringAnimation {
-                    spring: 3.6
-                    damping: 0.32
-                    epsilon: 0.005
-                }
+                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
             }
 
             property real animSidebarW: isSidebarVisible ? sidebarW : 0
             Behavior on animSidebarW {
                 enabled: !floatingWidget.disableAnim
-                SpringAnimation {
-                    spring: 3.6
-                    damping: 0.32
-                    epsilon: 0.25
-                }
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
 
             property real animSidebarH: isSidebarVisible ? baseSidebarH : 0
             Behavior on animSidebarH {
                 enabled: !floatingWidget.disableAnim
-                SpringAnimation {
-                    spring: 3.4
-                    damping: 0.30
-                    epsilon: 0.25
-                }
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
 
             property real visibleProgress: isSidebarVisible ? 1.0 : 0.0
             Behavior on visibleProgress { 
                 enabled: !floatingWidget.disableAnim
-                SpringAnimation {
-                    spring: 3.6
-                    damping: 0.32
-                    epsilon: 0.005
-                }
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
 
             property real currentExtraWidth: Math.max(0, (expandedWidth + expandedPadding) * expandProgress)
@@ -359,9 +335,9 @@ Variants {
             )
 
             mask: Region {
-                Region { x: 0; y: 0; width: 4; height: floatingWidget.height }
-                Region { x: floatingWidget.width - 4; y: 0; width: 4; height: floatingWidget.height }
-                Region { x: 0; y: floatingWidget.height - 4; width: floatingWidget.width; height: 4 }
+                Region { x: 0; y: 0; width: 1; height: floatingWidget.height }
+                Region { x: floatingWidget.width - 1; y: 0; width: 1; height: floatingWidget.height }
+                Region { x: 0; y: floatingWidget.height - 1; width: floatingWidget.width; height: 1 }
 
                 Region {
                     x: floatingWidget.isPeekVisible ? floatingWidget.peekMaskAABB.x : 0
@@ -455,7 +431,7 @@ Variants {
                 return floatingWidget.controlAreaHeight + controlSpacing + tabsH + tabsSpacing + margins;
             }
 
-            property real sidebarW: s(48)
+            property real sidebarW: s(50)
             
             property real sidebarTargetX: {
                 if (activeEdge === "left") return 0;
@@ -600,13 +576,13 @@ Variants {
 
                 transformOrigin: Item.Center
                 rotation: floatingWidget.targetRotation
-                Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
+                Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 x: floatingWidget.sidebarTargetX
                 y: floatingWidget.sidebarTargetY
 
-                Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
-                Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; SpringAnimation { spring: 3.6; damping: 0.34; epsilon: 0.25 } }
+                Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 Item {
                     id: morphOrigin
@@ -642,13 +618,13 @@ Variants {
                         overshootExtension: floatingWidget.s(40)
                         pillWidth: parent.width
                         pillHeight: parent.height
-                        earRadius: floatingWidget.s(14)
-                        cornerRadius: floatingWidget.s(16)
-                        fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.78)
-                        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.14)
-                        strokeWidth: floatingWidget.s(1.2)
-                        Behavior on fillColor { ColorAnimation { duration: 200 } }
-                        Behavior on strokeColor { ColorAnimation { duration: 200 } }
+                        earRadius: floatingWidget.s(11)
+                        cornerRadius: floatingWidget.s(12)
+                        fillColor: Qt.alpha(mocha.base, 0.82)
+                        strokeColor: Qt.alpha(mocha.text, floatingWidget.isExpanded ? 0.14 : 0.10)
+                        strokeWidth: 1
+                        Behavior on fillColor { ColorAnimation { duration: 160 } }
+                        Behavior on strokeColor { ColorAnimation { duration: 160 } }
                     }
 
                     MouseArea {
