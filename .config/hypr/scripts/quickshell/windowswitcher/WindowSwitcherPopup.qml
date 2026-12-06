@@ -49,15 +49,15 @@ Item {
     }
 
     // Dynamic sizing based on number of cards (horizontal row)
-    readonly property int cardWidth: root.s(140)
-    readonly property int cardHeight: root.s(130)
-    readonly property int cardGap: root.s(12)
-    readonly property int containerPadding: root.s(16)
+    readonly property int cardWidth: root.s(96)
+    readonly property int cardHeight: root.s(88)
+    readonly property int cardGap: root.s(8)
+    readonly property int containerPadding: root.s(10)
 
     readonly property int windowCount: windowsModel.count
     readonly property real targetMasterWidth: windowCount > 0
         ? (windowCount * cardWidth) + ((windowCount - 1) * cardGap) + (containerPadding * 2)
-        : root.s(280)
+        : root.s(200)
     readonly property real targetMasterHeight: cardHeight + (containerPadding * 2)
 
     // Icon resolution
@@ -401,7 +401,7 @@ Item {
     Rectangle {
         id: panelBackground
         anchors.fill: parent
-        radius: root.s(16)
+        radius: root.s(12)
         color: Qt.rgba(root.base.r, root.base.g, root.base.b, 0.85)
         border.color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.65)
         border.width: 1
@@ -414,13 +414,13 @@ Item {
 
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: root.s(6)
+                spacing: root.s(4)
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: root.isSpecialActive ? "Special Workspace Empty" : "Workspace Empty"
                     font.family: "SF Pro Text"
-                    font.pixelSize: root.s(13)
+                    font.pixelSize: root.s(11)
                     font.weight: Font.SemiBold
                     color: root.subtext0
                 }
@@ -448,7 +448,7 @@ Item {
                 Rectangle {
                     id: cardItem
                     anchors.fill: parent
-                    radius: root.s(14)
+                    radius: root.s(10)
                     color: isSelected ? root.cardSelectedBg : (cardHover.containsMouse ? Qt.rgba(0.18, 0.19, 0.23, 0.8) : root.cardBg)
                     border.color: isSelected ? root.cardBorderSelected : (cardHover.containsMouse ? Qt.rgba(0.4, 0.4, 0.5, 0.5) : root.cardBorderNormal)
                     border.width: isSelected ? 2 : 1
@@ -458,21 +458,21 @@ Item {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: root.s(10)
-                        spacing: root.s(6)
+                        anchors.margins: root.s(7)
+                        spacing: root.s(3)
 
                         // App Icon
                         Item {
                             Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: root.s(48)
-                            Layout.preferredHeight: root.s(48)
+                            Layout.preferredWidth: root.s(34)
+                            Layout.preferredHeight: root.s(34)
 
                             Image {
                                 anchors.centerIn: parent
-                                width: root.s(44)
-                                height: root.s(44)
+                                width: root.s(32)
+                                height: root.s(32)
                                 source: model.icon.startsWith("/") ? "file://" + model.icon : "image://icon/" + model.icon
-                                sourceSize: Qt.size(88, 88)
+                                sourceSize: Qt.size(64, 64)
                                 fillMode: Image.PreserveAspectFit
                                 asynchronous: true
                                 smooth: true
@@ -486,7 +486,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             text: model.className
                             font.family: "SF Pro Text"
-                            font.pixelSize: root.s(12)
+                            font.pixelSize: root.s(11)
                             font.weight: isSelected ? Font.Bold : Font.DemiBold
                             color: isSelected ? root.text : root.subtext0
                             elide: Text.ElideRight
@@ -499,7 +499,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             text: model.title
                             font.family: "SF Pro Text"
-                            font.pixelSize: root.s(10)
+                            font.pixelSize: root.s(9)
                             color: isSelected ? root.subtext1 : Qt.rgba(root.subtext0.r, root.subtext0.g, root.subtext0.b, 0.65)
                             elide: Text.ElideRight
                         }
@@ -510,17 +510,17 @@ Item {
                         visible: model.isFloating
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        anchors.margins: root.s(6)
-                        width: root.s(16)
-                        height: root.s(16)
-                        radius: root.s(8)
+                        anchors.margins: root.s(4)
+                        width: root.s(14)
+                        height: root.s(14)
+                        radius: root.s(7)
                         color: Qt.rgba(root.surface1.r, root.surface1.g, root.surface1.b, 0.8)
 
                         Text {
                             anchors.centerIn: parent
                             text: "F"
                             font.family: "SF Pro Text"
-                            font.pixelSize: root.s(9)
+                            font.pixelSize: root.s(8)
                             font.weight: Font.Bold
                             color: root.text
                         }

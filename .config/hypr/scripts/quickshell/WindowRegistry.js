@@ -51,7 +51,7 @@ function getLayout(name, mx, my, mw, mh, userScale) {
         "monitors":  { w: s(900, scale), h: s(490, scale), rx: Math.floor((mw/2)-(s(900, scale)/2)), ry: Math.floor((mh/2)-(s(490, scale)/2)), comp: "monitors/MonitorPopup.qml" },
         "calendar":  { w: s(940, scale), h: s(440, scale), rx: Math.floor((mw/2)-(s(940, scale)/2)), ry: s(60, scale), comp: "calendar/CalendarPopup.qml" },
         "overview":  { w: s(980, scale), h: s(380, scale), rx: Math.floor((mw/2)-(s(980, scale)/2)), ry: Math.floor((mh/2)-(s(380, scale)/2)), comp: "overview/OverviewPopup.qml" },
-        "windowswitcher": { w: s(720, scale), h: s(220, scale), rx: Math.floor((mw/2)-(s(720, scale)/2)), ry: Math.floor((mh/2)-(s(220, scale)/2)), comp: "windowswitcher/WindowSwitcherPopup.qml" },
+        "windowswitcher": { w: s(480, scale), h: s(108, scale), rx: Math.floor((mw/2)-(s(480, scale)/2)), ry: Math.floor((mh/2)-(s(108, scale)/2)), comp: "windowswitcher/WindowSwitcherPopup.qml" },
         "windowpicker": { w: s(640, scale), h: s(520, scale), rx: Math.floor((mw/2)-(s(640, scale)/2)), ry: Math.floor((mh/2)-(s(520, scale)/2)), comp: "windowpicker/WindowPicker.qml" },
 
         "wallpaper": { w: mw, h: s(650, scale), rx: 0, ry: Math.floor((mh/2)-(s(650, scale)/2)), comp: "wallpaper/WallpaperPicker.qml" },
