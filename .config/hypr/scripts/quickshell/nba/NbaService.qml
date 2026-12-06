@@ -21,6 +21,17 @@ Item {
     property var news: []
     property var tickerItems: []
 
+    // Calendar date browsing state ("" means default Today live feed)
+    property string selectedDate: ""
+    property var dateGames: []
+    property bool dateLoading: false
+    property bool dateFromCache: false
+
+    // Full game boxscore state
+    property string boxscoreEventId: ""
+    property var boxscoreData: null
+    property bool boxscoreLoading: false
+
     readonly property string fetcherPath: paths.home + "/.config/hypr/scripts/quickshell/nba/nba_fetcher.py"
     readonly property string cachePath: paths.cacheDir + "/nba/nba_data.json"
 
@@ -52,6 +63,50 @@ Item {
         if (fetchProc.running) return;
         service.loading = true;
         fetchProc.running = true;
+    }
+
+    function fetchDate(yyyymmdd, force) {
+        if (!yyyymmdd || yyyymmdd === "") {
+            resetToToday();
+            return;
+        }
+        service.selectedDate = yyyymmdd;
+        service.dateLoading = true;
+        service.dateFromCache = false;
+        let cmd = ["python3", service.fetcherPath, "--date", yyyymmdd];
+        if (force) cmd.push("--force");
+        dateProc.running = false;
+        dateProc.command = cmd;
+        dateProc.running = true;
+    }
+
+    function resetToToday() {
+        dateProc.running = false;
+        service.selectedDate = "";
+        service.dateGames = [];
+        service.dateLoading = false;
+        service.dateFromCache = false;
+    }
+
+    function fetchBoxscore(eventId, force) {
+        if (!eventId || eventId === "") return;
+        service.boxscoreEventId = eventId;
+        service.boxscoreLoading = true;
+        if (!service.boxscoreData || service.boxscoreData.event_id !== eventId) {
+            service.boxscoreData = null;
+        }
+        let cmd = ["python3", service.fetcherPath, "--boxscore", eventId];
+        if (force) cmd.push("--force");
+        boxProc.running = false;
+        boxProc.command = cmd;
+        boxProc.running = true;
+    }
+
+    function clearBoxscore() {
+        boxProc.running = false;
+        service.boxscoreEventId = "";
+        service.boxscoreData = null;
+        service.boxscoreLoading = false;
     }
 
     onActiveChanged: {
@@ -98,6 +153,53 @@ Item {
         }
         onExited: function() {
             service.loading = false;
+        }
+    }
+
+    Process {
+        id: dateProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                service.dateLoading = false;
+                let txt = (this.text || "").trim();
+                if (txt.length === 0) return;
+                try {
+                    let data = JSON.parse(txt);
+                    if (data && data.date === service.selectedDate) {
+                        service.dateGames = Array.isArray(data.games) ? data.games : [];
+                        service.dateFromCache = Boolean(data.cached);
+                    }
+                } catch (e) {
+                    console.log("NbaService date JSON parse error:", e);
+                }
+            }
+        }
+        onExited: function() {
+            service.dateLoading = false;
+        }
+    }
+
+    Process {
+        id: boxProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                service.boxscoreLoading = false;
+                let txt = (this.text || "").trim();
+                if (txt.length === 0) return;
+                try {
+                    let data = JSON.parse(txt);
+                    if (data && data.event_id === service.boxscoreEventId) {
+                        service.boxscoreData = data;
+                    }
+                } catch (e) {
+                    console.log("NbaService boxscore JSON parse error:", e);
+                }
+            }
+        }
+        onExited: function() {
+            service.boxscoreLoading = false;
         }
     }
 }

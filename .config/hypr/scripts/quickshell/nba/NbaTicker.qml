@@ -561,13 +561,15 @@ Item {
         id: tickerMouse
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
                 NbaService.refreshNow();
-            } else {
+            } else if (mouse.button === Qt.MiddleButton) {
                 root.manuallyPaused = !root.manuallyPaused;
+            } else {
+                Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle nba"]);
             }
         }
         onWheel: wheel => {
