@@ -194,6 +194,7 @@ Item {
     
     onAnimCapacityChanged: batCanvas.requestPaint()
     onBatColorStartChanged: batCanvas.requestPaint()
+    onBaseChanged: batCanvas.requestPaint()
 
     // --- INIT DND STATE FROM CACHE ---
     Process {
@@ -1364,7 +1365,7 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: window.s(55)
-                                spacing: window.s(10)
+                                spacing: window.s(8)
                                 
                                 opacity: introActions
                                 transform: Translate { y: window.s(30) * (1.0 - introActions) }
@@ -1372,7 +1373,7 @@ Item {
                                 // SUNSET PANEL
                                 Rectangle {
                                     id: sunsetBtn
-                                    Layout.preferredWidth: window.s(60)
+                                    Layout.preferredWidth: window.s(52)
                                     Layout.fillHeight: true
                                     radius: window.s(12)
                                     color: window.sunsetActive ? window.blue : (sunsetMa.containsMouse ? window.surface1 : window.surface0)
@@ -1399,6 +1400,53 @@ Item {
                                         }
                                     }
                                 }
+
+                                // THEME CYCLE BUTTON (Wallpaper -> Dark -> Light)
+                                Rectangle {
+                                    id: themeBtn
+                                    Layout.preferredWidth: window.s(52)
+                                    Layout.fillHeight: true
+                                    radius: window.s(12)
+
+                                    readonly property bool isStaticTheme: _theme.themeMode !== "wallpaper"
+                                    readonly property color accentColor: _theme.themeMode === "light" ? window.peach : window.mauve
+
+                                    color: isStaticTheme ? accentColor : (themeMa.containsMouse ? window.surface1 : window.surface0)
+                                    border.color: isStaticTheme ? accentColor : (themeMa.containsMouse ? window.mauve : window.surface2)
+                                    border.width: themeMa.containsMouse || isStaticTheme ? 2 : 1
+                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                    Behavior on border.color { ColorAnimation { duration: 200 } }
+
+                                    Column {
+                                        anchors.centerIn: parent
+                                        spacing: window.s(1)
+
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            font.family: "SF Pro "
+                                            font.pixelSize: window.s(18)
+                                            color: themeBtn.isStaticTheme ? window.crust : window.text
+                                            text: _theme.themeMode === "dark" ? "󰖔" : (_theme.themeMode === "light" ? "󰖙" : "󰏘")
+                                            Behavior on color { ColorAnimation { duration: 200 } }
+                                        }
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            font.family: "SF Pro Text"
+                                            font.weight: Font.Bold
+                                            font.pixelSize: window.s(7)
+                                            color: themeBtn.isStaticTheme ? window.crust : window.subtext0
+                                            text: _theme.themeMode === "dark" ? "DARK" : (_theme.themeMode === "light" ? "LIGHT" : "WALL")
+                                            Behavior on color { ColorAnimation { duration: 200 } }
+                                        }
+                                    }
+                                    MouseArea {
+                                        id: themeMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: _theme.cycleThemeMode()
+                                    }
+                                }
                                 
                                 // CAFFEINE PANEL
                                 Rectangle {
@@ -1411,12 +1459,13 @@ Item {
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.margins: window.s(8)
-                                        spacing: window.s(8)
+                                        anchors.margins: window.s(6)
+                                        spacing: window.s(6)
 
                                         // Lid Toggle
                                         Rectangle {
-                                            Layout.preferredWidth: window.s(60)
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: window.s(36)
                                             Layout.fillHeight: true
                                             radius: window.s(8)
                                             color: window.caffeineLid ? window.mauve : (lidMa.containsMouse ? window.surface1 : "transparent")
@@ -1426,7 +1475,8 @@ Item {
                                         
                                         // Monitor Toggle
                                         Rectangle {
-                                            Layout.preferredWidth: window.s(60)
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: window.s(36)
                                             Layout.fillHeight: true
                                             radius: window.s(8)
                                             color: window.caffeineMonitor ? window.mauve : (monMa.containsMouse ? window.surface1 : "transparent")
@@ -1436,7 +1486,8 @@ Item {
 
                                         // Idle Toggle (fixed size, icon only)
                                         Rectangle {
-                                            Layout.preferredWidth: window.s(60)
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: window.s(36)
                                             Layout.fillHeight: true
                                             radius: window.s(8)
                                             color: window.caffeineIdle !== "off" ? window.mauve : (idleMa.containsMouse ? window.surface1 : "transparent")

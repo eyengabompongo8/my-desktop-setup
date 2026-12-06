@@ -225,6 +225,9 @@ Item {
     property color bc4: borderColors[3] || root.mauve
 
     property color dynamicTextColor: {
+        if (_theme.themeMode !== "wallpaper") {
+            return root.text;
+        }
         if (root.musicData && root.musicData.textColor) {
             var c = String(root.musicData.textColor).trim();
             // Securely extract exactly #RRGGBB, ignoring any alpha leak from the shell

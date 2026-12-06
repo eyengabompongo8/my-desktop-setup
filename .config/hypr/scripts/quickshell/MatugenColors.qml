@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 
 Item {
@@ -31,18 +30,69 @@ Item {
     property color maroon: "#eba0ac"
     property color teal: "#94e2d5"
 
+    property string themeMode: "wallpaper"
     property string rawJson: ""
+
+    function setThemeMode(mode) {
+        let valid = (mode === "dark" || mode === "light") ? mode : "wallpaper";
+        root.themeMode = valid;
+        themeWriter.command = [
+            "bash", "-c",
+            "mkdir -p \"$HOME/.local/state/quickshell\" && printf '%s\\n' \"$1\" > \"$HOME/.local/state/quickshell/theme_mode.tmp\" && mv \"$HOME/.local/state/quickshell/theme_mode.tmp\" \"$HOME/.local/state/quickshell/theme_mode\"",
+            "_", valid
+        ];
+        themeWriter.running = true;
+    }
+
+    function cycleThemeMode() {
+        let next = "wallpaper";
+        if (root.themeMode === "wallpaper") next = "dark";
+        else if (root.themeMode === "dark") next = "light";
+        setThemeMode(next);
+    }
+
+    Process {
+        id: themeWriter
+        running: false
+        onExited: {
+            themeReader.running = false;
+            themeReader.running = true;
+        }
+    }
 
     Process {
         id: themeReader
-	command: ["cat", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/qs_colors.json"]
-	stdout: StdioCollector {
+        command: [
+            "bash", "-c",
+            "mode=$(cat \"$HOME/.local/state/quickshell/theme_mode\" 2>/dev/null | tr -d '[:space:]'); " +
+            "case \"$mode\" in " +
+            "dark) file=\"$HOME/.config/hypr/scripts/quickshell/themes/dark.json\" ;; " +
+            "light) file=\"$HOME/.config/hypr/scripts/quickshell/themes/light.json\" ;; " +
+            "*) mode='wallpaper'; file=\"$HOME/.config/hypr/scripts/quickshell/qs_colors.json\" ;; " +
+            "esac; " +
+            "printf '%s\\n' \"$mode\"; " +
+            "cat \"$file\" 2>/dev/null"
+        ]
+        stdout: StdioCollector {
             onStreamFinished: {
-                let txt = this.text.trim();
-                if (txt !== "" && txt !== root.rawJson) {
-                    root.rawJson = txt;
+                let raw = this.text;
+                if (!raw || raw.trim() === "") return;
+                let nlIdx = raw.indexOf("\n");
+                if (nlIdx === -1) return;
+
+                let mode = raw.substring(0, nlIdx).trim();
+                let txt = raw.substring(nlIdx + 1).trim();
+
+                if (mode !== "" && mode !== root.themeMode) {
+                    root.themeMode = mode;
+                }
+
+                let cacheKey = mode + "\n" + txt;
+                if (txt !== "" && cacheKey !== root.rawJson) {
+                    root.rawJson = cacheKey;
                     try {
                         let c = JSON.parse(txt);
+                        root.glassAlpha = (c.glassAlpha !== undefined) ? c.glassAlpha : 0.70;
                         if (c.base) root.base = Qt.alpha(c.base, root.glassAlpha);
                         if (c.mantle) root.mantle = c.mantle;
                         if (c.crust) root.crust = c.crust;
