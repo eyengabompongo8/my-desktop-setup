@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 import QtCore
 import Quickshell
 import Quickshell.Io
@@ -520,30 +521,49 @@ Item {
                     property bool triggered: false
                     property real flashOpacity: 0.0
 
-                    // Linear hold fill bar
+                    // Rounded inner mask for fill & flash overlays
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: parent.width * logoutBtn.fillLevel
-                        color: window.red
-
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: window.s(2)
-                            color: Qt.lighter(window.red, 1.3)
-                            visible: logoutBtn.fillLevel > 0.01 && logoutBtn.fillLevel < 0.99
-                        }
+                        id: logoutFillMask
+                        anchors.fill: logoutFillLayer
+                        radius: Math.max(0, logoutBtn.radius - logoutBtn.border.width)
+                        visible: false
+                        layer.enabled: true
                     }
 
-                    // Flash overlay
-                    Rectangle {
+                    Item {
+                        id: logoutFillLayer
                         anchors.fill: parent
-                        color: "#ffffff"
-                        opacity: logoutBtn.flashOpacity
-                        PropertyAnimation on opacity { id: logoutFlashAnim; to: 0; duration: 350; easing.type: Easing.OutCubic }
+                        anchors.margins: logoutBtn.border.width
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            maskEnabled: true
+                            maskSource: logoutFillMask
+                        }
+
+                        // Linear hold fill bar
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: parent.width * logoutBtn.fillLevel
+                            color: window.red
+
+                            Rectangle {
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                width: window.s(2)
+                                color: Qt.lighter(window.red, 1.3)
+                                visible: logoutBtn.fillLevel > 0.01 && logoutBtn.fillLevel < 0.99
+                            }
+                        }
+
+                        // Flash overlay
+                        Rectangle {
+                            anchors.fill: parent
+                            color: "#ffffff"
+                            opacity: logoutBtn.flashOpacity
+                        }
                     }
 
                     // Base layer
@@ -578,15 +598,15 @@ Item {
 
                     // Inverted contrast layer clipped to fill progress
                     Item {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: logoutBtn.width * logoutBtn.fillLevel
+                        anchors.left: logoutFillLayer.left
+                        anchors.top: logoutFillLayer.top
+                        anchors.bottom: logoutFillLayer.bottom
+                        width: logoutFillLayer.width * logoutBtn.fillLevel
                         clip: true
 
                         Row {
-                            x: logoutRow.x
-                            y: logoutRow.y
+                            x: logoutRow.x - logoutFillLayer.x
+                            y: logoutRow.y - logoutFillLayer.y
                             spacing: logoutRow.spacing
 
                             Text {
@@ -627,6 +647,21 @@ Item {
                                 logoutDrainAnim.start();
                             }
                         }
+                        onCanceled: {
+                            if (!logoutBtn.triggered && logoutBtn.fillLevel < 1.0) {
+                                logoutFillAnim.stop();
+                                logoutDrainAnim.start();
+                            }
+                        }
+                    }
+
+                    NumberAnimation {
+                        id: logoutFlashAnim
+                        target: logoutBtn
+                        property: "flashOpacity"
+                        to: 0
+                        duration: 350
+                        easing.type: Easing.OutCubic
                     }
 
                     NumberAnimation {
@@ -1788,36 +1823,55 @@ Item {
                         property bool triggered: false
                         property real flashOpacity: 0.0
 
-                        // Crisp bottom-to-top progress fill
+                        // Rounded inner mask for fill & flash overlays
                         Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: parent.height * actionCapsule.fillLevel
-
-                            gradient: Gradient {
-                                orientation: Gradient.Vertical
-                                GradientStop { position: 0.0; color: actionCapsule.c2 }
-                                GradientStop { position: 1.0; color: actionCapsule.c1 }
-                            }
-
-                            // Bright leading edge hairline
-                            Rectangle {
-                                anchors.top: parent.top
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                height: window.s(2)
-                                color: Qt.lighter(actionCapsule.c2, 1.25)
-                                visible: actionCapsule.fillLevel > 0.01 && actionCapsule.fillLevel < 0.99
-                            }
+                            id: actionFillMask
+                            anchors.fill: actionFillLayer
+                            radius: Math.max(0, actionCapsule.radius - actionCapsule.border.width)
+                            visible: false
+                            layer.enabled: true
                         }
 
-                        // Completion flash
-                        Rectangle {
+                        Item {
+                            id: actionFillLayer
                             anchors.fill: parent
-                            color: "#ffffff"
-                            opacity: actionCapsule.flashOpacity
-                            PropertyAnimation on opacity { id: cardFlashAnim; to: 0; duration: 350; easing.type: Easing.OutCubic }
+                            anchors.margins: actionCapsule.border.width
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: actionFillMask
+                            }
+
+                            // Crisp bottom-to-top progress fill
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: parent.height * actionCapsule.fillLevel
+
+                                gradient: Gradient {
+                                    orientation: Gradient.Vertical
+                                    GradientStop { position: 0.0; color: actionCapsule.c2 }
+                                    GradientStop { position: 1.0; color: actionCapsule.c1 }
+                                }
+
+                                // Bright leading edge hairline
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    height: window.s(2)
+                                    color: Qt.lighter(actionCapsule.c2, 1.25)
+                                    visible: actionCapsule.fillLevel > 0.01 && actionCapsule.fillLevel < 0.99
+                                }
+                            }
+
+                            // Completion flash
+                            Rectangle {
+                                anchors.fill: parent
+                                color: "#ffffff"
+                                opacity: actionCapsule.flashOpacity
+                            }
                         }
 
                         // Base content
@@ -1849,15 +1903,15 @@ Item {
 
                         // Inverted contrast content clipped to fill height
                         Item {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: actionCapsule.height * actionCapsule.fillLevel
+                            anchors.left: actionFillLayer.left
+                            anchors.right: actionFillLayer.right
+                            anchors.bottom: actionFillLayer.bottom
+                            height: actionFillLayer.height * actionCapsule.fillLevel
                             clip: true
 
                             Column {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                y: actionBaseCol.y - (actionCapsule.height - parent.height)
+                                y: actionBaseCol.y - (actionFillLayer.y + actionFillLayer.height - parent.height)
                                 spacing: actionBaseCol.spacing
 
                                 Text {
@@ -1898,6 +1952,21 @@ Item {
                                     drainAnim.start();
                                 }
                             }
+                            onCanceled: {
+                                if (!actionCapsule.triggered && actionCapsule.fillLevel < 1.0) {
+                                    fillAnim.stop();
+                                    drainAnim.start();
+                                }
+                            }
+                        }
+
+                        NumberAnimation {
+                            id: cardFlashAnim
+                            target: actionCapsule
+                            property: "flashOpacity"
+                            to: 0
+                            duration: 350
+                            easing.type: Easing.OutCubic
                         }
 
                         NumberAnimation {
