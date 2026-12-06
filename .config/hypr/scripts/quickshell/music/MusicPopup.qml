@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
+import QtCore
 import Quickshell
 import Quickshell.Io
 import "../"
@@ -29,7 +30,14 @@ Item {
         return root.s(24) + visibleCards * root.s(88) + Math.max(0, visibleCards - 1) * root.s(8);
     }
 
-    readonly property real targetMasterHeight: root.s(28) + mediaSectionHeight + root.s(10) + root.s(286)
+    Settings {
+        id: musicSettings
+        category: "MusicPopup"
+        property bool eqExpanded: false
+    }
+
+    readonly property real eqSectionHeight: musicSettings.eqExpanded ? root.s(286) : root.s(44)
+    readonly property real targetMasterHeight: root.s(28) + mediaSectionHeight + root.s(10) + eqSectionHeight
     readonly property real targetMasterWidth: root.s(580)
 
     onTargetMasterHeightChanged: {
@@ -1092,37 +1100,51 @@ Item {
                 }
 
                 // =============================================================
-                // 2. 10-BAND GRAPHIC EQUALIZER CARD
+                // 2. 10-BAND GRAPHIC EQUALIZER CARD (COLLAPSIBLE)
                 // =============================================================
                 Rectangle {
+                    id: eqCard
                     Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: root.s(286)
-                    Layout.maximumHeight: root.s(286)
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: root.s(44)
                     radius: root.s(13)
-                    color: root.cardBg
+                    color: (!musicSettings.eqExpanded && eqHeaderMa.containsMouse) ? root.cardBgHover : root.cardBg
                     border.width: 1
-                    border.color: root.hairline
+                    border.color: eqHeaderMa.containsMouse ? root.hairlineStrong : root.hairline
+                    clip: true
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on border.color { ColorAnimation { duration: 140 } }
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: root.s(14)
-                        spacing: root.s(10)
+                    // Clickable EQ Header Bar
+                    Item {
+                        id: eqHeader
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: root.s(44)
 
-                        // EQ Header Row
+                        MouseArea {
+                            id: eqHeaderMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: musicSettings.eqExpanded = !musicSettings.eqExpanded
+                        }
+
                         RowLayout {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: false
-                            Layout.preferredHeight: root.s(24)
+                            anchors.fill: parent
+                            anchors.leftMargin: root.s(14)
+                            anchors.rightMargin: root.s(14)
                             spacing: root.s(8)
 
                             Text {
                                 text: "EQUALIZER"
-                                color: root.subtext0
+                                color: eqHeaderMa.containsMouse ? root.text : root.subtext0
                                 font.family: "SF Pro Text"
                                 font.weight: Font.DemiBold
                                 font.pixelSize: root.s(10)
                                 font.letterSpacing: root.s(0.9)
+                                Behavior on color { ColorAnimation { duration: 140 } }
                             }
 
                             Rectangle {
@@ -1149,6 +1171,7 @@ Item {
 
                             // Apply / Saved Button
                             Rectangle {
+                                visible: musicSettings.eqExpanded || Boolean(root.eqData && root.eqData.pending)
                                 Layout.preferredHeight: root.s(24)
                                 Layout.preferredWidth: applyTxt.implicitWidth + root.s(18)
                                 radius: root.s(6)
@@ -1185,7 +1208,43 @@ Item {
                                     }
                                 }
                             }
+
+                            // Expand / Collapse Chevron Indicator
+                            Rectangle {
+                                Layout.preferredWidth: root.s(24)
+                                Layout.preferredHeight: root.s(24)
+                                radius: root.s(6)
+                                color: eqHeaderMa.containsMouse ? Qt.alpha(root.text, 0.08) : "transparent"
+                                Behavior on color { ColorAnimation { duration: 140 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰅀"
+                                    color: eqHeaderMa.containsMouse ? root.text : root.subtext0
+                                    font.family: "Iosevka Nerd Font"
+                                    font.pixelSize: root.s(14)
+                                    rotation: musicSettings.eqExpanded ? 180 : 0
+                                    Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+                                }
+                            }
                         }
+                    }
+
+                    // Collapsible EQ Body (Fader Bank + Presets)
+                    ColumnLayout {
+                        id: eqBody
+                        anchors.top: eqHeader.bottom
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: root.s(14)
+                        anchors.rightMargin: root.s(14)
+                        height: root.s(228)
+                        spacing: root.s(10)
+                        opacity: musicSettings.eqExpanded ? 1.0 : 0.0
+                        visible: opacity > 0.01
+                        enabled: musicSettings.eqExpanded
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                         // 10-Band Precision Fader Bank (Clean Hardware Graphic EQ)
                         Rectangle {
