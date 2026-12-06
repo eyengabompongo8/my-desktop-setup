@@ -12,6 +12,7 @@ Item {
     property real toastWidth: 380
     property real toastHeight: 0
     property bool isOpen: false
+    property bool fullWidthMode: false
 
     property real earRadius: 14
     property real bottomRadius: 14
@@ -22,6 +23,7 @@ Item {
 
     property real overshootExtension: 0
     readonly property real topExtension: root.overshootExtension
+    readonly property real leftBezelExtension: root.fullWidthMode ? root.overshootExtension : 0
     readonly property real rightBezelExtension: root.overshootExtension
 
     // Geometry anchors

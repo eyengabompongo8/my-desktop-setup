@@ -189,6 +189,43 @@ function buildLivingRightIsland(p) {
     let wallWidget = xWidgetLeft + re;
     let wallToast = xToastLeft + re;
 
+    if (p.fullWidthMode && !p.isStandalone) {
+        let leftExt = p.leftBezelExtension || 0;
+        let leftWall = re;
+        let stroke = "M " + (leftWall - leftExt) + " " + (topBarHeight + re)
+            + line(leftWall, topBarHeight + re)
+            + arc(re, re, true, leftWall + re, topBarHeight);
+
+        if (!hasWidget && !hasToast) {
+            stroke += line(xRight, topBarHeight)
+                + arc(re, re, true, xRight + re, topBarHeight + re)
+                + line(xRight + re + rightExt, topBarHeight + re);
+        } else {
+            let entryX = Math.max(leftWall + re, wallWidget - re);
+            stroke += line(entryX, topBarHeight)
+                + arc(re, re, true, wallWidget, topBarHeight + re);
+            let currentWall = wallWidget;
+            let currentY = yWidgetBottom;
+            if (hasToast) {
+                stroke += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, topBarHeight, yToastBottom);
+                currentWall = wallToast;
+                currentY = yToastBottom;
+            }
+            stroke += line(currentWall, currentY - rb)
+                + arc(rb, rb, false, currentWall + rb, currentY)
+                + line(xRight, currentY)
+                + arc(re, re, true, xRight + re, currentY + re)
+                + line(xRight + re + rightExt, currentY + re);
+        }
+
+        let fill = stroke
+            + line(xRight + re + rightExt, -topExt)
+            + line(leftWall - leftExt, -topExt)
+            + line(leftWall - leftExt, topBarHeight + re);
+
+        return { fill: fill, stroke: stroke };
+    }
+
     let startX = p.isStandalone ? xWidgetLeft : xPillLeft;
     let stroke = "M " + startX + " " + (-topExt) + line(startX, 0);
 

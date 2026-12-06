@@ -9,6 +9,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import "./topbar"
 import "./shapes"
+import "./nba"
 
 Variants {
     model: Quickshell.screens
@@ -18,6 +19,15 @@ Variants {
             id: barWindow
             property bool pendingReload: false
             property alias centerHoverCloseTimer: centerHoverCloseTimer
+            readonly property bool nbaTickerEnabled: Config.nbaTickerEnabled
+
+            function toggleNbaTicker() {
+                Config.setNbaTickerEnabled(!Config.nbaTickerEnabled);
+            }
+
+            function setNbaTicker(enabled) {
+                Config.setNbaTickerEnabled(Boolean(enabled));
+            }
 
             Caching { id: paths }
 
@@ -108,6 +118,12 @@ Variants {
                 }
                 function showBar() {
                     barWindow.isBarHidden = false;
+                }
+                function toggleNbaTicker() {
+                    barWindow.toggleNbaTicker();
+                }
+                function setNbaTicker(enabled: bool) {
+                    barWindow.setNbaTicker(enabled);
                 }
                 function cancelCenterClose() {
                     barWindow.centerHoverCloseTimer.stop();
@@ -392,17 +408,18 @@ Variants {
             readonly property bool hasAnyToast: hasActiveToast || hasActiveActionToast
             readonly property bool rightPanelOpen: rightPanelWidget !== "" || hasAnyToast
 
-            readonly property bool isRightPillRevealed: !isBarEffectiveFullscreen || isRightRevealed || rightPanelWidget !== ""
-            readonly property bool isRightPillHidden: !isRightPillRevealed
-            readonly property bool isStandaloneFullscreenToast: isBarEffectiveFullscreen && isRightPillHidden && (hasAnyToast || animToastHeight > 2)
-
             readonly property bool isLeftWidgetOpen: isSettingsOpen || activeWidget === "guide" || activeWidget === "help" || activeWidget === "search"
             readonly property bool isCenterWidgetOpen: activeWidget === "music" || activeWidget === "calendar"
             readonly property bool isRightWidgetOpen: (rightPanelWidget !== "" || activeWidget === "monitors")
 
-            readonly property bool isLeftHidden: isBarEffectiveFullscreen && !isLeftRevealed && !isLeftWidgetOpen
-            readonly property bool isCenterHidden: isBarEffectiveFullscreen && !isCenterRevealed && !isCenterWidgetOpen
-            readonly property bool isRightHidden: isBarEffectiveFullscreen && !isRightRevealed && !isRightWidgetOpen && !hasAnyToast && animToastHeight <= 2
+            readonly property bool isUnifiedRevealed: isLeftRevealed || isCenterRevealed || isRightRevealed || isLeftWidgetOpen || isCenterWidgetOpen || isRightWidgetOpen
+            readonly property bool isRightPillRevealed: !isBarEffectiveFullscreen || (nbaTickerEnabled ? isUnifiedRevealed : (isRightRevealed || rightPanelWidget !== ""))
+            readonly property bool isRightPillHidden: !isRightPillRevealed
+            readonly property bool isStandaloneFullscreenToast: isBarEffectiveFullscreen && isRightPillHidden && (hasAnyToast || animToastHeight > 2)
+
+            readonly property bool isLeftHidden: isBarEffectiveFullscreen && (nbaTickerEnabled ? !isUnifiedRevealed : (!isLeftRevealed && !isLeftWidgetOpen))
+            readonly property bool isCenterHidden: isBarEffectiveFullscreen && (nbaTickerEnabled ? !isUnifiedRevealed : (!isCenterRevealed && !isCenterWidgetOpen))
+            readonly property bool isRightHidden: isBarEffectiveFullscreen && (nbaTickerEnabled ? (!isUnifiedRevealed && !hasAnyToast && animToastHeight <= 2) : (!isRightRevealed && !isRightWidgetOpen && !hasAnyToast && animToastHeight <= 2))
 
             exclusionMode: isBarEffectiveFullscreen ? ExclusionMode.Ignore : ExclusionMode.Normal
             exclusiveZone: isBarEffectiveFullscreen ? 0 : (barHeight + bottomGap)
@@ -419,10 +436,10 @@ Variants {
                 // 2. Non-fullscreen: Expanded right dynamic island area
                 Region {
                     x: (!barWindow.isBarEffectiveFullscreen && (barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2) && typeof rightBox !== "undefined" && rightBox)
-                        ? Math.max(0, rightBox.x - barWindow.s(10)) : 0
+                        ? Math.max(0, barWindow.width - Math.max(rightBox.basePillWidth, Math.max(rightBox.currentPanelW, rightBox.currentToastW)) - barWindow.s(10)) : 0
                     y: 0
                     width: (!barWindow.isBarEffectiveFullscreen && (barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2) && typeof rightBox !== "undefined" && rightBox)
-                        ? (rightBox.width + barWindow.s(20)) : 0
+                        ? (Math.max(rightBox.basePillWidth, Math.max(rightBox.currentPanelW, rightBox.currentToastW)) + barWindow.s(20)) : 0
                     height: (!barWindow.isBarEffectiveFullscreen && (barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2) && typeof rightBox !== "undefined" && rightBox)
                         ? (rightBox.height + barWindow.s(10)) : 0
                 }
@@ -516,7 +533,8 @@ Variants {
             function isRightHovered() {
                 return (typeof rightHoverTracker !== "undefined" && rightHoverTracker.hovered) ||
                        (!barWindow.isRightRevealed && typeof rightEdgeTrigger !== "undefined" && rightEdgeTrigger.containsMouse) ||
-                       (typeof rightBoxDragArea !== "undefined" && rightBoxDragArea.pressed);
+                       (typeof rightBoxDragArea !== "undefined" && rightBoxDragArea.pressed) ||
+                       (barWindow.nbaTickerEnabled && typeof nbaTicker !== "undefined" && nbaTicker && nbaTicker.isHovered);
             }
 
             function kickLeftTimer() {
@@ -723,9 +741,11 @@ Variants {
                 // =============================================================
                 LeftIsland {
                     id: leftBox
+                    z: 2
                     barWindow: barWindow
                     state: barState
                     leftHideTimer: leftHideTimer
+                    unifiedMode: barWindow.nbaTickerEnabled
                 }
 
                 // =============================================================
@@ -733,12 +753,30 @@ Variants {
                 // =============================================================
                 CenterIsland {
                     id: centerBox
+                    z: 2
                     barWindow: barWindow
                     state: barState
                     centerHideTimer: centerHideTimer
                     centerHoverCloseTimer: centerHoverCloseTimer
+                    unifiedMode: barWindow.nbaTickerEnabled
                     leftBound: leftBox.x + (typeof leftBox.settledWidth !== "undefined" ? leftBox.settledWidth : leftBox.width)
                     rightBound: parent.width - rightBox.basePillWidth
+                }
+
+                // =============================================================
+                // --- 2b. NBA NEWS TICKER (Dynamic Flex Space in Unified Bar) -
+                // =============================================================
+                NbaTicker {
+                    id: nbaTicker
+                    z: 2
+                    barWindow: barWindow
+                    active: barWindow.nbaTickerEnabled
+                    isBarVisible: !barWindow.isRightPillHidden && rightBox.showLayout
+                    speedPxPerSec: Config.nbaTickerSpeed
+                    y: 0
+                    height: barWindow.barHeight
+                    x: centerBox.x + centerBox.width + barWindow.s(6)
+                    width: Math.max(0, (barWindow.width - rightBox.basePillWidth - barWindow.s(6)) - x)
                 }
 
                 // =============================================================
@@ -746,6 +784,7 @@ Variants {
                 // =============================================================
                 Item {
                     id: rightBox
+                    z: 1
                     property bool showLayout: false
                     anchors.right: parent.right
                     anchors.rightMargin: 0
@@ -766,7 +805,9 @@ Variants {
                         }
                     }
 
-                    readonly property real targetTopBarWidth: (barWindow.isRightPillHidden || !showLayout) ? 0 : basePillWidth
+                    readonly property real targetTopBarWidth: (barWindow.isRightPillHidden || !showLayout)
+                        ? 0
+                        : (barWindow.nbaTickerEnabled ? barWindow.width : basePillWidth)
                     property real effectiveTopBarWidth: targetTopBarWidth
                     Behavior on effectiveTopBarWidth {
                         SpringAnimation {
@@ -889,6 +930,7 @@ Variants {
                             ? (barWindow.animToastHeight + rightBox.itemGap + rightBox.padBottom)
                             : 0
                         isOpen: barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
+                        fullWidthMode: barWindow.nbaTickerEnabled && rightBox.effectiveTopBarWidth >= (barWindow.width - barWindow.s(28))
                         opacity: 1.0
                         earRadius: barWindow.s(14)
                         bottomRadius: barWindow.s(14)
@@ -947,7 +989,10 @@ Variants {
                     acceptedButtons: Qt.LeftButton
                     onClicked: mouse => {
                         let p = rightBox.mapFromItem(barWindow.contentItem, mouse.x, mouse.y);
-                        if (p.x >= 0 && p.x <= rightBox.width && p.y >= 0 && p.y <= rightBox.height) {
+                        let inTopBar = p.x >= 0 && p.x <= rightBox.width && p.y >= 0 && p.y <= barWindow.barHeight;
+                        let panelW = Math.max(rightBox.currentPanelW, rightBox.currentToastW);
+                        let inRightPanel = p.x >= (rightBox.width - panelW) && p.x <= rightBox.width && p.y >= 0 && p.y <= rightBox.height;
+                        if (inTopBar || inRightPanel) {
                             return;
                         }
                         barWindow.rightPanelWidget = "";

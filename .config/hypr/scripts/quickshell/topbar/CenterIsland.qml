@@ -13,6 +13,7 @@ Item {
     property var state
     property var centerHideTimer
     property var centerHoverCloseTimer
+    property bool unifiedMode: false
     property real leftBound: 0
     property real rightBound: 0
 
@@ -102,11 +103,16 @@ Item {
         bottomRadius: centerBox.barWindow.s(14)
         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, centerBox.isHovered ? 0.80 : 0.75)
         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, centerBox.isHovered ? 0.18 : 0.12)
+        opacity: centerBox.unifiedMode ? 0.0 : 1.0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on fillColor { ColorAnimation { duration: 180 } }
         Behavior on strokeColor { ColorAnimation { duration: 180 } }
     }
 
-    x: Math.max(centerBox.leftBound + centerBox.barWindow.s(16), (centerBox.leftBound + centerBox.rightBound - width) / 2)
+    x: centerBox.unifiedMode
+        ? (centerBox.leftBound + centerBox.barWindow.s(2))
+        : Math.max(centerBox.leftBound + centerBox.barWindow.s(16), (centerBox.leftBound + centerBox.rightBound - width) / 2)
     Behavior on x { enabled: !centerBox.barWindow.isCenterHidden; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
     property bool showLayout: false

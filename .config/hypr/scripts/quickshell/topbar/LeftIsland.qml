@@ -9,6 +9,7 @@ Item {
     property var barWindow
     property var state
     property var leftHideTimer
+    property bool unifiedMode: false
     property alias appTracker: appTracker
 
     readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.pressed
@@ -80,6 +81,9 @@ Item {
         bottomRadius: leftBox.barWindow.s(14)
         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+        opacity: leftBox.unifiedMode ? 0.0 : 1.0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Behavior on fillColor { ColorAnimation { duration: 200 } }
         Behavior on strokeColor { ColorAnimation { duration: 200 } }
     }

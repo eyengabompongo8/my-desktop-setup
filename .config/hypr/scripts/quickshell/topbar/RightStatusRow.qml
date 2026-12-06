@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../"
+import "../nba"
 
 Row {
     id: sysLayout
@@ -27,6 +28,55 @@ Row {
         : 0.0
     opacity: statusProgress
     visible: opacity > 0.01
+
+    // NBA Ticker Mode Toggle Pill
+    Rectangle {
+        id: nbaTogglePill
+        property bool isHovered: nbaToggleMouse.containsMouse
+        readonly property bool isOn: Boolean(sysLayout.barWindow && sysLayout.barWindow.nbaTickerEnabled)
+
+        width: sysLayout.barWindow.s(30)
+        height: sysLayout.pillHeight
+        radius: sysLayout.pillRadius
+
+        color: isOn
+            ? Qt.alpha(mocha.peach, isHovered ? 0.28 : 0.18)
+            : (isHovered ? sysLayout.pillHover : "transparent")
+        border.width: 1
+        border.color: isOn
+            ? Qt.alpha(mocha.peach, isHovered ? 0.65 : 0.42)
+            : (isHovered ? sysLayout.hairlineHover : "transparent")
+
+        Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on border.color { ColorAnimation { duration: 150 } }
+
+        // Official NBA league logo toggle icon
+        Image {
+            id: nbaToggleLogo
+            anchors.centerIn: parent
+            width: sysLayout.barWindow.s(20)
+            height: sysLayout.barWindow.s(20)
+            source: NbaService.leagueLogo || ("file://" + Quickshell.env("HOME") + "/.cache/quickshell/nba/img/nba_league.png")
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
+            asynchronous: true
+            opacity: nbaTogglePill.isOn ? 1.0 : (nbaTogglePill.isHovered ? 0.95 : 0.72)
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+        }
+
+        MouseArea {
+            id: nbaToggleMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (sysLayout.barWindow) {
+                    sysLayout.barWindow.toggleNbaTicker();
+                }
+            }
+        }
+    }
 
     // High Resource Usage Alert Pill (CPU, RAM, Disk I/O)
     Rectangle {

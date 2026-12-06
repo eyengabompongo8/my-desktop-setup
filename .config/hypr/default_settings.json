@@ -2,6 +2,8 @@
   "uiScale": 1.0,
   "openGuideAtStartup": false,
   "topbarHelpIcon": false,
+  "nbaTickerEnabled": false,
+  "nbaTickerSpeed": 55,
   "screenCornersEnabled": true,
   "screenCornerRadius": 14,
   "screenCornerColor": "#000000",
