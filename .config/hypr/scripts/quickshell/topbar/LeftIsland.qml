@@ -20,16 +20,17 @@ Item {
     readonly property color pillHover: Qt.alpha(mocha.surface1, 0.58)
     readonly property color hairlineHover: Qt.alpha(mocha.text, 0.14)
 
+    readonly property bool isOpen: !leftBox.barWindow.isLeftHidden && showLayout && !leftBox.barWindow.isSettingsOpen
     readonly property real settledWidth: leftRow.implicitWidth + leftBox.barWindow.s(22)
-    readonly property real targetWidth: (leftBox.barWindow.isLeftHidden || !showLayout || leftBox.barWindow.isSettingsOpen) ? 0 : settledWidth
-    property real animWidth: targetWidth
-    Behavior on animWidth {
+    property real openWidthFactor: isOpen ? 1.0 : 0.0
+    Behavior on openWidthFactor {
         SpringAnimation {
             spring: 3.4
             damping: 0.30
-            epsilon: 0.25
+            epsilon: 0.002
         }
     }
+    readonly property real animWidth: Math.max(0, settledWidth * openWidthFactor)
 
     readonly property real targetHeight: (leftBox.barWindow.isLeftHidden || !showLayout || leftBox.barWindow.isSettingsOpen) ? 0 : leftBox.barWindow.barHeight
     property real animHeight: targetHeight
@@ -179,9 +180,22 @@ Item {
             Item {
                 id: wsContainer
                 anchors.verticalCenter: parent.verticalCenter
-                width: wsLayout.implicitWidth
+                readonly property int wsCount: leftBox.state ? leftBox.state.workspacesModel.count : 0
+                readonly property real targetWidth: wsCount > 0
+                    ? (wsCount * leftBox.barWindow.s(28) + (wsCount - 1) * leftBox.barWindow.s(4))
+                    : 0
+                width: targetWidth
                 height: leftRow.pillHeight
-                visible: leftBox.state && leftBox.state.workspacesModel.count > 0
+                visible: wsCount > 0 || width > 0.5
+                clip: true
+
+                Behavior on width {
+                    enabled: leftBox.showLayout
+                    NumberAnimation {
+                        duration: 220
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 Rectangle {
                     id: activeHighlight
@@ -220,8 +234,17 @@ Item {
 
                 Row {
                     id: wsLayout
-                    anchors.centerIn: parent
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: leftBox.barWindow.s(4)
+
+                    move: Transition {
+                        NumberAnimation {
+                            properties: "x"
+                            duration: 240
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Repeater {
                         model: leftBox.state ? leftBox.state.workspacesModel : null

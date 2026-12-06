@@ -157,7 +157,7 @@ Item {
     Process {
         id: recWatcher
         running: true
-        command: ["bash", "-c", "inotifywait -qq -e create,delete,modify,close_write " + paths.getCacheDir("recording") + "/ 2>/dev/null || sleep 2"]
+        command: ["bash", "-c", "dir=\"" + paths.getCacheDir("recording") + "\"; [ -d \"$dir\" ] && exec inotifywait -qq -e create,delete,modify,close_write \"$dir/\" 2>/dev/null; sleep 2"]
         onExited: {
             recPoller.running = false;
             recPoller.running = true;
