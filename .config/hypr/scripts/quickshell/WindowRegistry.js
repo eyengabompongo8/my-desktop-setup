@@ -56,8 +56,8 @@ function getLayout(name, mx, my, mw, mh, userScale) {
 
         "wallpaper": { w: mw, h: s(650, scale), rx: 0, ry: Math.floor((mh/2)-(s(650, scale)/2)), comp: "wallpaper/WallpaperPicker.qml" },
         
-        // --- Top Left Edge ---
-        "music":     { w: s(700, scale), h: s(650, scale), rx: s(14, scale), ry: s(60, scale), comp: "music/MusicPopup.qml" },
+        // --- Top Center ---
+        "music":     { w: s(580, scale), h: s(490, scale), rx: Math.floor((mw/2)-(s(580, scale)/2)), ry: s(60, scale), comp: "music/MusicPopup.qml" },
         
         // --- Screen Spanning Panels ---
         "settings":  { w: s(450, scale), h: mh - s(0, scale), rx: s(0, scale), ry: s(0, scale), comp: "settings/SettingsPopup.qml" },
