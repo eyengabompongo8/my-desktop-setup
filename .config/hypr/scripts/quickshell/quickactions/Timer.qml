@@ -307,9 +307,9 @@ Item {
             width: root.s(280)
             height: root.s(36)
             radius: root.s(10)
-            color: root.cSurface0
+            color: root.alpha(root.cMantle, 0.65)
             border.width: 1
-            border.color: root.cSurface1
+            border.color: root.alpha(root.cText, 0.10)
             z: 10
 
             Rectangle {
@@ -324,8 +324,8 @@ Item {
                 property int curIdx: stateCache.activeMode
 
                 onCurIdxChanged: {
-                    if (curIdx > prevIdx) { rightAnim.duration = 200; leftAnim.duration = 350; }
-                    else if (curIdx < prevIdx) { leftAnim.duration = 200; rightAnim.duration = 350; }
+                    if (curIdx > prevIdx) { rightAnim.duration = 160; leftAnim.duration = 220; }
+                    else if (curIdx < prevIdx) { leftAnim.duration = 160; rightAnim.duration = 220; }
                     prevIdx = curIdx;
                 }
 
@@ -336,8 +336,8 @@ Item {
                 property real actualLeft: targetLeft
                 property real actualRight: targetRight
 
-                Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 250; easing.type: Easing.OutExpo } }
-                Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 250; easing.type: Easing.OutExpo } }
+                Behavior on actualLeft { NumberAnimation { id: leftAnim; duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on actualRight { NumberAnimation { id: rightAnim; duration: 180; easing.type: Easing.OutCubic } }
 
                 x: actualLeft
                 width: actualRight - actualLeft
@@ -357,11 +357,11 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: modelData
-                            font.family: "SF Pro Text"
+                            font.family: "SF Compact Text"
                             font.bold: true
                             font.pixelSize: root.s(12)
                             color: stateCache.activeMode === index ? root.cMantle : root.cText
-                            Behavior on color { ColorAnimation { duration: 250 } }
+                            Behavior on color { ColorAnimation { duration: 180 } }
                         }
 
                         MouseArea {
@@ -395,7 +395,7 @@ Item {
                 anchors.fill: parent
                 visible: stateCache.activeMode === 0
                 opacity: visible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 250 } }
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 property int activeEditSegment: 1 // 0: H, 1: M, 2: S
 
@@ -481,11 +481,11 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: value.toString().padStart(2, '0')
-                            font.family: "SF Pro Text"
+                            font.family: "SF Compact Display"
                             font.weight: Font.Black
                             font.pixelSize: root.s(54)
                             color: isSelected ? root.cMauve : root.cText
-                            Behavior on color { ColorAnimation { duration: 200 } }
+                            Behavior on color { ColorAnimation { duration: 160 } }
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -523,7 +523,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: root.formatTime(stateCache.timerRemainingMs, false)
-                        font.family: "SF Pro Text"
+                        font.family: "SF Compact Display"
                         font.weight: Font.Black
                         font.pixelSize: root.s(68)
                         color: stateCache.timerRemainingMs === 0 && !root.isTimerRunning ? root.cMauve : root.cText
@@ -546,7 +546,7 @@ Item {
 
                         Text { 
                             text: ":"
-                            font.family: "SF Mono"; font.weight: Font.Black; font.pixelSize: root.s(54)
+                            font.family: "JetBrainsMono"; font.weight: Font.Black; font.pixelSize: root.s(54)
                             color: root.alpha(root.cSubtext0, 0.4)
                             anchors.verticalCenter: parent.verticalCenter 
                         }
@@ -561,7 +561,7 @@ Item {
 
                         Text { 
                             text: ":"
-                            font.family: "SF Mono"; font.weight: Font.Black; font.pixelSize: root.s(54)
+                            font.family: "JetBrainsMono"; font.weight: Font.Black; font.pixelSize: root.s(54)
                             color: root.alpha(root.cSubtext0, 0.4)
                             anchors.verticalCenter: parent.verticalCenter 
                         }
@@ -584,11 +584,14 @@ Item {
                     spacing: root.s(20)
 
                     Rectangle {
-                        width: root.s(50); height: root.s(50); radius: root.s(10)
-                        color: root.cSurface0; border.width: 1; border.color: root.cSurface1
+                        Layout.preferredWidth: root.s(50); Layout.preferredHeight: root.s(50); radius: root.s(8)
+                        color: timerResetMouse.containsMouse ? root.alpha(root.cText, 0.08) : root.alpha(root.cBase, 0.78)
+                        border.width: 1; border.color: timerResetMouse.containsMouse ? root.alpha(root.cText, 0.16) : root.alpha(root.cText, 0.10)
+                        Behavior on color { ColorAnimation { duration: 160 } }
                         Text { anchors.centerIn: parent; text: "\uF0E2"; font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cText }
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            id: timerResetMouse
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: { 
                                 root.stopSound();
                                 if (!root.isTimerIdle) {
@@ -605,7 +608,7 @@ Item {
                     }
 
                     Rectangle {
-                        width: root.s(64); height: root.s(64); radius: root.s(10)
+                        Layout.preferredWidth: root.s(64); Layout.preferredHeight: root.s(64); radius: root.s(10)
                         color: root.cMauve
                         Text {
                             anchors.centerIn: parent
@@ -629,7 +632,7 @@ Item {
                 anchors.fill: parent
                 visible: stateCache.activeMode === 1
                 opacity: visible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 250 } }
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 property bool isRunning: stateCache.swStartEpoch > 0
                 property real currentDisplayMs: 0 
@@ -650,7 +653,7 @@ Item {
                             id: swTimeText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.formatTime(stopwatchView.currentDisplayMs, true)
-                            font.family: "SF Mono"
+                            font.family: "JetBrainsMono"
                             font.weight: Font.Black
                             font.pixelSize: root.s(52)
                             color: root.cText
@@ -675,10 +678,10 @@ Item {
                                 delegate: Rectangle {
                                     width: lapList.width
                                     height: root.s(32)
-                                    radius: root.s(10)
-                                    color: root.cSurface0
+                                    radius: root.s(8)
+                                    color: root.alpha(root.cBase, 0.78)
                                     border.width: 1
-                                    border.color: root.cSurface1
+                                    border.color: root.alpha(root.cText, 0.10)
                                     
                                     property int trueIdx: root.swLapData.length - 1 - index
                                     property var lapItem: root.swLapData[trueIdx]
@@ -686,9 +689,9 @@ Item {
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: root.s(15); anchors.rightMargin: root.s(15)
-                                        Text { text: "Lap " + (trueIdx + 1); color: root.cSubtext0; font.family: "SF Mono"; font.pixelSize: root.s(12); font.bold: true; Layout.fillWidth: true }
-                                        Text { text: lapItem ? "+" + root.formatTime(lapItem.diff, true) : ""; color: root.cMauve; font.family: "SF Mono"; font.pixelSize: root.s(12) }
-                                        Text { text: lapItem ? root.formatTime(lapItem.total, true) : ""; color: root.cText; font.family: "SF Mono"; font.pixelSize: root.s(12); font.bold: true; Layout.alignment: Qt.AlignRight }
+                                        Text { text: "Lap " + (trueIdx + 1); color: root.cSubtext0; font.family: "JetBrainsMono"; font.pixelSize: root.s(12); font.bold: true; Layout.fillWidth: true }
+                                        Text { text: lapItem ? "+" + root.formatTime(lapItem.diff, true) : ""; color: root.cMauve; font.family: "JetBrainsMono"; font.pixelSize: root.s(12) }
+                                        Text { text: lapItem ? root.formatTime(lapItem.total, true) : ""; color: root.cText; font.family: "JetBrainsMono"; font.pixelSize: root.s(12); font.bold: true; Layout.alignment: Qt.AlignRight }
                                     }
                                 }
                             }
@@ -704,15 +707,18 @@ Item {
                     spacing: root.s(20)
 
                     Rectangle {
-                        width: root.s(50); height: root.s(50); radius: root.s(10)
-                        color: root.cSurface0; border.width: 1; border.color: root.cSurface1
+                        Layout.preferredWidth: root.s(50); Layout.preferredHeight: root.s(50); radius: root.s(8)
+                        color: swLapMouse.containsMouse ? root.alpha(root.cText, 0.08) : root.alpha(root.cBase, 0.78)
+                        border.width: 1; border.color: swLapMouse.containsMouse ? root.alpha(root.cText, 0.16) : root.alpha(root.cText, 0.10)
+                        Behavior on color { ColorAnimation { duration: 160 } }
                         Text { 
                             anchors.centerIn: parent
                             text: stopwatchView.isRunning ? "\uF024" : "\uF0E2" 
                             font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cText 
                         }
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            id: swLapMouse
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 if (stopwatchView.isRunning) {
                                     let nowMs = stopwatchView.currentDisplayMs;
@@ -731,7 +737,7 @@ Item {
                     }
 
                     Rectangle {
-                        width: root.s(64); height: root.s(64); radius: root.s(10)
+                        Layout.preferredWidth: root.s(64); Layout.preferredHeight: root.s(64); radius: root.s(10)
                         color: root.cMauve
                         Text {
                             anchors.centerIn: parent
@@ -755,7 +761,7 @@ Item {
                 anchors.fill: parent
                 visible: stateCache.activeMode === 2
                 opacity: visible ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 250 } }
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 property bool isRunning: stateCache.pomoTargetEpoch > 0
                 property bool showSettings: false
@@ -805,14 +811,14 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: pomodoroView.getPhaseLabel() + " (" + stateCache.pomoSessionsCount + "/" + stateCache.pomoTargetSessions + ")"
-                            font.family: "SF Pro Text"; font.bold: true; font.pixelSize: root.s(14)
+                            font.family: "SF Compact Text"; font.bold: true; font.pixelSize: root.s(14)
                             color: pomodoroView.getPhaseColor()
                         }
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: root.formatTime(stateCache.pomoRemainingMs, false)
-                            font.family: "SF Mono"; font.weight: Font.Black; font.pixelSize: root.s(68)
+                            font.family: "JetBrainsMono"; font.weight: Font.Black; font.pixelSize: root.s(68)
                             color: root.cText
                         }
                     }
@@ -822,11 +828,27 @@ Item {
                         anchors.centerIn: parent
                         width: root.s(280)
                         height: root.s(160)
-                        radius: root.s(10)
-                        color: root.cSurface0
+                        radius: root.s(12)
+                        color: root.alpha(root.cBase, 0.82)
                         border.width: 1
-                        border.color: root.cSurface1
+                        border.color: root.alpha(root.cText, 0.10)
                         visible: pomodoroView.showSettings
+
+                        Rectangle {
+                            height: 1
+                            anchors.top: parent.top
+                            anchors.topMargin: 1
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.leftMargin: parent.radius
+                            anchors.rightMargin: parent.radius
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: "transparent" }
+                                GradientStop { position: 0.5; color: root.alpha(root.cMauve, 0.65) }
+                                GradientStop { position: 1.0; color: "transparent" }
+                            }
+                        }
 
                         Column {
                             anchors.centerIn: parent
@@ -841,16 +863,16 @@ Item {
                                 ]
                                 RowLayout {
                                     width: root.s(240)
-                                    Text { text: modelData.label; color: root.cSubtext0; font.family: "SF Pro Text"; font.pixelSize: root.s(12); Layout.fillWidth: true }
+                                    Text { text: modelData.label; color: root.cSubtext0; font.family: "SF Compact Text"; font.pixelSize: root.s(12); Layout.fillWidth: true }
                                     Rectangle {
-                                        width: root.s(24); height: root.s(24); radius: root.s(6); color: root.cSurface1
-                                        Text { anchors.centerIn: parent; text: "-"; color: root.cText; font.family: "SF Pro Text"; font.pixelSize: root.s(14) }
+                                        Layout.preferredWidth: root.s(24); Layout.preferredHeight: root.s(24); radius: root.s(6); color: root.alpha(root.cMantle, 0.65); border.width: 1; border.color: root.alpha(root.cText, 0.10)
+                                        Text { anchors.centerIn: parent; text: "-"; color: root.cText; font.family: "SF Compact Text"; font.pixelSize: root.s(14) }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: stateCache[modelData.target] = Math.max(modelData.min, stateCache[modelData.target] - modelData.step) }
                                     }
-                                    Text { text: stateCache[modelData.target]; color: root.cText; font.family: "SF Pro Text"; font.bold: true; font.pixelSize: root.s(14); Layout.minimumWidth: root.s(24); horizontalAlignment: Text.AlignHCenter }
+                                    Text { text: stateCache[modelData.target]; color: root.cText; font.family: "SF Compact Display"; font.bold: true; font.pixelSize: root.s(14); Layout.minimumWidth: root.s(24); horizontalAlignment: Text.AlignHCenter }
                                     Rectangle {
-                                        width: root.s(24); height: root.s(24); radius: root.s(6); color: root.cSurface1
-                                        Text { anchors.centerIn: parent; text: "+"; color: root.cText; font.family: "SF Pro Text"; font.pixelSize: root.s(14) }
+                                        Layout.preferredWidth: root.s(24); Layout.preferredHeight: root.s(24); radius: root.s(6); color: root.alpha(root.cMantle, 0.65); border.width: 1; border.color: root.alpha(root.cText, 0.10)
+                                        Text { anchors.centerIn: parent; text: "+"; color: root.cText; font.family: "SF Compact Text"; font.pixelSize: root.s(14) }
                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: stateCache[modelData.target] = Math.min(modelData.max, stateCache[modelData.target] + modelData.step) }
                                     }
                                 }
@@ -867,17 +889,20 @@ Item {
                     spacing: root.s(20)
 
                     Rectangle {
-                        width: root.s(50); height: root.s(50); radius: root.s(10)
-                        color: root.cSurface0; border.width: 1; border.color: root.cSurface1
+                        Layout.preferredWidth: root.s(50); Layout.preferredHeight: root.s(50); radius: root.s(8)
+                        color: pomoSettingsMouse.containsMouse ? root.alpha(root.cText, 0.08) : root.alpha(root.cBase, 0.78)
+                        border.width: 1; border.color: pomoSettingsMouse.containsMouse ? root.alpha(root.cText, 0.16) : root.alpha(root.cText, 0.10)
+                        Behavior on color { ColorAnimation { duration: 160 } }
                         Text { anchors.centerIn: parent; text: "\uF013"; font.family: root.iconFont; font.pixelSize: root.s(16); color: pomodoroView.showSettings ? root.cMauve : root.cText }
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            id: pomoSettingsMouse
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: pomodoroView.showSettings = !pomodoroView.showSettings
                         }
                     }
 
                     Rectangle {
-                        width: root.s(64); height: root.s(64); radius: root.s(10)
+                        Layout.preferredWidth: root.s(64); Layout.preferredHeight: root.s(64); radius: root.s(10)
                         color: pomodoroView.getPhaseColor()
                         Text {
                             anchors.centerIn: parent
@@ -895,11 +920,14 @@ Item {
                     }
 
                     Rectangle {
-                        width: root.s(50); height: root.s(50); radius: root.s(10)
-                        color: root.cSurface0; border.width: 1; border.color: root.cSurface1
+                        Layout.preferredWidth: root.s(50); Layout.preferredHeight: root.s(50); radius: root.s(8)
+                        color: pomoSkipMouse.containsMouse ? root.alpha(root.cText, 0.08) : root.alpha(root.cBase, 0.78)
+                        border.width: 1; border.color: pomoSkipMouse.containsMouse ? root.alpha(root.cText, 0.16) : root.alpha(root.cText, 0.10)
+                        Behavior on color { ColorAnimation { duration: 160 } }
                         Text { anchors.centerIn: parent; text: "\uF051"; font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cText } // Skip
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            id: pomoSkipMouse
+                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 stateCache.pomoTargetEpoch = 0;
                                 let phase = stateCache.pomoState;

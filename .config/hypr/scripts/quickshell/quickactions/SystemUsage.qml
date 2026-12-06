@@ -172,7 +172,7 @@ Item {
     component LiquidSquare: Item {
         id: ls
         property real value: 0.0 
-        property color colorBase: root.cSurface0
+        property color colorBase: root.alpha(root.cBase, 0.82)
         property color colorFill: root.cMauve
         property string icon: ""
         property string title: ""
@@ -190,8 +190,24 @@ Item {
             anchors.fill: parent
             radius: root.s(12)
             color: ls.colorBase
-            border.color: root.alpha(root.cText, 0.08)
+            border.color: root.alpha(root.cText, 0.10)
             border.width: 1
+
+            Rectangle {
+                height: 1
+                anchors.top: parent.top
+                anchors.topMargin: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: parent.radius
+                anchors.rightMargin: parent.radius
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: root.alpha(ls.colorFill, 0.65) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
         }
 
         Canvas {
@@ -263,20 +279,20 @@ Item {
             Text {
                 anchors.verticalCenter: baseIcon.verticalCenter 
                 anchors.right: parent.right
-                font.family: "SF Pro Text"; font.bold: true; font.pixelSize: root.s(10)
+                font.family: "SF Compact Text"; font.bold: true; font.pixelSize: root.s(10)
                 color: root.cSubtext0; text: ls.title
             }
             Text {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.bottomMargin: root.s(4) 
-                font.family: "SF Pro Text"; font.bold: true; font.pixelSize: root.s(12)
+                font.family: "SF Compact Text"; font.bold: true; font.pixelSize: root.s(12)
                 color: root.cSubtext0; text: ls.subText
             }
             Text {
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                font.family: "SF Pro Rounded"; font.weight: Font.Black; font.pixelSize: root.s(24)
+                font.family: "SF Compact Display"; font.weight: Font.Black; font.pixelSize: root.s(24)
                 color: root.cText; text: ls.valueText
             }
         }
@@ -307,20 +323,20 @@ Item {
                 Text {
                     anchors.verticalCenter: filledIcon.verticalCenter 
                     anchors.right: parent.right
-                    font.family: "SF Pro Text"; font.bold: true; font.pixelSize: root.s(10)
+                    font.family: "SF Compact Text"; font.bold: true; font.pixelSize: root.s(10)
                     color: root.alpha(root.cCrust, 0.7); text: ls.title
                 }
                 Text {
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
                     anchors.bottomMargin: root.s(4) 
-                    font.family: "SF Pro Text"; font.bold: true; font.pixelSize: root.s(12)
+                    font.family: "SF Compact Text"; font.bold: true; font.pixelSize: root.s(12)
                     color: root.cCrust; text: ls.subText
                 }
                 Text {
                     anchors.bottom: parent.bottom
                     anchors.right: parent.right
-                    font.family: "SF Pro Rounded"; font.weight: Font.Black; font.pixelSize: root.s(24)
+                    font.family: "SF Compact Display"; font.weight: Font.Black; font.pixelSize: root.s(24)
                     color: root.cCrust; text: ls.valueText
                 }
             }
@@ -414,13 +430,13 @@ Item {
                 RowLayout {
                     spacing: root.s(12)
                     Text { text: "\uF063"; font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cGreen }
-                    Text { text: root.rxSpeedStr; color: root.textPrimary; font.family: "SF Mono"; font.pixelSize: root.s(16); font.bold: true }
+                    Text { text: root.rxSpeedStr; color: root.textPrimary; font.family: "JetBrainsMono"; font.pixelSize: root.s(16); font.bold: true }
                 }
 
                 RowLayout {
                     spacing: root.s(12)
                     Text { text: "\uF062"; font.family: root.iconFont; font.pixelSize: root.s(16); color: root.cPeach }
-                    Text { text: root.txSpeedStr; color: root.textPrimary; font.family: "SF Mono"; font.pixelSize: root.s(16); font.bold: true }
+                    Text { text: root.txSpeedStr; color: root.textPrimary; font.family: "JetBrainsMono"; font.pixelSize: root.s(16); font.bold: true }
                 }
             }
         }

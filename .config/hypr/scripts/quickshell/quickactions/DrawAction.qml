@@ -88,8 +88,8 @@ Item {
     property color themeBaseColor: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.base) ? mochaColors.base : "#1e1e2e"
     
     // Universal Panel Styling
-    property color panelBgColor: Qt.rgba(themeBaseColor.r, themeBaseColor.g, themeBaseColor.b, 0.85)
-    property color panelBorderColor: Qt.rgba(baseTextColor.r, baseTextColor.g, baseTextColor.b, 0.15)
+    property color panelBgColor: Qt.rgba(themeBaseColor.r, themeBaseColor.g, themeBaseColor.b, 0.82)
+    property color panelBorderColor: Qt.rgba(baseTextColor.r, baseTextColor.g, baseTextColor.b, 0.10)
 
 
     // Zoom limits and World Size
@@ -470,7 +470,7 @@ Item {
             Rectangle {
                 width: zoomRow.width + s(24)
                 height: s(44)
-                radius: s(14)
+                radius: s(12)
                 color: root.panelBgColor
                 border.width: 1
                 border.color: root.panelBorderColor
@@ -483,7 +483,7 @@ Item {
                     Item {
                         width: s(32); height: s(32)
                         Rectangle {
-                            anchors.fill: parent; radius: s(14); z:-1
+                            anchors.fill: parent; radius: s(8); z:-1
                             color: zoomMinusMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
                         }
                         Text {
@@ -498,11 +498,11 @@ Item {
                     Item {
                         width: s(48); height: s(32)
                         Rectangle {
-                            anchors.fill: parent; radius: s(14); z:-1
+                            anchors.fill: parent; radius: s(8); z:-1
                             color: zoomResetMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
                         }
                         Text {
-                            anchors.centerIn: parent; text: Math.round(zoomContainer.scale * 100) + "%"; font.pixelSize: s(12); color: root.baseTextColor; font.bold: true
+                            anchors.centerIn: parent; text: Math.round(zoomContainer.scale * 100) + "%"; font.family: "JetBrainsMono"; font.pixelSize: s(12); color: root.baseTextColor; font.bold: true
                         }
                         MouseArea {
                             id: zoomResetMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -517,7 +517,7 @@ Item {
                     Item {
                         width: s(32); height: s(32)
                         Rectangle {
-                            anchors.fill: parent; radius: s(14); z:-1
+                            anchors.fill: parent; radius: s(8); z:-1
                             color: zoomPlusMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
                         }
                         Text {
@@ -535,13 +535,13 @@ Item {
             Rectangle {
                 width: s(44)
                 height: s(44)
-                radius: s(14)
+                radius: s(12)
                 color: root.panelBgColor
                 border.width: 1
                 border.color: root.panelBorderColor
                 
                 Rectangle {
-                    anchors.centerIn: parent; width: s(32); height: s(32); radius: s(14); z:-1
+                    anchors.centerIn: parent; width: s(32); height: s(32); radius: s(8); z:-1
                     color: copyMouse.containsMouse ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.surface0) ? mochaColors.surface0 : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)) : "transparent"
                 }
 
@@ -576,8 +576,8 @@ Item {
             z: 20
             width: s(260)
             height: s(64)
-            radius: s(14)
-            color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.base) ? mochaColors.base : root.solidBgColor
+            radius: s(12)
+            color: root.panelBgColor
             border.width: 1
             border.color: root.panelBorderColor
             
@@ -587,7 +587,23 @@ Item {
             
             visible: root.showSizeConfig
             opacity: visible ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutExpo } }
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+            Rectangle {
+                height: 1
+                anchors.top: parent.top
+                anchors.topMargin: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: parent.radius
+                anchors.rightMargin: parent.radius
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Qt.rgba(root.currentColor.r, root.currentColor.g, root.currentColor.b, 0.65) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -604,7 +620,7 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: s(6)
+                    Layout.preferredHeight: s(6)
                     radius: s(3)
                     color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.text) ? Qt.rgba(mochaColors.text.r, mochaColors.text.g, mochaColors.text.b, 0.1) : Qt.rgba(root.baseTextColor.r, root.baseTextColor.g, root.baseTextColor.b, 0.1)
                     
@@ -642,8 +658,8 @@ Item {
 
                 // Dynamic Preview Circle
                 Item {
-                    width: s(32)
-                    height: s(32)
+                    Layout.preferredWidth: s(32)
+                    Layout.preferredHeight: s(32)
                     Rectangle {
                         anchors.centerIn: parent
                         
@@ -684,8 +700,8 @@ Item {
             z: 20
             width: s(320)
             height: s(340)
-            radius: s(14)
-            color: (typeof mochaColors !== "undefined" && mochaColors && mochaColors.base) ? mochaColors.base : root.solidBgColor
+            radius: s(12)
+            color: root.panelBgColor
             border.width: 1
             border.color: root.panelBorderColor
             
@@ -695,7 +711,23 @@ Item {
             
             visible: root.showColorPicker
             opacity: visible ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutExpo } }
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+            Rectangle {
+                height: 1
+                anchors.top: parent.top
+                anchors.topMargin: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: parent.radius
+                anchors.rightMargin: parent.radius
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: Qt.rgba(root.currentColor.r, root.currentColor.g, root.currentColor.b, 0.65) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
 
             Column {
                 anchors.centerIn: parent
@@ -860,7 +892,8 @@ Item {
                             anchors.margins: s(4)
                             color: root.baseTextColor
                             text: root.currentColor.toString()
-                            font.pixelSize: s(14)
+                            font.family: "JetBrainsMono"
+                            font.pixelSize: s(13)
                             verticalAlignment: TextInput.AlignVCenter
                             horizontalAlignment: TextInput.AlignHCenter
                             onEditingFinished: {
@@ -884,7 +917,7 @@ Item {
             
             width: toolRow.width + s(32)
             height: s(48)
-            radius: s(14)
+            radius: s(12)
             
             color: root.panelBgColor
             border.width: 1
@@ -897,8 +930,8 @@ Item {
 
                 // --- UNDO BUTTON ---
                 Item {
-                    width: s(32)
-                    height: s(32)
+                    Layout.preferredWidth: s(32)
+                    Layout.preferredHeight: s(32)
 
                     Rectangle {
                         anchors.fill: parent
@@ -929,8 +962,8 @@ Item {
 
                 // --- REDO BUTTON ---
                 Item {
-                    width: s(32)
-                    height: s(32)
+                    Layout.preferredWidth: s(32)
+                    Layout.preferredHeight: s(32)
 
                     Rectangle {
                         anchors.fill: parent
@@ -1080,8 +1113,8 @@ Item {
 
                 // --- COLOR INDICATOR ---
                 Item {
-                    width: s(32)
-                    height: s(32)
+                    Layout.preferredWidth: s(32)
+                    Layout.preferredHeight: s(32)
 
                     Rectangle {
                         anchors.fill: parent
@@ -1127,8 +1160,8 @@ Item {
 
                 // --- CLEAR CANVAS BUTTON ---
                 Item {
-                    width: s(32)
-                    height: s(32)
+                    Layout.preferredWidth: s(32)
+                    Layout.preferredHeight: s(32)
 
                     Rectangle {
                         anchors.fill: parent
