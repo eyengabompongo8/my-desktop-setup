@@ -22,13 +22,22 @@ mkdir -p "$CONF_DIR" "$TMPL_DIR" "$(dirname "$SETTINGS_FILE")" "$(dirname "$ENV_
 CACHE_DIR="$HOME/.cache/settings_watcher"
 mkdir -p "$CACHE_DIR"
 
+install_if_changed() {
+    local src="$1"
+    local dst="$2"
+    if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
+        rm -f "$src"
+        return 1
+    fi
+    mv -f "$src" "$dst"
+    return 0
+}
+
 compile_settings() {
     echo "Regenerating configurations from templates..."
 
-    # Hash existing configs before any changes, split by monitor vs non-monitor.
-    # This means a pure uiScale/wallpaperDir/weatherApiKey write never triggers a reload.
-    OLD_NONMON_HASH=$(md5sum "$SETTINGS_CONF" "$KEYBINDS_CONF" "$AUTOSTART_CONF" "$ENV_CONF" 2>/dev/null | md5sum)
-    OLD_MON_HASH=$(md5sum "$MONITORS_CONF" 2>/dev/null | md5sum)
+    local NONMON_CHANGED=0
+    local MON_CHANGED=0
 
     # Read state from JSON (Using 'has' to safely parse booleans)
     LANG=$(jq -r '.language // "us"' "$SETTINGS_FILE")
@@ -61,12 +70,14 @@ compile_settings() {
             print $0
         }
     }' "${ENV_CONF}.tmp.$$" > "${ENV_CONF}.final.$$"
-    mv -f "${ENV_CONF}.final.$$" "$ENV_CONF"
+    install_if_changed "${ENV_CONF}.final.$$" "$ENV_CONF" && NONMON_CHANGED=1
     rm -f "${ENV_CONF}.tmp.$$"
 
     # Sync ZSH_RC if Wallpaper Dir changed
     if [ -n "$WP_DIR" ] && [ -f "$ZSH_RC" ]; then
-        sed -i "s|^export WALLPAPER_DIR=.*|export WALLPAPER_DIR=\"$WP_DIR\"|" "$ZSH_RC"
+        if ! grep -qxF "export WALLPAPER_DIR=\"$WP_DIR\"" "$ZSH_RC"; then
+            sed -i "s|^export WALLPAPER_DIR=.*|export WALLPAPER_DIR=\"$WP_DIR\"|" "$ZSH_RC"
+        fi
     fi
 
     # 2. Regenerate settings.lua using template
@@ -74,7 +85,7 @@ compile_settings() {
     sed -e "s|{{KB_LAYOUT}}|$LANG|g" \
         -e "s|{{KB_OPTIONS}}|$KB_OPT|g" \
         "$TMPL_DIR/settings.lua.template" > "${SETTINGS_CONF}.tmp.$$"
-    mv -f "${SETTINGS_CONF}.tmp.$$" "$SETTINGS_CONF"
+    install_if_changed "${SETTINGS_CONF}.tmp.$$" "$SETTINGS_CONF" && NONMON_CHANGED=1
 
     # 3. Regenerate autostart.lua
     echo "Regenerating autostart.lua..."
@@ -87,13 +98,13 @@ compile_settings() {
         echo "    hl.exec_cmd(\"bash -c 'sleep 1 && ~/.config/hypr/scripts/qs_manager.sh toggle guide'\")" >> "${AUTOSTART_CONF}.tmp.$$"
     fi
     echo "end)" >> "${AUTOSTART_CONF}.tmp.$$"
-    mv -f "${AUTOSTART_CONF}.tmp.$$" "$AUTOSTART_CONF"
+    install_if_changed "${AUTOSTART_CONF}.tmp.$$" "$AUTOSTART_CONF" && NONMON_CHANGED=1
 
     # 4. Regenerate keybindings.lua
     echo "Regenerating keybindings.lua..."
     cp "$TMPL_DIR/keybinds.lua.template" "${KEYBINDS_CONF}.tmp.$$"
     jq -r '.keybinds[]? | "hl.bind(\"\(if (.mods // "") != "" and (.mods | gsub("^\\s+|\\s+$"; "")) != "" then (((.mods | gsub("\\$mainMod"; "SUPER") | gsub("^\\s+|\\s+$"; "") | gsub("\\s+"; " + ")) + " + ")) else "" end)\(.key // "")\", \(if .dispatcher == "lua" then "function() " + .command + " end" elif .dispatcher == "exec" then "hl.dsp.exec_cmd(" + (.command | tojson) + ")" elif .dispatcher == "workspace" then "hl.dsp.focus({ workspace = " + (.command | tojson) + " })" elif .dispatcher == "movetoworkspace" then "hl.dsp.window.move({ workspace = " + (.command | tojson) + " })" elif .dispatcher == "movefocus" then "hl.dsp.focus({ direction = " + (.command | tojson) + " })" elif .dispatcher == "movewindow" then "hl.dsp.window.move({ direction = " + (.command | tojson) + " })" elif .dispatcher == "resizeactive" then "hl.dsp.window.resize({ x = " + (.command | split(" ")[0]) + ", y = " + (.command | split(" ")[1]) + ", relative = true })" elif .dispatcher == "killactive" then "hl.dsp.window.close()" elif .dispatcher == "togglefloating" then "hl.dsp.window.float({ action = \"toggle\" })" elif .dispatcher == "togglesplit" then "hl.dsp.layout(\"togglesplit\")" elif .dispatcher == "fullscreen" then (if .command == "1" or .command == "maximized" then "hl.dsp.window.fullscreen({ mode = \"maximized\" })" else "hl.dsp.window.fullscreen()" end) else "hl.dsp." + .dispatcher + "(" + (.command | tojson) + ")" end)\(if .type == "binde" then ", { repeating = true }" elif .type == "bindl" then ", { locked = true }" elif .type == "bindel" then ", { repeating = true, locked = true }" elif .type == "bindr" then ", { release = true }" elif .type == "bindrl" or .type == "bindlr" then ", { release = true, locked = true }" else "" end))"' "$SETTINGS_FILE" >> "${KEYBINDS_CONF}.tmp.$$"
-    mv -f "${KEYBINDS_CONF}.tmp.$$" "$KEYBINDS_CONF"
+    install_if_changed "${KEYBINDS_CONF}.tmp.$$" "$KEYBINDS_CONF" && NONMON_CHANGED=1
 
     # 5. Regenerate monitors.lua
     echo "Regenerating monitors.lua..."
@@ -104,22 +115,18 @@ compile_settings() {
     fi
     # Always append a fallback rule so newly plugged unknown monitors get sane defaults
     echo 'hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })' >> "${MONITORS_CONF}.tmp.$$"
-    mv -f "${MONITORS_CONF}.tmp.$$" "$MONITORS_CONF"
+    install_if_changed "${MONITORS_CONF}.tmp.$$" "$MONITORS_CONF" && MON_CHANGED=1
 
-    # Hash after changes
-    NEW_NONMON_HASH=$(md5sum "$SETTINGS_CONF" "$KEYBINDS_CONF" "$AUTOSTART_CONF" "$ENV_CONF" 2>/dev/null | md5sum)
-    NEW_MON_HASH=$(md5sum "$MONITORS_CONF" 2>/dev/null | md5sum)
-
-    if [ "$OLD_MON_HASH" != "$NEW_MON_HASH" ]; then
+    if [ "$MON_CHANGED" -eq 1 ]; then
         # Monitor layout actually changed — full reload needed
         echo "Monitor config changed, reloading Hyprland..."
         hyprctl reload
-    elif [ "$OLD_NONMON_HASH" != "$NEW_NONMON_HASH" ]; then
+    elif [ "$NONMON_CHANGED" -eq 1 ]; then
         # Non-monitor settings changed (keybinds, autostart, input, env) — reload safe, no display flicker
         echo "Non-monitor config changed, reloading Hyprland..."
         hyprctl reload
     else
-        # Nothing that affects Hyprland changed (e.g. uiScale, weatherApiKey) — skip reload entirely
+        # Nothing that affects Hyprland changed (e.g. uiScale, weatherApiKey, nbaTickerEnabled) — skip reload entirely
         echo "No Hyprland config changes detected, skipping reload."
     fi
 }
