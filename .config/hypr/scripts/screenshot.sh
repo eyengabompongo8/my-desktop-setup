@@ -234,10 +234,14 @@ if [ -f "$CACHE_DIR/rec_pid" ]; then
         rm -f "$CACHE_DIR/pw_modules"
     fi
 
-    # 4. SEND FINAL NOTIFICATION
+    # 4. COPY TO CLIPBOARD & SEND FINAL NOTIFICATION
     if [ -n "$FINAL_FILE" ] && [ -s "$FINAL_FILE" ]; then
+        VIDEO_URI=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$FINAL_FILE")
+        if [ -n "$VIDEO_URI" ]; then
+            printf '%s\r\n' "$VIDEO_URI" | wl-copy -t text/uri-list
+        fi
         (
-            ACTION=$(notify-send -a "Screen Recorder" -i "video-x-generic" -A "default=Open Folder" "⏺ Recording Saved" "File: $(basename "$FINAL_FILE")\nFolder: $RECORD_DIR")
+            ACTION=$(notify-send -a "Screen Recorder" -i "video-x-generic" -A "default=Open Folder" "⏺ Recording Saved" "Copied to clipboard\nFile: $(basename "$FINAL_FILE")\nFolder: $RECORD_DIR")
             if [ "$ACTION" = "default" ]; then
                 if command -v nautilus &> /dev/null; then
                     nautilus "$RECORD_DIR"

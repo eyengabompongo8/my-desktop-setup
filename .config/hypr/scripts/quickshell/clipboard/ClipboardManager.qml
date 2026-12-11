@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import "../"
@@ -48,6 +49,20 @@ Item {
     property bool previewAnimationDone: false
     property string fullTextPreview: ""
     property int pendingIndex: -1
+    property bool videoPreviewMuted: false
+
+    function formatMs(ms) {
+        let totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+        let h = Math.floor(totalSec / 3600);
+        let m = Math.floor((totalSec % 3600) / 60);
+        let sec = totalSec % 60;
+        let secStr = sec < 10 ? "0" + sec : "" + sec;
+        if (h > 0) {
+            let mStr = m < 10 ? "0" + m : "" + m;
+            return h + ":" + mStr + ":" + secStr;
+        }
+        return m + ":" + secStr;
+    }
 
     property real layoutWidth: width
     property real layoutHeight: height
@@ -71,6 +86,27 @@ Item {
         if (!previewMode) {
             fullTextPreview = "";
             previewAnimationDone = false;
+            videoPreviewContainer.userPaused = false;
+            videoPreviewPlayer.stop();
+        } else {
+            videoPreviewContainer.userPaused = false;
+            if (videoPreviewPlayer.source.toString() !== "") {
+                Qt.callLater(() => {
+                    if (window.previewMode && !videoPreviewContainer.userPaused) {
+                        videoPreviewPlayer.play();
+                    }
+                });
+            }
+        }
+    }
+
+    function toggleVideoPlayback() {
+        if (videoPreviewPlayer.playbackState === MediaPlayer.PlayingState) {
+            videoPreviewContainer.userPaused = true;
+            videoPreviewPlayer.pause();
+        } else {
+            videoPreviewContainer.userPaused = false;
+            videoPreviewPlayer.play();
         }
     }
 
@@ -149,11 +185,21 @@ Item {
         clipFetcher.running = true;
     }
 
+    function matchesSearch(item, q) {
+        if (q === "" || item.type === "image") return true;
+        if (item.type === "video") {
+            return (item.fileName && item.fileName.toLowerCase().includes(q)) ||
+                   (item.videoPath && item.videoPath.toLowerCase().includes(q)) ||
+                   "video".includes(q);
+        }
+        return item.content.toLowerCase().includes(q);
+    }
+
     function appendClips(newItems) {
         let q = searchInput.text.toLowerCase();
         for (let i = 0; i < newItems.length; i++) {
             allClips.push(newItems[i]);
-            if (q === "" || newItems[i].type === "image" || newItems[i].content.toLowerCase().includes(q)) {
+            if (matchesSearch(newItems[i], q)) {
                 clipModel.append(newItems[i]);
             }
         }
@@ -176,7 +222,7 @@ Item {
         clipModel.clear();
 
         for (let i = 0; i < allClips.length; i++) {
-            if (allClips[i].type === "image" || allClips[i].content.toLowerCase().includes(q)) {
+            if (matchesSearch(allClips[i], q)) {
                 clipModel.append(allClips[i]);
             }
         }
@@ -186,8 +232,17 @@ Item {
         }
     }
 
-    function copyToClipboard(id) {
-        Quickshell.execDetached(["bash", "-c", "cliphist decode " + id + " | wl-copy"]);
+    function copyToClipboard(id, type, videoPath) {
+        if (type === "video" && videoPath) {
+            Quickshell.execDetached([
+                "bash", "-c",
+                "uri=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' \"$1\") && printf '%s\\r\\n' \"$uri\" | wl-copy -t text/uri-list",
+                "_",
+                videoPath
+            ]);
+        } else {
+            Quickshell.execDetached(["bash", "-c", "cliphist decode " + id + " | wl-copy"]);
+        }
         Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
     }
 
@@ -221,6 +276,8 @@ Item {
                 clipFetcher.command = ["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.py", 0, window.fetchLimit, paths.getCacheDir("clipboard")];
                 clipFetcher.running = true;
             } else {
+                window.previewMode = false;
+                videoPreviewPlayer.stop();
                 searchInput.text = "";
                 window.pendingIndex = -1;
                 
@@ -432,6 +489,11 @@ Item {
                     }
 
                     Keys.onPressed: (event) => {
+                        if (window.previewMode && previewMorph.curItem && previewMorph.curItem.type === "video" && event.key === Qt.Key_Space) {
+                            window.toggleVideoPlayback();
+                            event.accepted = true;
+                            return;
+                        }
                         if (event.modifiers & Qt.ControlModifier) {
                             if (event.key === Qt.Key_H) { navLeft(); event.accepted = true; }
                             else if (event.key === Qt.Key_L) { navRight(); event.accepted = true; }
@@ -447,7 +509,8 @@ Item {
                     
                     Keys.onReturnPressed: {
                         if (clipList.currentIndex >= 0 && clipList.currentIndex < clipModel.count) {
-                            copyToClipboard(clipModel.get(clipList.currentIndex).id);
+                            let cur = clipModel.get(clipList.currentIndex);
+                            copyToClipboard(cur.id, cur.type, cur.videoPath);
                         }
                         event.accepted = true;
                     }
@@ -738,6 +801,67 @@ Item {
                         }
                     }
 
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: window.s(4)
+                        visible: model.type === "video"
+                        color: "transparent"
+                        radius: window.s(6)
+                        clip: true
+
+                        Image {
+                            anchors.fill: parent
+                            source: model.type === "video" ? "file://" + model.content : ""
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: true
+                            smooth: true
+                            mipmap: true
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: window.s(36)
+                            height: window.s(36)
+                            radius: width / 2
+                            color: Qt.alpha(window.crust, 0.72)
+                            border.width: 1
+                            border.color: Qt.alpha(window.text, 0.18)
+
+                            Text {
+                                anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: window.s(1)
+                                text: "󰐊"
+                                font.family: "SF Pro "
+                                font.pixelSize: window.s(18)
+                                color: window.text
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: window.s(6)
+                            visible: model.duration !== undefined && model.duration !== ""
+                            width: durationTxt.implicitWidth + window.s(10)
+                            height: window.s(18)
+                            radius: window.s(5)
+                            color: Qt.alpha(window.crust, 0.78)
+                            border.width: 1
+                            border.color: Qt.alpha(window.text, 0.12)
+
+                            Text {
+                                id: durationTxt
+                                anchors.centerIn: parent
+                                text: model.duration || ""
+                                font.family: "SF Compact Display"
+                                font.pixelSize: window.s(10)
+                                font.weight: Font.Medium
+                                color: window.text
+                            }
+                        }
+                    }
+
                     Item {
                         anchors.fill: parent
                         anchors.margins: window.s(12)
@@ -777,7 +901,7 @@ Item {
                                 window.previewMode = true;
                                 window.updatePreviewText();
                             } else {
-                                copyToClipboard(model.id);
+                                copyToClipboard(model.id, model.type, model.videoPath);
                             }
                         }
                     }
@@ -842,6 +966,177 @@ Item {
                 
                 opacity: window.previewMode ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 150;  } }
+            }
+
+            Item {
+                id: videoPreviewContainer
+                property bool userPaused: false
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: window.s(16)
+                visible: previewMorph.curItem && previewMorph.curItem.type === "video"
+                opacity: window.previewMode ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                MediaPlayer {
+                    id: videoPreviewPlayer
+                    source: (window.previewMode && previewMorph.curItem && previewMorph.curItem.type === "video")
+                            ? ("file://" + previewMorph.curItem.videoPath)
+                            : ""
+                    loops: MediaPlayer.Infinite
+                    audioOutput: AudioOutput {
+                        id: videoPreviewAudio
+                        muted: window.videoPreviewMuted
+                        volume: 0.85
+                    }
+                    videoOutput: videoPreviewOutput
+                    onSourceChanged: {
+                        if (window.previewMode && !videoPreviewContainer.userPaused && source.toString() !== "") {
+                            play();
+                        }
+                    }
+                    onMediaStatusChanged: {
+                        if (window.previewMode && !videoPreviewContainer.userPaused &&
+                                (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) &&
+                                playbackState !== MediaPlayer.PlayingState) {
+                            play();
+                        }
+                    }
+                }
+
+                VideoOutput {
+                    id: videoPreviewOutput
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: videoControlsBar.top
+                    anchors.bottomMargin: window.s(10)
+                    fillMode: VideoOutput.PreserveAspectFit
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.toggleVideoPlayback()
+                    }
+                }
+
+                Rectangle {
+                    id: videoControlsBar
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: window.s(38)
+                    radius: window.s(8)
+                    color: Qt.alpha(window.crust, 0.82)
+                    border.width: 1
+                    border.color: Qt.alpha(window.text, 0.12)
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: window.s(10)
+                        anchors.rightMargin: window.s(10)
+                        spacing: window.s(10)
+
+                        Rectangle {
+                            Layout.preferredWidth: window.s(26)
+                            Layout.preferredHeight: window.s(26)
+                            radius: window.s(6)
+                            color: playPauseMa.containsMouse ? Qt.alpha(window.surface0, 0.8) : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: videoPreviewPlayer.playbackState === MediaPlayer.PlayingState ? "󰏤" : "󰐊"
+                                font.family: "SF Pro "
+                                font.pixelSize: window.s(14)
+                                color: window.text
+                            }
+
+                            MouseArea {
+                                id: playPauseMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: window.toggleVideoPlayback()
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: window.s(16)
+
+                            Rectangle {
+                                id: seekTrack
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: window.s(4)
+                                radius: window.s(2)
+                                color: Qt.alpha(window.surface2, 0.6)
+
+                                Rectangle {
+                                    width: videoPreviewPlayer.duration > 0
+                                           ? Math.min(parent.width, parent.width * (videoPreviewPlayer.position / videoPreviewPlayer.duration))
+                                           : 0
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: window.mauve
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: (mouse) => {
+                                    if (videoPreviewPlayer.duration > 0) {
+                                        let ratio = Math.max(0, Math.min(1, mouse.x / width));
+                                        videoPreviewPlayer.position = Math.floor(ratio * videoPreviewPlayer.duration);
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: window.formatMs(videoPreviewPlayer.position) + " / " + window.formatMs(videoPreviewPlayer.duration)
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(11)
+                            color: window.subtext0
+                        }
+
+                        Text {
+                            Layout.maximumWidth: window.s(180)
+                            text: previewMorph.curItem ? (previewMorph.curItem.fileName || "") : ""
+                            font.family: "SF Compact Text"
+                            font.pixelSize: window.s(11)
+                            color: window.text
+                            elide: Text.ElideMiddle
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: window.s(26)
+                            Layout.preferredHeight: window.s(26)
+                            radius: window.s(6)
+                            color: muteMa.containsMouse ? Qt.alpha(window.surface0, 0.8) : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: window.videoPreviewMuted ? "󰖁" : "󰕾"
+                                font.family: "SF Pro "
+                                font.pixelSize: window.s(14)
+                                color: window.videoPreviewMuted ? window.subtext0 : window.text
+                            }
+
+                            MouseArea {
+                                id: muteMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: window.videoPreviewMuted = !window.videoPreviewMuted
+                            }
+                        }
+                    }
+                }
             }
             
             Flickable {
