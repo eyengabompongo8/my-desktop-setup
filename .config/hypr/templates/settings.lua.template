@@ -60,7 +60,7 @@ hl.config({
             intensity = 0.25,
             stiffness = 180,
             damping = 12,
-            mass = 1
+            mass = 0.01
         }
     },
     animations = {
