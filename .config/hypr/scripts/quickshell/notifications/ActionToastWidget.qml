@@ -118,19 +118,20 @@ Item {
                     color: Qt.alpha(actionToastRoot.mauve, 0.14)
 
                     Rectangle {
+                        id: actionTimeoutFill
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         radius: height / 2
                         color: actionToastRoot.mauve
-                        width: parent.width
+                        property real progress: 1.0
+                        width: Math.max(0, actionTimeoutTrack.width * progress)
 
-                        NumberAnimation on width {
-                            from: actionTimeoutTrack.width
-                            to: 0
+                        NumberAnimation on progress {
+                            from: 1.0
+                            to: 0.0
                             duration: 4000
-                            running: dismissTimer.running && actionTimeoutTrack.width > 0
-                            paused: cardMouse.containsMouse
+                            running: dismissTimer.running
                         }
                     }
                 }

@@ -197,19 +197,20 @@ Item {
                         color: Qt.alpha(_theme.text, 0.06)
 
                         Rectangle {
+                            id: timeoutFill
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
                             radius: height / 2
                             color: Qt.alpha(_theme.mauve, 0.65)
-                            width: parent.width
+                            property real progress: 1.0
+                            width: Math.max(0, timeoutTrack.width * progress)
 
-                            NumberAnimation on width {
-                                from: timeoutTrack.width
-                                to: 0
+                            NumberAnimation on progress {
+                                from: 1.0
+                                to: 0.0
                                 duration: cardDelegate.effectiveTimeout > 0 ? cardDelegate.effectiveTimeout : 5000
-                                running: dismissTimer.running && timeoutTrack.width > 0
-                                paused: cardHoverHandler.hovered || cardMouse.containsMouse
+                                running: dismissTimer.running
                             }
                         }
                     }
