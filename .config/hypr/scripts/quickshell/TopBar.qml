@@ -91,6 +91,25 @@ Variants {
             property alias centerHoverCloseTimer: centerHoverCloseTimer
             readonly property bool nbaTickerEnabled: Config.nbaTickerEnabled
 
+            // 0 = three separate pills, 1 = center pill expanded to meet left & right pills
+            property real unifiedExpand: 0.0
+            Component.onCompleted: {
+                unifiedExpand = nbaTickerEnabled ? 1.0 : 0.0;
+            }
+            onNbaTickerEnabledChanged: {
+                unifiedExpandAnim.stop();
+                unifiedExpandAnim.to = nbaTickerEnabled ? 1.0 : 0.0;
+                unifiedExpandAnim.start();
+            }
+            NumberAnimation {
+                id: unifiedExpandAnim
+                target: barWindow
+                property: "unifiedExpand"
+                duration: 280
+                easing.type: Easing.OutCubic
+            }
+            readonly property bool unifiedSettled: nbaTickerEnabled && unifiedExpand >= 0.995
+
             function toggleNbaTicker() {
                 topBarScope.toggleNbaTicker();
             }
@@ -763,7 +782,7 @@ Variants {
                 id: barContainer
                 anchors.fill: parent
 
-                // Static full-width unified bar backdrop for NBA ticker mode (never re-triangulates on popup open/close)
+                // Static full-width unified bar backdrop for NBA ticker mode (swaps in once pills have expanded to meet)
                 Rectangle {
                     id: unifiedBarBg
                     z: 0
@@ -772,15 +791,11 @@ Variants {
                     width: barWindow.width
                     height: rightBox.effectiveTopBarHeight
                     readonly property real earR: barWindow.s(14)
-                    color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
-                    opacity: (barWindow.nbaTickerEnabled && rightBox.showLayout && height > 1) ? 1.0 : 0.0
+                    readonly property color fillCol: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
+                    readonly property color lineCol: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                    color: fillCol
+                    opacity: (barWindow.unifiedSettled && rightBox.showLayout && height > 1) ? 1.0 : 0.0
                     visible: opacity > 0.01 && height > 1
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 180
-                            easing.type: barWindow.nbaTickerEnabled ? Easing.OutQuad : Easing.InQuad
-                        }
-                    }
                     Behavior on color { ColorAnimation { duration: 200 } }
 
                     // Bottom hairline border (stops at nbaRightDropdownBg left edge to avoid any seam)
@@ -790,7 +805,7 @@ Variants {
                         anchors.rightMargin: (nbaRightDropdownBg.visible && nbaRightDropdownBg.width > 2) ? nbaRightDropdownBg.width : 0
                         anchors.bottom: parent.bottom
                         height: 1
-                        color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        color: unifiedBarBg.lineCol
                         Behavior on color { ColorAnimation { duration: 200 } }
                     }
 
@@ -804,7 +819,7 @@ Variants {
                         layer.samples: 4
                         smooth: true
                         ShapePath {
-                            fillColor: unifiedBarBg.color
+                            fillColor: unifiedBarBg.fillCol
                             strokeColor: "transparent"
                             strokeWidth: 0
                             PathSvg {
@@ -833,7 +848,7 @@ Variants {
                         layer.samples: 4
                         smooth: true
                         ShapePath {
-                            fillColor: unifiedBarBg.color
+                            fillColor: unifiedBarBg.fillCol
                             strokeColor: "transparent"
                             strokeWidth: 0
                             PathSvg {
@@ -886,7 +901,8 @@ Variants {
                     id: nbaTicker
                     z: 2
                     barWindow: barWindow
-                    active: barWindow.nbaTickerEnabled
+                    active: barWindow.nbaTickerEnabled && barWindow.unifiedExpand >= 0.95
+                    visible: barWindow.nbaTickerEnabled && barWindow.unifiedExpand >= 0.95
                     isBarVisible: !barWindow.isRightPillHidden && rightBox.showLayout
                     speedPxPerSec: Config.nbaTickerSpeed
                     y: 0
@@ -1010,14 +1026,8 @@ Variants {
                             : 0
                         isOpen: barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
                         fullWidthMode: false
-                        opacity: barWindow.nbaTickerEnabled ? 0.0 : 1.0
+                        opacity: barWindow.unifiedSettled ? 0.0 : 1.0
                         visible: opacity > 0.01
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 180
-                                easing.type: barWindow.nbaTickerEnabled ? Easing.InQuad : Easing.OutQuad
-                            }
-                        }
                         earRadius: barWindow.s(14)
                         bottomRadius: barWindow.s(14)
                         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)

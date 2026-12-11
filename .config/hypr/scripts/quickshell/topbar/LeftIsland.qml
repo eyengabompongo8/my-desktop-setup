@@ -82,14 +82,8 @@ Item {
         bottomRadius: leftBox.barWindow.s(14)
         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-        opacity: leftBox.unifiedMode ? 0.0 : 1.0
+        opacity: leftBox.barWindow.unifiedSettled ? 0.0 : 1.0
         visible: opacity > 0.01
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 180
-                easing.type: leftBox.unifiedMode ? Easing.InQuad : Easing.OutQuad
-            }
-        }
         Behavior on fillColor { ColorAnimation { duration: 200 } }
         Behavior on strokeColor { ColorAnimation { duration: 200 } }
     }
