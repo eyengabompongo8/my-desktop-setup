@@ -45,6 +45,7 @@ Item {
     property real monWidth: 1920
     property real monHeight: 1080
     property var workspacesData: []
+    property int toplevelRevision: 0
 
     Timer {
         id: focusTimer
@@ -69,7 +70,7 @@ Item {
 
     // Monocle window aspect ratio (usable workspace area: monWidth / usable height)
     readonly property real monocleRatio: (monWidth > 0 && monHeight > 60) ? ((monWidth - 12) / (monHeight - 68)) : (16.0 / 9.0)
-    readonly property real targetMasterWidth: window.s(980)
+    readonly property real targetMasterWidth: window.s(1400)
     readonly property real targetMasterHeight: Math.round(2 * (((targetMasterWidth - window.s(48)) / 4) / monocleRatio + window.s(22)) + window.s(102))
 
     // Drag & Drop State Tracking
@@ -307,10 +308,11 @@ Item {
         }
 
         window.workspacesData = resultList;
+        window.toplevelRevision++;
         window.syncSelectedIndex();
     }
 
-    function getToplevelForAddress(addr) {
+    function getToplevelForAddress(addr, _rev) {
         if (!addr || typeof Hyprland === "undefined" || !Hyprland.toplevels) return null;
         let target = addr.toString().replace(/^0x/i, "").toLowerCase();
         let list = Hyprland.toplevels.values;
@@ -361,6 +363,15 @@ Item {
         function onFocusedWorkspaceChanged() {
             if (window.visible && !window.isDragging && !window.isDraggingWorkspace) {
                 reSyncTimer.restart();
+            }
+        }
+    }
+
+    Connections {
+        target: (typeof Hyprland !== "undefined" && Hyprland.toplevels) ? Hyprland.toplevels : null
+        function onValuesChanged() {
+            if (window.visible) {
+                window.toplevelRevision++;
             }
         }
     }
@@ -1092,41 +1103,111 @@ Item {
                                         color: winDragArea.containsMouse
                                             ? Qt.alpha(window.surface1, 0.85)
                                             : (winData.floating ? Qt.alpha(window.surface1, 0.72) : Qt.alpha(window.surface0, 0.70))
-                                        border.color: winDragArea.containsMouse
-                                            ? window.mauve
-                                            : (winData.floating ? Qt.alpha(window.yellow, 0.75) : window.hairlineStrong)
-                                        border.width: winDragArea.containsMouse ? 2 : 1
-                                        clip: true
 
                                         Behavior on color { ColorAnimation { duration: 120 } }
-                                        Behavior on border.color { ColorAnimation { duration: 120 } }
 
-                                        // Live Screencopy Background Preview (Aspect-Crop to Fill Container)
+                                        // Live Screencopy Background Preview (Inset so corners stay cleanly inside rounded border with zero FBO overhead)
                                         Item {
                                             id: scCropWrapper
                                             anchors.fill: parent
+                                            anchors.margins: window.s(2)
                                             clip: true
-                                            visible: scView.hasContent
+                                            opacity: scView.hasContent ? 1 : 0
 
-                                            readonly property real srcRatio: window.monocleRatio
+                                            readonly property real srcRatio: (scView.sourceSize.width > 0 && scView.sourceSize.height > 0)
+                                                ? (scView.sourceSize.width / scView.sourceSize.height)
+                                                : window.monocleRatio
+                                            readonly property real containerRatio: (scCropWrapper.width / Math.max(1, scCropWrapper.height))
 
-                                            readonly property real containerRatio: (winMiniCard.width / Math.max(1, winMiniCard.height))
+                                            Behavior on opacity { NumberAnimation { duration: 120 } }
 
                                             ScreencopyView {
                                                 id: scView
-                                                width: (scCropWrapper.srcRatio > scCropWrapper.containerRatio) ? (winMiniCard.height * scCropWrapper.srcRatio) : winMiniCard.width
-                                                height: (scCropWrapper.srcRatio > scCropWrapper.containerRatio) ? winMiniCard.height : (winMiniCard.width / scCropWrapper.srcRatio)
+                                                width: (scCropWrapper.srcRatio > scCropWrapper.containerRatio) ? (scCropWrapper.height * scCropWrapper.srcRatio) : scCropWrapper.width
+                                                height: (scCropWrapper.srcRatio > scCropWrapper.containerRatio) ? scCropWrapper.height : (scCropWrapper.width / scCropWrapper.srcRatio)
                                                 anchors.centerIn: parent
 
-                                                captureSource: window.getToplevelForAddress(winData.address)
-                                                live: window.visible
+                                                captureSource: window.getToplevelForAddress(winData.address, window.toplevelRevision)
+                                                live: false
                                                 paintCursor: false
+
+                                                property int retryCount: 0
+                                                onHasContentChanged: {
+                                                    if (hasContent) retryCount = 0;
+                                                }
+                                                onCaptureSourceChanged: {
+                                                    if (window.visible && captureSource) {
+                                                        scView.captureFrame();
+                                                    }
+                                                }
+                                                Component.onCompleted: {
+                                                    if (window.visible && captureSource) {
+                                                        scView.captureFrame();
+                                                    }
+                                                }
+                                            }
+
+                                            // Throttled ~4.5 FPS refresh only while hovered
+                                            Timer {
+                                                id: hoverRefreshTimer
+                                                interval: 220
+                                                repeat: true
+                                                running: window.visible && winDragArea.containsMouse && scView.captureSource !== null
+                                                onTriggered: scView.captureFrame()
+                                            }
+
+                                            Connections {
+                                                target: window
+                                                function onVisibleChanged() {
+                                                    if (window.visible && scView.captureSource) {
+                                                        scView.captureFrame();
+                                                    }
+                                                }
+                                            }
+
+                                            Connections {
+                                                target: scCropWrapper
+                                                function onWidthChanged() {
+                                                    if (window.visible && scView.captureSource) {
+                                                        resizeCaptureTimer.restart();
+                                                    }
+                                                }
+                                                function onHeightChanged() {
+                                                    if (window.visible && scView.captureSource) {
+                                                        resizeCaptureTimer.restart();
+                                                    }
+                                                }
+                                            }
+
+                                            Timer {
+                                                id: resizeCaptureTimer
+                                                interval: 80
+                                                repeat: false
+                                                onTriggered: {
+                                                    if (window.visible && scView.captureSource) {
+                                                        scView.captureFrame();
+                                                    }
+                                                }
+                                            }
+
+                                            Timer {
+                                                id: captureRetryTimer
+                                                interval: 200
+                                                repeat: true
+                                                running: window.visible && !scView.hasContent && scView.retryCount < 10
+                                                onTriggered: {
+                                                    scView.retryCount++;
+                                                    if (!scView.captureSource) {
+                                                        window.toplevelRevision++;
+                                                    } else {
+                                                        scView.captureFrame();
+                                                    }
+                                                }
                                             }
 
                                             // Subtle Gradient Readability Scrim
                                             Rectangle {
                                                 anchors.fill: parent
-                                                radius: window.s(7)
                                                 gradient: Gradient {
                                                     orientation: Gradient.Vertical
                                                     GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.15) }
@@ -1134,6 +1215,21 @@ Item {
                                                     GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.62) }
                                                 }
                                             }
+                                        }
+
+                                        // Crisp Border Highlight Overlay (Always Above Screencopy Preview)
+                                        Rectangle {
+                                            id: winBorderOverlay
+                                            anchors.fill: parent
+                                            z: 10
+                                            radius: winMiniCard.radius
+                                            color: "transparent"
+                                            border.color: winDragArea.containsMouse
+                                                ? window.mauve
+                                                : (winData.floating ? Qt.alpha(window.yellow, 0.75) : window.hairlineStrong)
+                                            border.width: winDragArea.containsMouse ? window.s(2) : 1
+
+                                            Behavior on border.color { ColorAnimation { duration: 120 } }
                                         }
 
                                         // Centered Icon Pill + Crisp Title
