@@ -208,6 +208,27 @@ Item {
         }
     }
 
+    // Invisible hover-bridge spanning the vertical gap between appTrackerPill and previewCard
+    Item {
+        id: previewHoverBridge
+        z: 998
+        visible: previewCard.visible
+        x: previewCard.x
+        y: appTrackerPill.height
+        width: previewCard.width
+        height: appTrackerPill.s(9)
+
+        HoverHandler {
+            onHoveredChanged: {
+                if (hovered) {
+                    previewCloseTimer.stop();
+                } else {
+                    previewCloseTimer.restart();
+                }
+            }
+        }
+    }
+
     // Taskbar Window Preview Card Hover
     Rectangle {
         id: previewCard
@@ -225,7 +246,7 @@ Item {
         width: appTrackerPill.s(260)
         height: cardContentCol.implicitHeight
 
-        y: appTrackerPill.height + appTrackerPill.s(6)
+        y: appTrackerPill.height + appTrackerPill.s(9)
 
         property real idealX: appTrackerPill.activeBtnX + (appTrackerPill.activeBtnWidth / 2) - (width / 2)
         x: {
