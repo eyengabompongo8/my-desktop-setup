@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -11,124 +12,155 @@ import "./topbar"
 import "./shapes"
 import "./nba"
 
+Scope {
+    id: topBarScope
+
+    property bool isBarHidden: false
+    property bool forceUpdateShow: false
+    property bool pendingReload: false
+
+    signal rightPanelCommand(string cmd, string widget)
+    signal cancelCenterCloseRequested()
+    signal setWidgetHoveredRequested(bool hovered)
+
+    function toggleNbaTicker() {
+        Config.setNbaTickerEnabled(!Config.nbaTickerEnabled);
+    }
+
+    function setNbaTicker(enabled) {
+        Config.setNbaTickerEnabled(Boolean(enabled));
+    }
+
+    TopBarState {
+        id: sharedBarState
+    }
+
+    IpcHandler {
+        target: "topbar"
+        function forceReload() {
+            Quickshell.reload(true)
+        }
+        function queueReload() {
+            if (sharedBarState.activeWidget !== "settings") {
+                Quickshell.reload(true)
+            } else {
+                topBarScope.pendingReload = true
+            }
+        }
+        function toggleUpdate() {
+            topBarScope.forceUpdateShow = !topBarScope.forceUpdateShow
+        }
+        function toggleBar() {
+            topBarScope.isBarHidden = !topBarScope.isBarHidden;
+        }
+        function hideBar() {
+            topBarScope.isBarHidden = true;
+        }
+        function showBar() {
+            topBarScope.isBarHidden = false;
+        }
+        function toggleNbaTicker() {
+            topBarScope.toggleNbaTicker();
+        }
+        function setNbaTicker(enabled: bool) {
+            topBarScope.setNbaTicker(enabled);
+        }
+        function cancelCenterClose() {
+            topBarScope.cancelCenterCloseRequested();
+        }
+        function setWidgetHovered(hovered: bool) {
+            topBarScope.setWidgetHoveredRequested(hovered);
+        }
+        function handleActionLatest() {
+            NotificationService.activateLatestNotification();
+        }
+        function invokeNotificationAction(uid: int, actionId: string) {
+            NotificationService.invokeAction(uid, actionId);
+        }
+        function handleRightPanel(cmd: string, widget: string) {
+            topBarScope.rightPanelCommand(cmd, widget);
+        }
+    }
+
 Variants {
     model: Quickshell.screens
 
     delegate: Component {
         PanelWindow {
             id: barWindow
-            property bool pendingReload: false
             property alias centerHoverCloseTimer: centerHoverCloseTimer
             readonly property bool nbaTickerEnabled: Config.nbaTickerEnabled
 
             function toggleNbaTicker() {
-                Config.setNbaTickerEnabled(!Config.nbaTickerEnabled);
+                topBarScope.toggleNbaTicker();
             }
 
             function setNbaTicker(enabled) {
-                Config.setNbaTickerEnabled(Boolean(enabled));
+                topBarScope.setNbaTicker(enabled);
             }
 
             Caching { id: paths }
 
-            TopBarState {
-                id: barState
-            }
+            readonly property var barState: sharedBarState
 
             FullscreenTracker {
                 id: fsTracker
                 screen: barWindow.screen
             }
 
-            // State aliases for top-level access
-            property alias activeWidget: barState.activeWidget
+            // State bindings for top-level access
+            readonly property string activeWidget: sharedBarState.activeWidget
             readonly property bool isSettingsOpen: activeWidget === "settings"
-            property alias showHelpIcon: barState.showHelpIcon
-            property alias isRecording: barState.isRecording
+            readonly property bool showHelpIcon: sharedBarState.showHelpIcon
+            readonly property bool isRecording: sharedBarState.isRecording
             property bool updateAvailable: false
-            property bool forceUpdateShow: false
+            readonly property bool forceUpdateShow: topBarScope.forceUpdateShow
             property bool isUpdateVisible: updateAvailable || forceUpdateShow
-            property alias workspaceCount: barState.workspaceCount
-            property alias hasHwFeatures: barState.hasHwFeatures
-            property alias hasHwBatteryThreshold: barState.hasHwBatteryThreshold
-            property alias hasHwTurbo: barState.hasHwTurbo
-            property alias isHwTurboOn: barState.isHwTurboOn
-            property alias isDesktop: barState.isDesktop
-            property alias ethStatus: barState.ethStatus
-            property alias isStartupReady: barState.isStartupReady
-            property alias startupCascadeFinished: barState.startupCascadeFinished
-            property alias isDataReady: barState.isDataReady
-            property alias timeStr: barState.timeStr
-            property alias dateStr: barState.dateStr
-            property alias weatherIcon: barState.weatherIcon
-            property alias weatherTemp: barState.weatherTemp
-            property alias weatherHex: barState.weatherHex
-            property alias wifiStatus: barState.wifiStatus
-            property alias wifiIcon: barState.wifiIcon
-            property alias wifiSsid: barState.wifiSsid
-            property alias btStatus: barState.btStatus
-            property alias btIcon: barState.btIcon
-            property alias btDevice: barState.btDevice
-            property alias volPercent: barState.volPercent
-            property alias volIcon: barState.volIcon
-            property alias isMuted: barState.isMuted
-            property alias batPercent: barState.batPercent
-            property alias batIcon: barState.batIcon
-            property alias batStatus: barState.batStatus
-            property alias workspacesModel: barState.workspacesModel
-            property alias musicData: barState.musicData
-            property alias displayTitle: barState.displayTitle
-            property alias displayTime: barState.displayTime
-            property alias displayArtUrl: barState.displayArtUrl
-            property alias isMediaActive: barState.isMediaActive
-            property alias isWifiOn: barState.isWifiOn
-            property alias isBtOn: barState.isBtOn
-            property alias showEthernet: barState.showEthernet
-            property alias isSoundActive: barState.isSoundActive
-            property alias batDynamicColor: barState.batDynamicColor
+            readonly property int workspaceCount: sharedBarState.workspaceCount
+            readonly property bool hasHwFeatures: sharedBarState.hasHwFeatures
+            readonly property bool hasHwBatteryThreshold: sharedBarState.hasHwBatteryThreshold
+            readonly property bool hasHwTurbo: sharedBarState.hasHwTurbo
+            readonly property bool isHwTurboOn: sharedBarState.isHwTurboOn
+            readonly property bool isDesktop: sharedBarState.isDesktop
+            readonly property string ethStatus: sharedBarState.ethStatus
+            readonly property bool isStartupReady: sharedBarState.isStartupReady
+            readonly property bool startupCascadeFinished: sharedBarState.startupCascadeFinished
+            readonly property bool isDataReady: sharedBarState.isDataReady
+            readonly property string timeStr: sharedBarState.timeStr
+            readonly property string dateStr: sharedBarState.dateStr
+            readonly property string weatherIcon: sharedBarState.weatherIcon
+            readonly property string weatherTemp: sharedBarState.weatherTemp
+            readonly property color weatherHex: sharedBarState.weatherHex
+            readonly property string wifiStatus: sharedBarState.wifiStatus
+            readonly property string wifiIcon: sharedBarState.wifiIcon
+            readonly property string wifiSsid: sharedBarState.wifiSsid
+            readonly property string btStatus: sharedBarState.btStatus
+            readonly property string btIcon: sharedBarState.btIcon
+            readonly property string btDevice: sharedBarState.btDevice
+            readonly property string volPercent: sharedBarState.volPercent
+            readonly property string volIcon: sharedBarState.volIcon
+            readonly property bool isMuted: sharedBarState.isMuted
+            readonly property string batPercent: sharedBarState.batPercent
+            readonly property string batIcon: sharedBarState.batIcon
+            readonly property string batStatus: sharedBarState.batStatus
+            readonly property var workspacesModel: sharedBarState.workspacesModel
+            readonly property var musicData: sharedBarState.musicData
+            readonly property string displayTitle: sharedBarState.displayTitle
+            readonly property string displayTime: sharedBarState.displayTime
+            readonly property string displayArtUrl: sharedBarState.displayArtUrl
+            readonly property bool isMediaActive: sharedBarState.isMediaActive
+            readonly property bool isWifiOn: sharedBarState.isWifiOn
+            readonly property bool isBtOn: sharedBarState.isBtOn
+            readonly property bool showEthernet: sharedBarState.showEthernet
+            readonly property bool isSoundActive: sharedBarState.isSoundActive
+            readonly property color batDynamicColor: sharedBarState.batDynamicColor
 
-	    Component.onCompleted: {
-                SysData.subscribe();
-	    }
-
-            Component.onDestruction: {
-                SysData.unsubscribe();
-            }	     	
-        
-            IpcHandler {
-                target: "topbar"
-                function forceReload() {
-                    Quickshell.reload(true) 
-                }
-                function queueReload() {
-                    if (!barWindow.isSettingsOpen) {
-                        Quickshell.reload(true)
-                    } else {
-                        barWindow.pendingReload = true
-                    }
-                }
-                function toggleUpdate() {
-                    barWindow.forceUpdateShow = !barWindow.forceUpdateShow
-                }
-                function toggleBar() {
-                    barWindow.isBarHidden = !barWindow.isBarHidden;
-                }
-                function hideBar() {
-                    barWindow.isBarHidden = true;
-                }
-                function showBar() {
-                    barWindow.isBarHidden = false;
-                }
-                function toggleNbaTicker() {
-                    barWindow.toggleNbaTicker();
-                }
-                function setNbaTicker(enabled: bool) {
-                    barWindow.setNbaTicker(enabled);
-                }
-                function cancelCenterClose() {
+            Connections {
+                target: topBarScope
+                function onCancelCenterCloseRequested() {
                     barWindow.centerHoverCloseTimer.stop();
                 }
-                function setWidgetHovered(hovered: bool) {
+                function onSetWidgetHoveredRequested(hovered) {
                     if (hovered) {
                         barWindow.centerHoverCloseTimer.stop();
                     } else {
@@ -137,26 +169,20 @@ Variants {
                         }
                     }
                 }
-                function handleActionLatest() {
-                    NotificationService.activateLatestNotification();
-                }
-                function invokeNotificationAction(uid: int, actionId: string) {
-                    NotificationService.invokeAction(uid, actionId);
-                }
-                function handleRightPanel(cmd: string, widget: string) {
+                function onRightPanelCommand(cmd, widget) {
                     if (cmd === "close" || widget === "") {
                         barWindow.rightPanelWidget = "";
                         return;
                     }
+                    let isFocusedScreen = !Hyprland.focusedMonitor || !barWindow.screen || barWindow.screen.name === Hyprland.focusedMonitor.name;
+                    if (!isFocusedScreen) return;
                     if (cmd === "toggle") {
                         if (barWindow.rightPanelWidget === widget) {
                             barWindow.rightPanelWidget = "";
                         } else {
                             barWindow.rightPanelWidget = widget;
                         }
-                        return;
-                    }
-                    if (cmd === "open") {
+                    } else if (cmd === "open") {
                         barWindow.rightPanelWidget = widget;
                     }
                 }
@@ -382,7 +408,7 @@ Variants {
             margins { top: 0; bottom: 0; left: 0; right: 0 }
             
             readonly property bool isWindowFullscreen: fsTracker.isWindowFullscreen
-            property bool isBarHidden: false
+            readonly property bool isBarHidden: topBarScope.isBarHidden
             readonly property bool isBarEffectiveFullscreen: isWindowFullscreen || isBarHidden
 
             onIsBarEffectiveFullscreenChanged: {
@@ -737,6 +763,95 @@ Variants {
                 id: barContainer
                 anchors.fill: parent
 
+                // Static full-width unified bar backdrop for NBA ticker mode (never re-triangulates on popup open/close)
+                Rectangle {
+                    id: unifiedBarBg
+                    z: 0
+                    x: 0
+                    y: 0
+                    width: barWindow.width
+                    height: rightBox.effectiveTopBarHeight
+                    readonly property real earR: barWindow.s(14)
+                    color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
+                    opacity: (barWindow.nbaTickerEnabled && rightBox.showLayout && height > 1) ? 1.0 : 0.0
+                    visible: opacity > 0.01 && height > 1
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 180
+                            easing.type: barWindow.nbaTickerEnabled ? Easing.OutQuad : Easing.InQuad
+                        }
+                    }
+                    Behavior on color { ColorAnimation { duration: 200 } }
+
+                    // Bottom hairline border (stops at nbaRightDropdownBg left edge to avoid any seam)
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.rightMargin: (nbaRightDropdownBg.visible && nbaRightDropdownBg.width > 2) ? nbaRightDropdownBg.width : 0
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        Behavior on color { ColorAnimation { duration: 200 } }
+                    }
+
+                    // Bottom-left concave ear
+                    Shape {
+                        x: 0
+                        y: unifiedBarBg.height
+                        width: unifiedBarBg.earR
+                        height: unifiedBarBg.earR
+                        layer.enabled: true
+                        layer.samples: 4
+                        smooth: true
+                        ShapePath {
+                            fillColor: unifiedBarBg.color
+                            strokeColor: "transparent"
+                            strokeWidth: 0
+                            PathSvg {
+                                path: "M 0 0 L " + unifiedBarBg.earR + " 0 A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 0 0 " + unifiedBarBg.earR + " Z"
+                            }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                            strokeWidth: 1.2
+                            capStyle: ShapePath.RoundCap
+                            PathSvg {
+                                path: "M 0 " + unifiedBarBg.earR + " A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 1 " + unifiedBarBg.earR + " 0"
+                            }
+                        }
+                    }
+
+                    // Bottom-right concave ear (hidden when right dropdown/toast is open)
+                    Shape {
+                        anchors.right: parent.right
+                        y: unifiedBarBg.height
+                        width: unifiedBarBg.earR
+                        height: unifiedBarBg.earR
+                        visible: !(nbaRightDropdownBg.visible && nbaRightDropdownBg.width > 2)
+                        layer.enabled: true
+                        layer.samples: 4
+                        smooth: true
+                        ShapePath {
+                            fillColor: unifiedBarBg.color
+                            strokeColor: "transparent"
+                            strokeWidth: 0
+                            PathSvg {
+                                path: "M 0 0 L " + unifiedBarBg.earR + " 0 L " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 0 0 0 Z"
+                            }
+                        }
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                            strokeWidth: 1.2
+                            capStyle: ShapePath.RoundCap
+                            PathSvg {
+                                path: "M 0 0 A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 1 " + unifiedBarBg.earR + " " + unifiedBarBg.earR
+                            }
+                        }
+                    }
+                }
+
                 // =============================================================
                 // --- 1. LEFT DYNAMIC ISLAND (Tools & Workspaces Unified) ---
                 // =============================================================
@@ -808,13 +923,12 @@ Variants {
 
                     readonly property real targetTopBarWidth: (barWindow.isRightPillHidden || !showLayout)
                         ? 0
-                        : (barWindow.nbaTickerEnabled ? barWindow.width : basePillWidth)
+                        : basePillWidth
                     property real effectiveTopBarWidth: targetTopBarWidth
                     Behavior on effectiveTopBarWidth {
-                        SpringAnimation {
-                            spring: 3.4
-                            damping: 0.30
-                            epsilon: 0.25
+                        NumberAnimation {
+                            duration: 220
+                            easing.type: Easing.OutCubic
                         }
                     }
 
@@ -875,42 +989,6 @@ Variants {
                         }
                     }
 
-                    HoverHandler {
-                        id: rightHoverTracker
-                        onHoveredChanged: {
-                            if (hovered) {
-                                hoverCloseTimer.stop();
-                                barWindow.useRightGraceTimer = false;
-                                rightHideTimer.stop();
-                            } else {
-                                if (barWindow.rightPanelOpen) {
-                                    hoverCloseTimer.restart();
-                                }
-                                barWindow.kickRightTimer();
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: rightBoxDragArea
-                        anchors.fill: parent
-                        anchors.margins: -barWindow.s(6)
-                        hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                        z: -1
-                        onEntered: {
-                            hoverCloseTimer.stop();
-                            barWindow.useRightGraceTimer = false;
-                            rightHideTimer.stop();
-                        }
-                        onExited: {
-                            if (barWindow.rightPanelOpen) {
-                                hoverCloseTimer.restart();
-                            }
-                            barWindow.kickRightTimer();
-                        }
-                    }
-
                     // Single Continuous Living Dynamic Island Background
                     LivingRightIslandBackground {
                         overshootExtension: barWindow.s(40)
@@ -931,8 +1009,15 @@ Variants {
                             ? (barWindow.animToastHeight + rightBox.itemGap + rightBox.padBottom)
                             : 0
                         isOpen: barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
-                        fullWidthMode: barWindow.nbaTickerEnabled && rightBox.effectiveTopBarWidth >= (barWindow.width - barWindow.s(28))
-                        opacity: 1.0
+                        fullWidthMode: false
+                        opacity: barWindow.nbaTickerEnabled ? 0.0 : 1.0
+                        visible: opacity > 0.01
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 180
+                                easing.type: barWindow.nbaTickerEnabled ? Easing.InQuad : Easing.OutQuad
+                            }
+                        }
                         earRadius: barWindow.s(14)
                         bottomRadius: barWindow.s(14)
                         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
@@ -940,6 +1025,100 @@ Variants {
                         strokeWidth: 1.2
                         Behavior on fillColor { ColorAnimation { duration: 200 } }
                         Behavior on strokeColor { ColorAnimation { duration: 200 } }
+                    }
+
+                    // Dropdown/Toast backdrop when NBA unified bar is active
+                    Rectangle {
+                        id: nbaRightDropdownBg
+                        z: -1
+                        anchors.top: parent.top
+                        anchors.topMargin: rightBox.effectiveTopBarHeight
+                        anchors.right: parent.right
+                        readonly property real earR: barWindow.s(14)
+                        width: Math.max(barWindow.animPanelHeight > 2 ? rightBox.currentPanelW : 0, barWindow.animToastHeight > 2 ? rightBox.currentToastW : 0)
+                        height: rightBox.currentPanelH + (barWindow.animPanelHeight > 2 ? rightBox.currentToastH : (barWindow.animToastHeight > 2 ? rightBox.currentToastH : 0))
+                        bottomLeftRadius: earR
+                        color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
+                        opacity: (barWindow.nbaTickerEnabled && height > 2 && width > 2) ? 1.0 : 0.0
+                        visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 200 } }
+
+                        // Left hairline border
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: nbaRightDropdownBg.earR
+                            width: 1
+                            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        }
+
+                        // Bottom hairline border
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: nbaRightDropdownBg.earR
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        }
+
+                        // Top-left concave inner ear
+                        Shape {
+                            x: -nbaRightDropdownBg.earR
+                            y: 0
+                            width: nbaRightDropdownBg.earR
+                            height: nbaRightDropdownBg.earR
+                            layer.enabled: true
+                            layer.samples: 4
+                            smooth: true
+                            ShapePath {
+                                fillColor: nbaRightDropdownBg.color
+                                strokeColor: "transparent"
+                                strokeWidth: 0
+                                PathSvg {
+                                    path: "M 0 0 L " + nbaRightDropdownBg.earR + " 0 L " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 0 0 0 Z"
+                                }
+                            }
+                            ShapePath {
+                                fillColor: "transparent"
+                                strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                                strokeWidth: 1.2
+                                capStyle: ShapePath.RoundCap
+                                PathSvg {
+                                    path: "M 0 0 A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 1 " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR
+                                }
+                            }
+                        }
+
+                        // Bottom-right concave outer ear
+                        Shape {
+                            anchors.right: parent.right
+                            y: parent.height
+                            width: nbaRightDropdownBg.earR
+                            height: nbaRightDropdownBg.earR
+                            layer.enabled: true
+                            layer.samples: 4
+                            smooth: true
+                            ShapePath {
+                                fillColor: nbaRightDropdownBg.color
+                                strokeColor: "transparent"
+                                strokeWidth: 0
+                                PathSvg {
+                                    path: "M 0 0 L " + nbaRightDropdownBg.earR + " 0 L " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 0 0 0 Z"
+                                }
+                            }
+                            ShapePath {
+                                fillColor: "transparent"
+                                strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                                strokeWidth: 1.2
+                                capStyle: ShapePath.RoundCap
+                                PathSvg {
+                                    path: "M 0 0 A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 1 " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR
+                                }
+                            }
+                        }
                     }
                     
                     readonly property real rightProgress: Math.min(effectiveTopBarHeight / barWindow.s(30), effectiveTopBarWidth / barWindow.s(60))
@@ -960,14 +1139,58 @@ Variants {
                         anchors.right: parent.right
                         width: rightBox.effectiveTopBarWidth
                         height: rightBox.effectiveTopBarHeight
-                        clip: true
+                        clip: barWindow.isRightPillHidden || !rightBox.showLayout
                         visible: rightBox.effectiveTopBarHeight > 1 && rightBox.effectiveTopBarWidth > 1
 
-                        RightStatusRow {
-                            id: sysLayout
-                            barWindow: barWindow
-                            state: barState
-                            rightBox: rightBox
+                        Item {
+                            id: rightPillHoverRegion
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            width: rightBox.basePillWidth
+                            height: barWindow.barHeight
+
+                            HoverHandler {
+                                id: rightHoverTracker
+                                onHoveredChanged: {
+                                    if (hovered) {
+                                        hoverCloseTimer.stop();
+                                        barWindow.useRightGraceTimer = false;
+                                        rightHideTimer.stop();
+                                    } else {
+                                        if (barWindow.rightPanelOpen) {
+                                            hoverCloseTimer.restart();
+                                        }
+                                        barWindow.kickRightTimer();
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: rightBoxDragArea
+                                anchors.fill: parent
+                                anchors.margins: -barWindow.s(6)
+                                hoverEnabled: true
+                                acceptedButtons: Qt.NoButton
+                                z: -1
+                                onEntered: {
+                                    hoverCloseTimer.stop();
+                                    barWindow.useRightGraceTimer = false;
+                                    rightHideTimer.stop();
+                                }
+                                onExited: {
+                                    if (barWindow.rightPanelOpen) {
+                                        hoverCloseTimer.restart();
+                                    }
+                                    barWindow.kickRightTimer();
+                                }
+                            }
+
+                            RightStatusRow {
+                                id: sysLayout
+                                barWindow: barWindow
+                                state: barState
+                                rightBox: rightBox
+                            }
                         }
                     }
 
@@ -1002,4 +1225,5 @@ Variants {
             }
         }
     }
+}
 }

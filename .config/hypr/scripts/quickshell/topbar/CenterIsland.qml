@@ -105,7 +105,12 @@ Item {
         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, centerBox.isHovered ? 0.18 : 0.12)
         opacity: centerBox.unifiedMode ? 0.0 : 1.0
         visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 180
+                easing.type: centerBox.unifiedMode ? Easing.InQuad : Easing.OutQuad
+            }
+        }
         Behavior on fillColor { ColorAnimation { duration: 180 } }
         Behavior on strokeColor { ColorAnimation { duration: 180 } }
     }

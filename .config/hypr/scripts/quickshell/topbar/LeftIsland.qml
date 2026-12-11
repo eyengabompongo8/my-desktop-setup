@@ -84,7 +84,12 @@ Item {
         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
         opacity: leftBox.unifiedMode ? 0.0 : 1.0
         visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 180
+                easing.type: leftBox.unifiedMode ? Easing.InQuad : Easing.OutQuad
+            }
+        }
         Behavior on fillColor { ColorAnimation { duration: 200 } }
         Behavior on strokeColor { ColorAnimation { duration: 200 } }
     }

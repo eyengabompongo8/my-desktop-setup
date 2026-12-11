@@ -201,18 +201,30 @@ function buildLivingRightIsland(p) {
                 + arc(re, re, true, xRight + re, topBarHeight + re)
                 + line(xRight + re + rightExt, topBarHeight + re);
         } else {
-            let entryX = Math.max(leftWall + re, wallWidget - re);
+            let firstTierH = Math.max(1.0, yWidgetBottom - topBarHeight);
+            let reEntry = re;
+            let rbFinal = rb;
+            if (!hasToast) {
+                let s = Math.min(1.0, firstTierH / (re + rb));
+                reEntry = Math.max(0.5, re * s);
+                rbFinal = Math.max(0.5, rb * s);
+            } else {
+                reEntry = Math.min(re, Math.max(0.5, firstTierH * 0.5));
+                let toastTierH = Math.max(1.0, yToastBottom - yWidgetBottom);
+                rbFinal = Math.min(rb, Math.max(0.5, toastTierH * 0.5));
+            }
+            let entryX = Math.max(leftWall + re, wallWidget - reEntry);
             stroke += line(entryX, topBarHeight)
-                + arc(re, re, true, wallWidget, topBarHeight + re);
+                + arc(reEntry, reEntry, true, wallWidget, topBarHeight + reEntry);
             let currentWall = wallWidget;
             let currentY = yWidgetBottom;
             if (hasToast) {
-                stroke += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, topBarHeight, yToastBottom);
+                stroke += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, topBarHeight + reEntry, yToastBottom);
                 currentWall = wallToast;
                 currentY = yToastBottom;
             }
-            stroke += line(currentWall, currentY - rb)
-                + arc(rb, rb, false, currentWall + rb, currentY)
+            stroke += line(currentWall, currentY - rbFinal)
+                + arc(rbFinal, rbFinal, false, currentWall + rbFinal, currentY)
                 + line(xRight, currentY)
                 + arc(re, re, true, xRight + re, currentY + re)
                 + line(xRight + re + rightExt, currentY + re);
