@@ -1076,7 +1076,6 @@ Item {
                                     height: parent.height
                                     width: window.sysBrightness > 0 ? Math.max(height, parent.width * (window.sysBrightness / 100)) : 0
                                     radius: parent.radius
-                                    Behavior on width { enabled: !window.isDraggingBri; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
@@ -1097,7 +1096,6 @@ Item {
                                 border.width: window.s(2)
                                 border.color: window.crust
                                 Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                Behavior on x { enabled: !window.isDraggingBri; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             }
 
                             MouseArea {
@@ -1214,7 +1212,6 @@ Item {
                                     radius: parent.radius
                                     opacity: window.sysMuted ? 0.45 : 1.0
                                     Behavior on opacity { NumberAnimation { duration: 180 } }
-                                    Behavior on width { enabled: !window.isDraggingVol; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
@@ -1234,7 +1231,6 @@ Item {
                                 border.width: window.s(2)
                                 border.color: window.crust
                                 Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                Behavior on x { enabled: !window.isDraggingVol; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                             }
 
                             MouseArea {
@@ -1693,8 +1689,6 @@ Item {
                         if (window.powerProfile === "balanced") return inset + width;
                         return inset + (width * 2);
                     }
-
-                    Behavior on x { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
