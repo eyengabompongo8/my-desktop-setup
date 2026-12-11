@@ -83,8 +83,10 @@ Item {
     readonly property bool activeIsOff: activeMonitor ? activeMonitor.disabled === true : false
     readonly property bool activeIsMirror: activeMonitor ? (!activeMonitor.disabled && activeMonitor.mirrorOf !== "") : false
     readonly property bool activeIsExtend: activeMonitor ? (!activeMonitor.disabled && activeMonitor.mirrorOf === "") : true
+    readonly property bool activeIsMain: activeMonitor ? (activeMonitor.isMain === true) : false
     readonly property bool activeIsHdmi: activeMonitor ? (activeMonitor.name || "").indexOf("HDMI-") === 0 : false
     readonly property bool activeFullRgb: activeMonitor ? activeMonitor.fullRgb === true : false
+    readonly property var curatedScales: [0.75, 1.0, 1.2, 1.25, 1.333333, 1.5, 1.6, 1.75, 2.0, 2.5, 3.0]
 
     readonly property color activeAccent: {
         if (window.activeIsOff) return window.red;
@@ -290,12 +292,37 @@ Item {
     }
 
     function findMirrorTarget(excludeIdx) {
+        // Prefer the Main monitor if it is active and not the excluded monitor
+        for (let i = 0; i < monitorsModel.count; i++) {
+            if (i === excludeIdx) continue;
+            let m = monitorsModel.get(i);
+            if (!m.disabled && m.mirrorOf === "" && m.isMain === true) return m.name;
+        }
         for (let i = 0; i < monitorsModel.count; i++) {
             if (i === excludeIdx) continue;
             let m = monitorsModel.get(i);
             if (!m.disabled && m.mirrorOf === "") return m.name;
         }
         return "";
+    }
+
+    function setAsMain(idx) {
+        if (idx < 0 || idx >= monitorsModel.count) return;
+        let m = monitorsModel.get(idx);
+        if (m.disabled) return;
+        if (m.mirrorOf !== "") {
+            monitorsModel.setProperty(idx, "mirrorOf", "");
+        }
+        for (let i = 0; i < monitorsModel.count; i++) {
+            monitorsModel.setProperty(i, "isMain", i === idx);
+        }
+        window.modelRevision++;
+        delayedLayoutUpdate.restart();
+    }
+
+    function formatScaleLabel(val) {
+        if (Math.abs(val - 1.333333) < 0.005) return "1.33";
+        return (Math.round(val * 100) / 100).toString();
     }
 
     function requestModeline(idx) {
@@ -367,6 +394,10 @@ Item {
                 monitorsModel.setProperty(idx, "uiY", firstMonitor.uiY);
             }
         } else if (mode === "mirror") {
+            if (monitorsModel.get(idx).isMain === true) {
+                Quickshell.execDetached(["notify-send", "Display Update", "Main monitor cannot enter Mirror mode. Set another monitor as Main first."]);
+                return;
+            }
             let target = window.findMirrorTarget(idx);
             if (target === "") {
                 Quickshell.execDetached(["notify-send", "Display Update", "At least one other active display is required to mirror."]);
@@ -385,8 +416,18 @@ Item {
                 Quickshell.execDetached(["notify-send", "Display Update", "Cannot turn off the last active display."]);
                 return;
             }
+            let wasMain = monitorsModel.get(idx).isMain === true;
             monitorsModel.setProperty(idx, "disabled", true);
             monitorsModel.setProperty(idx, "mirrorOf", "");
+            monitorsModel.setProperty(idx, "isMain", false);
+            if (wasMain) {
+                for (let i = 0; i < monitorsModel.count; i++) {
+                    if (i !== idx && !monitorsModel.get(i).disabled && monitorsModel.get(i).mirrorOf === "") {
+                        monitorsModel.setProperty(i, "isMain", true);
+                        break;
+                    }
+                }
+            }
             let fallbackTarget = window.findMirrorTarget(idx);
             for (let i = 0; i < monitorsModel.count; i++) {
                 if (i !== idx && monitorsModel.get(i).mirrorOf === curName) {
@@ -405,12 +446,28 @@ Item {
         delayedLayoutUpdate.restart();
     }
 
-    function adjustScale(delta) {
+    function adjustScale(stepDir) {
         if (monitorsModel.count === 0) return;
         let cur = monitorsModel.get(window.activeEditIndex).sysScale;
-        let next = Math.round((cur + delta) * 100) / 100;
-        next = Math.max(0.5, Math.min(3.0, next));
-        monitorsModel.setProperty(window.activeEditIndex, "sysScale", next);
+        let scales = window.curatedScales;
+        let nearestIdx = 0;
+        let minDiff = 999;
+        for (let i = 0; i < scales.length; i++) {
+            let d = Math.abs(scales[i] - cur);
+            if (d < minDiff) {
+                minDiff = d;
+                nearestIdx = i;
+            }
+        }
+        let nextIdx = Math.max(0, Math.min(scales.length - 1, nearestIdx + stepDir));
+        monitorsModel.setProperty(window.activeEditIndex, "sysScale", scales[nextIdx]);
+        window.modelRevision++;
+        delayedLayoutUpdate.restart();
+    }
+
+    function setScaleValue(val) {
+        if (monitorsModel.count === 0) return;
+        monitorsModel.setProperty(window.activeEditIndex, "sysScale", val);
         window.modelRevision++;
         delayedLayoutUpdate.restart();
     }
@@ -523,10 +580,42 @@ Item {
                             disabled: isDisabled,
                             mirrorOf: resolvedMirror,
                             fullRgb: savedFullRgb,
-                            modeline: savedModeline
+                            modeline: savedModeline,
+                            isMain: saved ? (saved.isMain === true) : false
                         });
 
                         if (data[i].focused) focusedIdx = i;
+                    }
+
+                    // Ensure exactly one active extended monitor is designated as Main
+                    let mainIdx = -1;
+                    for (let i = 0; i < monitorsModel.count; i++) {
+                        let m = monitorsModel.get(i);
+                        if (m.isMain === true && !m.disabled && m.mirrorOf === "") {
+                            mainIdx = i;
+                            break;
+                        }
+                    }
+                    if (mainIdx === -1) {
+                        for (let i = 0; i < monitorsModel.count; i++) {
+                            let m = monitorsModel.get(i);
+                            if (!m.disabled && m.mirrorOf === "" && data[i].x === 0 && data[i].y === 0) {
+                                mainIdx = i;
+                                break;
+                            }
+                        }
+                    }
+                    if (mainIdx === -1) {
+                        for (let i = 0; i < monitorsModel.count; i++) {
+                            let m = monitorsModel.get(i);
+                            if (!m.disabled && m.mirrorOf === "") {
+                                mainIdx = i;
+                                break;
+                            }
+                        }
+                    }
+                    for (let i = 0; i < monitorsModel.count; i++) {
+                        monitorsModel.setProperty(i, "isMain", i === mainIdx);
                     }
 
                     window.activeEditIndex = focusedIdx;
@@ -573,11 +662,13 @@ Item {
                 disabled: false,
                 mirrorOf: "",
                 fullRgb: m.fullRgb === true,
-                modeline: m.fullRgb ? (m.modeline || "") : ""
+                modeline: m.fullRgb ? (m.modeline || "") : "",
+                isMain: true
             }];
 
             if (shouldPersist) {
                 Config.setSetting("monitors", jsonArr);
+                Quickshell.execDetached(["sh", "-c", "sleep 0.8 ; nohup ~/.config/hypr/scripts/monitor_sync.sh >/dev/null 2>&1 &"]);
                 Quickshell.execDetached(["notify-send", "Display Update", "Applied & Saved: " + m.resW + "x" + m.resH + " @ " + m.rate + "Hz"]);
                 window.debugLog("Saved single monitor layout via settings_watcher.");
                 return;
@@ -587,11 +678,10 @@ Item {
             if (m.transform !== 0) {
                 luaObj += ", transform = " + m.transform;
             }
-            let postReloadCmd = "awww kill ; sleep 0.2 ; awww-daemon &";
+            let postReloadCmd = "nohup ~/.config/hypr/scripts/monitor_sync.sh >/dev/null 2>&1 &";
 
             Quickshell.execDetached(["notify-send", "Display Update", "Applied (temporary): " + m.resW + "x" + m.resH + " @ " + m.rate + "Hz"]);
-            Quickshell.execDetached(["hyprctl", "eval", "hl.monitor({ " + luaObj + " })"]);
-            Quickshell.execDetached(["sh", "-c", postReloadCmd]);
+            Quickshell.execDetached(["sh", "-c", "hyprctl eval \"hl.monitor({ " + luaObj + " })\" && sleep 0.6 && " + postReloadCmd]);
 
             window.debugLog("Executed single monitor apply.");
         } else {
@@ -614,7 +704,8 @@ Item {
                     resW: m.resW, resH: m.resH, name: m.name,
                     rate: m.rate, sysScale: m.sysScale, transform: m.transform,
                     disabled: m.disabled === true, mirrorOf: m.mirrorOf || "",
-                    fullRgb: m.fullRgb === true, modeline: m.modeline || ""
+                    fullRgb: m.fullRgb === true, modeline: m.modeline || "",
+                    isMain: m.isMain === true
                 });
 
                 if (!m.disabled && (m.mirrorOf || "") === "") {
@@ -664,10 +755,23 @@ Item {
                 rects[idx].y = bestY;
             }
 
+            // Place Main monitor at origin 0x0 and shift all others relative to it
+            let mainOriginFound = false;
             for (let ai = 0; ai < activeIndices.length; ai++) {
                 let r = rects[activeIndices[ai]];
-                if (r.x < finalMinX) finalMinX = r.x;
-                if (r.y < finalMinY) finalMinY = r.y;
+                if (r.isMain) {
+                    finalMinX = r.x;
+                    finalMinY = r.y;
+                    mainOriginFound = true;
+                    break;
+                }
+            }
+            if (!mainOriginFound) {
+                for (let ai = 0; ai < activeIndices.length; ai++) {
+                    let r = rects[activeIndices[ai]];
+                    if (r.x < finalMinX) finalMinX = r.x;
+                    if (r.y < finalMinY) finalMinY = r.y;
+                }
             }
             if (finalMinX === 999999) finalMinX = 0;
             if (finalMinY === 999999) finalMinY = 0;
@@ -696,7 +800,8 @@ Item {
                     disabled: r.disabled === true,
                     mirrorOf: r.mirrorOf || "",
                     fullRgb: r.fullRgb === true,
-                    modeline: r.fullRgb ? (r.modeline || "") : ""
+                    modeline: r.fullRgb ? (r.modeline || "") : "",
+                    isMain: r.isMain === true
                 });
 
                 let luaObj = "output = '" + r.name + "'";
@@ -705,6 +810,9 @@ Item {
                 } else if (r.mirrorOf !== "") {
                     let mirrorModeStr = (r.fullRgb && r.modeline !== "") ? r.modeline : "preferred";
                     luaObj += ", disabled = false, mode = '" + mirrorModeStr + "', position = 'auto', scale = " + r.sysScale + ", mirror = '" + r.mirrorOf + "'";
+                    if (!r.isMain) {
+                        enableCmds.push("eval hl.monitor({ output = '" + r.name + "', disabled = true })");
+                    }
                     enableCmds.push("eval hl.monitor({ " + luaObj + " })");
                 } else {
                     let modeStr = (r.fullRgb && r.modeline !== "")
@@ -714,6 +822,9 @@ Item {
                     if (r.transform !== 0) {
                         luaObj += ", transform = " + r.transform;
                     }
+                    if (!r.isMain) {
+                        enableCmds.push("eval hl.monitor({ output = '" + r.name + "', disabled = true })");
+                    }
                     enableCmds.push("eval hl.monitor({ " + luaObj + " })");
                 }
                 summaryString += r.name + " ";
@@ -721,6 +832,7 @@ Item {
 
             if (shouldPersist) {
                 Config.setSetting("monitors", jsonArr);
+                Quickshell.execDetached(["sh", "-c", "sleep 0.8 ; nohup ~/.config/hypr/scripts/monitor_sync.sh >/dev/null 2>&1 &"]);
                 Quickshell.execDetached(["notify-send", "Display Update", "Applied & Saved layout for: " + summaryString.trim()]);
                 window.debugLog("Saved multi monitor layout via settings_watcher.");
                 return;
@@ -728,14 +840,14 @@ Item {
 
             // Enable/configure active monitors first, then disable off monitors so a valid active output always exists
             let batchCmds = enableCmds.concat(disableCmds);
-            let postReloadCmd = "awww kill ; sleep 0.2 ; awww-daemon &";
+            let postReloadCmd = "nohup ~/.config/hypr/scripts/monitor_sync.sh >/dev/null 2>&1 &";
 
             if (batchCmds.length > 0) {
-                let batchStr = batchCmds.join(" ; ");
-                Quickshell.execDetached(["hyprctl", "--batch", batchStr]);
+                let batchStr = batchCmds.join(" ; ").replace(/"/g, '\\"');
+                Quickshell.execDetached(["sh", "-c", "hyprctl --batch \"" + batchStr + "\" && sleep 0.6 && " + postReloadCmd]);
+            } else {
+                Quickshell.execDetached(["sh", "-c", postReloadCmd]);
             }
-
-            Quickshell.execDetached(["sh", "-c", postReloadCmd]);
             Quickshell.execDetached(["notify-send", "Display Update", "Applied (temporary) layout for: " + summaryString.trim()]);
 
             window.debugLog("Executed multi monitor apply.");
@@ -1207,17 +1319,6 @@ Item {
                                             Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                                             Behavior on height { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
-                                            // Top Accent Hairline on Active Card
-                                            Rectangle {
-                                                visible: isActive
-                                                anchors.top: parent.top
-                                                anchors.left: parent.left
-                                                anchors.right: parent.right
-                                                height: window.s(2)
-                                                color: cardAccent
-                                                opacity: 0.9
-                                            }
-
                                             Item {
                                                 anchors.centerIn: parent
                                                 width: window.s(110)
@@ -1245,13 +1346,37 @@ Item {
                                                         Behavior on color { ColorAnimation { duration: 180 } }
                                                     }
 
-                                                    Text {
+                                                    RowLayout {
                                                         Layout.alignment: Qt.AlignHCenter
-                                                        font.family: "SF Mono"
-                                                        font.weight: Font.Bold
-                                                        font.pixelSize: window.s(12)
-                                                        color: window.text
-                                                        text: model.name
+                                                        spacing: window.s(5)
+
+                                                        Text {
+                                                            font.family: "SF Mono"
+                                                            font.weight: Font.Bold
+                                                            font.pixelSize: window.s(12)
+                                                            color: window.text
+                                                            text: model.name
+                                                        }
+
+                                                        Rectangle {
+                                                            visible: model.isMain === true && !isOff && !isMirror
+                                                            Layout.preferredHeight: window.s(14)
+                                                            Layout.preferredWidth: canvasMainTxt.implicitWidth + window.s(8)
+                                                            radius: window.s(4)
+                                                            color: Qt.alpha(window.yellow, 0.22)
+                                                            border.width: 1
+                                                            border.color: Qt.alpha(window.yellow, 0.55)
+
+                                                            Text {
+                                                                id: canvasMainTxt
+                                                                anchors.centerIn: parent
+                                                                font.family: "SF Mono"
+                                                                font.weight: Font.Bold
+                                                                font.pixelSize: window.s(8)
+                                                                color: window.yellow
+                                                                text: "MAIN"
+                                                            }
+                                                        }
                                                     }
 
                                                     Text {
@@ -1536,8 +1661,58 @@ Item {
                                             if (window.activeIsMirror) return "Mirroring " + window.activeMonitor.mirrorOf;
                                             return window.activeMonitor.resW + "×" + window.activeMonitor.resH
                                                 + " · " + window.activeMonitor.rate + "Hz · "
-                                                + window.activeMonitor.sysScale + "×";
+                                                + window.formatScaleLabel(window.activeMonitor.sysScale) + "×";
                                         }
+                                    }
+                                }
+
+                                // Main Monitor badge or "Set as Main" action
+                                Rectangle {
+                                    visible: window.activeIsMain && window.activeIsExtend
+                                    Layout.preferredHeight: window.s(20)
+                                    Layout.preferredWidth: mainBadgeTxt.implicitWidth + window.s(12)
+                                    radius: window.s(5)
+                                    color: Qt.alpha(window.yellow, 0.18)
+                                    border.width: 1
+                                    border.color: Qt.alpha(window.yellow, 0.55)
+
+                                    Text {
+                                        id: mainBadgeTxt
+                                        anchors.centerIn: parent
+                                        font.family: "SF Mono"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: window.s(9)
+                                        color: window.yellow
+                                        text: "MAIN"
+                                    }
+                                }
+
+                                Rectangle {
+                                    visible: !window.activeIsMain && !window.activeIsOff && monitorsModel.count > 1
+                                    Layout.preferredHeight: window.s(20)
+                                    Layout.preferredWidth: setMainTxt.implicitWidth + window.s(12)
+                                    radius: window.s(5)
+                                    color: setMainMa.containsMouse ? Qt.alpha(window.yellow, 0.20) : Qt.alpha(window.surface2, 0.35)
+                                    border.width: 1
+                                    border.color: setMainMa.containsMouse ? Qt.alpha(window.yellow, 0.55) : window.hairlineStrong
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+
+                                    Text {
+                                        id: setMainTxt
+                                        anchors.centerIn: parent
+                                        font.family: "SF Mono"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: window.s(9)
+                                        color: setMainMa.containsMouse ? window.yellow : window.subtext0
+                                        text: "Set as Main"
+                                    }
+
+                                    MouseArea {
+                                        id: setMainMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: window.setAsMain(window.activeEditIndex)
                                     }
                                 }
 
@@ -1650,11 +1825,13 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
 
+                                        readonly property bool isModeDisabled: modelData.mode === "mirror" && window.activeIsMain
                                         readonly property bool isModeActive: {
                                             if (modelData.mode === "extend") return window.activeIsExtend;
                                             if (modelData.mode === "mirror") return window.activeIsMirror;
                                             return window.activeIsOff;
                                         }
+                                        opacity: isModeDisabled ? 0.35 : 1.0
 
                                         RowLayout {
                                             anchors.centerIn: parent
@@ -1663,7 +1840,7 @@ Item {
                                             Text {
                                                 font.family: "Iosevka Nerd Font"
                                                 font.pixelSize: window.s(13)
-                                                color: isModeActive ? window.crust : (modeMa.containsMouse ? window.text : window.subtext0)
+                                                color: isModeActive ? window.crust : (modeMa.containsMouse && !isModeDisabled ? window.text : window.subtext0)
                                                 text: modelData.icon
                                                 Behavior on color { ColorAnimation { duration: 150 } }
                                             }
@@ -1672,7 +1849,7 @@ Item {
                                                 font.family: "SF Pro Text"
                                                 font.weight: Font.Bold
                                                 font.pixelSize: window.s(11)
-                                                color: isModeActive ? window.crust : (modeMa.containsMouse ? window.text : window.subtext0)
+                                                color: isModeActive ? window.crust : (modeMa.containsMouse && !isModeDisabled ? window.text : window.subtext0)
                                                 text: modelData.label
                                                 Behavior on color { ColorAnimation { duration: 150 } }
                                             }
@@ -1681,8 +1858,9 @@ Item {
                                         MouseArea {
                                             id: modeMa
                                             anchors.fill: parent
+                                            enabled: !isModeDisabled
                                             hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
+                                            cursorShape: isModeDisabled ? Qt.ForbiddenCursor : Qt.PointingHandCursor
                                             onClicked: window.setMonitorMode(modelData.mode)
                                         }
                                     }
@@ -1986,7 +2164,7 @@ Item {
                                                         anchors.fill: parent
                                                         hoverEnabled: true
                                                         cursorShape: Qt.PointingHandCursor
-                                                        onClicked: window.adjustScale(-0.25)
+                                                        onClicked: window.adjustScale(-1)
                                                     }
                                                 }
 
@@ -2003,7 +2181,7 @@ Item {
                                                     selectByMouse: true
                                                     background: Item {}
 
-                                                    text: window.activeMonitor ? window.activeMonitor.sysScale.toString() : "1"
+                                                    text: window.activeMonitor ? window.formatScaleLabel(window.activeMonitor.sysScale) : "1"
 
                                                     onEditingFinished: {
                                                         if (monitorsModel.count > 0) {
@@ -2013,7 +2191,7 @@ Item {
                                                                 window.modelRevision++;
                                                                 delayedLayoutUpdate.restart();
                                                             } else {
-                                                                text = monitorsModel.get(window.activeEditIndex).sysScale.toString();
+                                                                text = window.formatScaleLabel(monitorsModel.get(window.activeEditIndex).sysScale);
                                                             }
                                                         }
                                                     }
@@ -2037,11 +2215,12 @@ Item {
                                                         anchors.fill: parent
                                                         hoverEnabled: true
                                                         cursorShape: Qt.PointingHandCursor
-                                                        onClicked: window.adjustScale(0.25)
+                                                        onClicked: window.adjustScale(1)
                                                     }
                                                 }
                                             }
                                         }
+
                                     }
 
                                     // 4. Position
