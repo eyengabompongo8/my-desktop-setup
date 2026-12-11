@@ -26,6 +26,11 @@ Item {
     Settings {
         id: widgetCache
         category: "SystemMonitorCache"
+        property bool hasBattery: false
+        property int batCapacity: 0
+        property string batStatus: "Unknown"
+        property string batTime: "--:--"
+        property bool hasBacklight: true
         property int diskUsage: 0
         property string powerProfile: "balanced"
         property int upHours: 0
@@ -38,6 +43,7 @@ Item {
         property bool caffeineLid: false
         property bool sunsetActive: false
         property string currentUserName: "User"
+        property bool dndEnabled: false
     }
 
     // Ensure actionable notifications are continually bubbled to the top
@@ -85,7 +91,7 @@ Item {
     }
 
     readonly property real targetMasterHeight: window.s(
-        28 + 54 + 34 + (window.hasBattery ? 134 : 56) + 144 + (window.hasBacklight ? 80 : 42) + 81 + 38 + 54
+        28 + 54 + 34 + (window.hasBattery ? 92 : 56) + 144 + (window.hasBacklight ? 80 : 42) + 81 + 38 + 54
     )
 
     // -------------------------------------------------------------------------
@@ -123,27 +129,27 @@ Item {
     // -------------------------------------------------------------------------
     // STATE & POLLING
     // -------------------------------------------------------------------------
-    property bool hasBattery: false
-    property int batCapacity: 0
-    property string batStatus: "Unknown"
-    property string batTime: "--:--"
-    property string powerProfile: "balanced"
+    property bool hasBattery: widgetCache.hasBattery
+    property int batCapacity: widgetCache.batCapacity
+    property string batStatus: widgetCache.batStatus
+    property string batTime: widgetCache.batTime
+    property string powerProfile: widgetCache.powerProfile
 
-    property int upHours: 0
-    property int upMins: 0
+    property int upHours: widgetCache.upHours
+    property int upMins: widgetCache.upMins
 
-    property real sysVolume: 0
-    property bool sysMuted: false
-    property real sysBrightness: 0
-    property bool hasBacklight: true
+    property real sysVolume: widgetCache.sysVolume
+    property bool sysMuted: widgetCache.sysMuted
+    property real sysBrightness: widgetCache.sysBrightness
+    property bool hasBacklight: widgetCache.hasBacklight
 
-    property string caffeineIdle: "off"
-    property bool caffeineMonitor: false
-    property bool caffeineLid: false
-    property bool sunsetActive: false
+    property string caffeineIdle: widgetCache.caffeineIdle
+    property bool caffeineMonitor: widgetCache.caffeineMonitor
+    property bool caffeineLid: widgetCache.caffeineLid
+    property bool sunsetActive: widgetCache.sunsetActive
 
-    property string currentUserName: ""
-    property bool dndEnabled: false
+    property string currentUserName: widgetCache.currentUserName
+    property bool dndEnabled: widgetCache.dndEnabled
 
     property var collapsedGroups: ({})
 
@@ -185,7 +191,7 @@ Item {
     }
     readonly property color profileAccentEnd: Qt.lighter(profileAccent, 1.15)
 
-    property real animCapacity: 0
+    property real animCapacity: widgetCache.batCapacity
     Behavior on animCapacity { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
 
     // --- INIT DND STATE FROM CACHE ---
@@ -195,7 +201,9 @@ Item {
         command: ["bash", "-c", "cat " + paths.getCacheDir("dnd") + "/state 2>/dev/null || echo '0'"]
         stdout: StdioCollector {
             onStreamFinished: {
-                window.dndEnabled = (this.text.trim() === "1");
+                let dnd = (this.text.trim() === "1");
+                window.dndEnabled = dnd;
+                widgetCache.dndEnabled = dnd;
             }
         }
     }
@@ -206,7 +214,9 @@ Item {
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                window.currentUserName = this.text.trim();
+                let uname = this.text.trim();
+                window.currentUserName = uname;
+                widgetCache.currentUserName = uname;
             }
         }
     }
@@ -233,43 +243,58 @@ Item {
                 let lines = this.text.trim().split("\n");
                 if (lines.length >= 7) {
                     window.hasBattery = (lines[0] === "1");
+                    widgetCache.hasBattery = window.hasBattery;
                     let batCap = parseInt(lines[1]) || 0;
                     if (window.batCapacity !== batCap) {
                         window.batCapacity = batCap;
                         window.animCapacity = window.batCapacity;
                     }
+                    widgetCache.batCapacity = batCap;
                     window.batStatus = lines[2];
+                    widgetCache.batStatus = window.batStatus;
                     window.powerProfile = lines[3];
+                    widgetCache.powerProfile = window.powerProfile;
 
                     let upParts = lines[4].split("h ");
                     if (upParts.length === 2) {
                         window.upHours = parseInt(upParts[0]) || 0;
                         window.upMins = parseInt(upParts[1].replace("m", "")) || 0;
+                        widgetCache.upHours = window.upHours;
+                        widgetCache.upMins = window.upMins;
                     }
 
                     if (!window.isDraggingVol) {
                         let volParts = (lines[5] || "0 on").trim().split(" ");
                         window.sysVolume = parseInt(volParts[0]) || 0;
                         window.sysMuted = (volParts[1] === "off");
+                        widgetCache.sysVolume = window.sysVolume;
+                        widgetCache.sysMuted = window.sysMuted;
                     }
 
                     if (!window.isDraggingBri) {
                         window.sysBrightness = parseInt(lines[6]) || 0;
+                        widgetCache.sysBrightness = window.sysBrightness;
                     }
                     if (lines.length >= 10) {
                         window.caffeineIdle = (lines[7] || "off").trim();
                         window.caffeineMonitor = ((lines[8] || "off").trim() === "on");
                         window.caffeineLid = ((lines[9] || "off").trim() === "on");
                         window.sunsetActive = ((lines[10] || "off").trim().toLowerCase() === "on");
+                        widgetCache.caffeineIdle = window.caffeineIdle;
+                        widgetCache.caffeineMonitor = window.caffeineMonitor;
+                        widgetCache.caffeineLid = window.caffeineLid;
+                        widgetCache.sunsetActive = window.sunsetActive;
                     }
                     if (lines.length >= 12) {
                         widgetCache.diskUsage = parseInt(lines[11]) || 0;
                     }
                     if (lines.length >= 13) {
                         window.hasBacklight = (lines[12] === "1");
+                        widgetCache.hasBacklight = window.hasBacklight;
                     }
                     if (lines.length >= 14) {
                         window.batTime = lines[13].trim() || "--:--";
+                        widgetCache.batTime = window.batTime;
                     }
                 }
             }
