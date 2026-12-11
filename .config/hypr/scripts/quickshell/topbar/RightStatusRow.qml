@@ -380,45 +380,6 @@ Row {
         }
     }
 
-    // Monitors Pill
-    Rectangle {
-        id: monPill
-        property bool isHovered: monMouse.containsMouse
-        readonly property bool isPanelOpen: Boolean(sysLayout.state && sysLayout.state.activeWidget === "monitors")
-
-        radius: sysLayout.pillRadius
-        height: sysLayout.pillHeight
-        width: sysLayout.barWindow.s(30)
-        clip: true
-
-        color: isPanelOpen
-            ? Qt.alpha(mocha.blue, 0.16)
-            : (isHovered ? sysLayout.pillHover : "transparent")
-        border.width: 1
-        border.color: isPanelOpen
-            ? Qt.alpha(mocha.blue, 0.45)
-            : (isHovered ? sysLayout.hairlineHover : "transparent")
-
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
-
-        Text {
-            anchors.centerIn: parent
-            text: "󰍹"
-            font.family: "SF Pro "
-            font.pixelSize: sysLayout.barWindow.s(17)
-            color: monPill.isPanelOpen ? mocha.blue : (monPill.isHovered ? mocha.text : mocha.subtext1)
-            Behavior on color { ColorAnimation { duration: 150 } }
-        }
-        MouseArea {
-            id: monMouse
-            hoverEnabled: true
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle monitors"])
-        }
-    }
-
     // Notification Pill
     Item {
         id: notifPillItem

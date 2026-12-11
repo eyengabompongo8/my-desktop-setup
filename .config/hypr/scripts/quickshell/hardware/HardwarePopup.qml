@@ -32,9 +32,9 @@ Item {
     readonly property real targetMasterWidth: s(350)
     readonly property real targetMasterHeight: {
         let count = (hasBatteryThreshold ? 1 : 0) + (hasTurbo ? 1 : 0);
-        if (count >= 2) return s(222);
-        if (count === 1) return s(168);
-        return s(118);
+        if (count >= 2) return s(272);
+        if (count === 1) return s(218);
+        return s(168);
     }
 
     // -------------------------------------------------------------------------
@@ -422,6 +422,7 @@ Item {
                         }
                     }
                 }
+
             }
 
             // Crisp Hairline Divider
@@ -429,6 +430,77 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
                 color: window.hairline
+            }
+
+            // =================================================================
+            // 0. DISPLAYS & MONITORS CARD
+            // =================================================================
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: window.s(44)
+                radius: window.s(10)
+                color: displaysMa.containsMouse ? window.cardBgHover : window.cardBg
+                border.color: displaysMa.containsMouse ? Qt.alpha(window.blue, 0.45) : window.hairline
+                border.width: 1
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: window.s(9)
+                    anchors.rightMargin: window.s(9)
+                    spacing: window.s(8)
+
+                    Rectangle {
+                        Layout.preferredWidth: window.s(28)
+                        Layout.preferredHeight: window.s(28)
+                        radius: window.s(7)
+                        color: Qt.alpha(window.blue, 0.14)
+                        border.width: 1
+                        border.color: Qt.alpha(window.blue, 0.30)
+
+                        Text {
+                            anchors.centerIn: parent
+                            font.family: "Iosevka Nerd Font"
+                            font.pixelSize: window.s(15)
+                            color: window.blue
+                            text: "󰍹"
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text {
+                            text: "Displays & Monitors"
+                            font.family: "SF Pro Text"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: window.s(12)
+                            color: window.text
+                        }
+                        Text {
+                            text: "Resolution, refresh rate, scale & arrangement"
+                            font.family: "SF Pro Text"
+                            font.pixelSize: window.s(10)
+                            color: window.subtext0
+                        }
+                    }
+
+                    Text {
+                        font.family: "Iosevka Nerd Font"
+                        font.pixelSize: window.s(14)
+                        color: displaysMa.containsMouse ? window.blue : window.subtext0
+                        text: "󰅂"
+                    }
+                }
+
+                MouseArea {
+                    id: displaysMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle monitors"])
+                }
             }
 
             // =================================================================
