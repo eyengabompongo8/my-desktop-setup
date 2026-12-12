@@ -14,6 +14,7 @@ Item {
     property var centerHideTimer
     property var centerHoverCloseTimer
     property bool unifiedMode: false
+    property bool hideBackground: unifiedMode
     property real leftBound: 0
     property real rightBound: 0
 
@@ -93,32 +94,19 @@ Item {
         }
     }
 
-    Item {
-        id: centerBgHost
-        z: -1
-        readonly property real t: centerBox.barWindow.unifiedExpand
-        readonly property real targetX: centerBox.leftBound - centerBox.x
-        readonly property real targetWidth: Math.max(centerBox.width, centerBox.rightBound - centerBox.leftBound)
-        x: targetX * t
-        y: 0
-        width: centerBox.width + (targetWidth - centerBox.width) * t
-        height: centerBox.height
-
-        IslandBackground {
-            overshootExtension: centerBox.barWindow.s(40)
-            hasTopLeftEar: true
-            hasTopRightEar: true
-            hasBottomLeftEar: false
-            hasBottomRightEar: false
-            earRadius: centerBox.barWindow.s(14)
-            bottomRadius: centerBox.barWindow.s(14)
-            fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, centerBox.isHovered ? 0.80 : 0.75)
-            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, centerBox.isHovered ? 0.18 : 0.12)
-            opacity: centerBox.barWindow.unifiedSettled ? 0.0 : 1.0
-            visible: opacity > 0.01
-            Behavior on fillColor { ColorAnimation { duration: 180 } }
-            Behavior on strokeColor { ColorAnimation { duration: 180 } }
-        }
+    IslandBackground {
+        overshootExtension: centerBox.barWindow.s(40)
+        hasTopLeftEar: true
+        hasTopRightEar: true
+        hasBottomLeftEar: false
+        hasBottomRightEar: false
+        earRadius: centerBox.barWindow.s(14)
+        bottomRadius: centerBox.barWindow.s(14)
+        fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, centerBox.isHovered ? 0.80 : 0.75)
+        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, centerBox.isHovered ? 0.18 : 0.12)
+        visible: !centerBox.hideBackground
+        Behavior on fillColor { ColorAnimation { duration: 180 } }
+        Behavior on strokeColor { ColorAnimation { duration: 180 } }
     }
 
     x: centerBox.unifiedMode
@@ -128,7 +116,7 @@ Item {
 
     property bool showLayout: false
     opacity: showLayout ? Math.max(0, Math.min(1.0, animHeight / centerBox.barWindow.s(30))) : 0.0
-    scale: 0.94 + 0.06 * opacity
+    scale: centerBox.unifiedMode ? 1.0 : (0.94 + 0.06 * opacity)
     transformOrigin: Item.Top
     visible: animHeight > 1
 
@@ -146,7 +134,7 @@ Item {
         Row {
             id: centerRow
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
+            y: centerBox.unifiedMode ? (centerBox.animHeight - centerBox.barWindow.barHeight) : 0
             height: centerBox.barWindow.barHeight
             spacing: centerBox.barWindow.s(10)
 

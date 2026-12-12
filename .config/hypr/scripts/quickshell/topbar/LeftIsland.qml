@@ -10,6 +10,7 @@ Item {
     property var state
     property var leftHideTimer
     property bool unifiedMode: false
+    property bool hideBackground: unifiedMode
     property alias appTracker: appTracker
 
     readonly property bool isContentHovered: leftHoverTracker.hovered || leftBoxDragArea.pressed
@@ -22,7 +23,7 @@ Item {
 
     readonly property bool isOpen: !leftBox.barWindow.isLeftHidden && showLayout && !leftBox.barWindow.isSettingsOpen
     readonly property real settledWidth: leftRow.implicitWidth + leftBox.barWindow.s(22)
-    property real openWidthFactor: isOpen ? 1.0 : 0.0
+    property real openWidthFactor: (leftBox.unifiedMode && showLayout && !leftBox.barWindow.isSettingsOpen) ? 1.0 : (isOpen ? 1.0 : 0.0)
     Behavior on openWidthFactor {
         SpringAnimation {
             spring: 3.4
@@ -82,17 +83,18 @@ Item {
         bottomRadius: leftBox.barWindow.s(14)
         fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
         strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-        opacity: leftBox.barWindow.unifiedSettled ? 0.0 : 1.0
-        visible: opacity > 0.01
+        visible: !leftBox.hideBackground
         Behavior on fillColor { ColorAnimation { duration: 200 } }
         Behavior on strokeColor { ColorAnimation { duration: 200 } }
     }
 
     property bool showLayout: false
 
-    readonly property real progress: Math.min(animHeight / leftBox.barWindow.s(30), animWidth / leftBox.barWindow.s(60))
+    readonly property real progress: leftBox.unifiedMode
+        ? (animHeight / leftBox.barWindow.s(30))
+        : Math.min(animHeight / leftBox.barWindow.s(30), animWidth / leftBox.barWindow.s(60))
     opacity: (showLayout && !leftBox.barWindow.isSettingsOpen) ? Math.max(0, Math.min(1.0, progress)) : 0.0
-    scale: 0.94 + 0.06 * opacity
+    scale: leftBox.unifiedMode ? 1.0 : (0.94 + 0.06 * opacity)
     transformOrigin: Item.TopLeft
     enabled: !leftBox.barWindow.isSettingsOpen && animHeight > 2 && animWidth > 2
     visible: animHeight > 1 && animWidth > 1
@@ -111,8 +113,7 @@ Item {
         Row {
             id: leftRow
             property int pillHeight: leftBox.barWindow.s(30)
-            anchors.top: parent.top
-            anchors.topMargin: (leftBox.barWindow.barHeight - pillHeight) / 2
+            y: (leftBox.unifiedMode ? (leftBox.animHeight - leftBox.barWindow.barHeight) : 0) + (leftBox.barWindow.barHeight - pillHeight) / 2
             anchors.left: parent.left
             anchors.leftMargin: leftBox.barWindow.s(10)
             spacing: leftBox.barWindow.s(8)

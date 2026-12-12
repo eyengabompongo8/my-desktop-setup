@@ -164,6 +164,45 @@ function buildTierTransition(xTop, xBottom, yJunction, rCorner, rEar, prevY, nex
     }
 }
 
+function appendTopGap(fillStr, strokeStr, gL, gR, topBarHeight, re, rb, minX, maxX) {
+    gL = Math.max(minX, gL);
+    gR = Math.min(maxX, gR);
+    let W = gR - gL;
+    if (W <= 1.0) {
+        return { fill: fillStr, stroke: strokeStr };
+    }
+
+    let f = Math.min(1.0, W / (2.0 * re));
+    let depth = topBarHeight * f;
+    let reG = re * f;
+    let rbG = rb * f;
+
+    let vScale = (reG + rbG > depth) ? (depth / Math.max(0.01, reG + rbG)) : 1.0;
+    reG = Math.max(0.5, reG * vScale);
+    rbG = Math.max(0.5, rbG * vScale);
+
+    let rbLeft = Math.min(rbG, Math.max(0.5, gL - minX));
+    let rbRight = Math.min(rbG, Math.max(0.5, maxX - gR));
+    let yTop = topBarHeight - depth;
+
+    let segLeft = line(gL - rbLeft, topBarHeight)
+        + arc(rbLeft, rbLeft, false, gL, topBarHeight - rbLeft)
+        + line(gL, yTop + reG)
+        + arc(reG, reG, true, gL + reG, yTop);
+
+    let segRight = arc(reG, reG, true, gR, yTop + reG)
+        + line(gR, topBarHeight - rbRight)
+        + arc(rbRight, rbRight, false, gR + rbRight, topBarHeight);
+
+    let topFill = line(gR - reG, yTop);
+    let topStroke = (yTop <= 0.5) ? (" M " + (gR - reG) + " " + yTop) : line(gR - reG, yTop);
+
+    return {
+        fill: fillStr + segLeft + topFill + segRight,
+        stroke: strokeStr + segLeft + topStroke + segRight
+    };
+}
+
 function buildLivingRightIsland(p) {
     if (p.currentBoxW <= 4 || (!p.isStandalone && p.topBarHeight <= 4) || (p.isStandalone && p.widgetHeight <= 4)) {
         return { fill: "", stroke: "" };
@@ -192,18 +231,17 @@ function buildLivingRightIsland(p) {
     if (p.fullWidthMode && !p.isStandalone) {
         let leftExt = p.leftBezelExtension || 0;
         let leftWall = re;
-        let stroke = "M " + (leftWall - leftExt) + " " + (topBarHeight + re)
+        let startSeg = "M " + (leftWall - leftExt) + " " + (topBarHeight + re)
             + line(leftWall, topBarHeight + re)
             + arc(re, re, true, leftWall + re, topBarHeight);
+        let fill = startSeg;
+        let stroke = startSeg;
 
-        if (!hasWidget && !hasToast) {
-            stroke += line(xRight, topBarHeight)
-                + arc(re, re, true, xRight + re, topBarHeight + re)
-                + line(xRight + re + rightExt, topBarHeight + re);
-        } else {
+        let endX = xRight;
+        let reEntry = re;
+        let rbFinal = rb;
+        if (hasWidget || hasToast) {
             let firstTierH = Math.max(1.0, yWidgetBottom - topBarHeight);
-            let reEntry = re;
-            let rbFinal = rb;
             if (!hasToast) {
                 let s = Math.min(1.0, firstTierH / (re + rb));
                 reEntry = Math.max(0.5, re * s);
@@ -213,24 +251,44 @@ function buildLivingRightIsland(p) {
                 let toastTierH = Math.max(1.0, yToastBottom - yWidgetBottom);
                 rbFinal = Math.min(rb, Math.max(0.5, toastTierH * 0.5));
             }
-            let entryX = Math.max(leftWall + re, wallWidget - reEntry);
-            stroke += line(entryX, topBarHeight)
+            endX = Math.max(leftWall + re, wallWidget - reEntry);
+        }
+
+        let g1L = leftWall + (p.gap1Left || 0);
+        let g1R = leftWall + (p.gap1Right || 0);
+        let g2L = leftWall + (p.gap2Left || 0);
+        let g2R = leftWall + (p.gap2Right || 0);
+
+        let res = appendTopGap(fill, stroke, g1L, g1R, topBarHeight, re, rb, leftWall + re, endX);
+        let g2MinX = (g1R - g1L > 1.0) ? Math.max(leftWall + re, g1R + rb) : (leftWall + re);
+        res = appendTopGap(res.fill, res.stroke, g2L, g2R, topBarHeight, re, rb, g2MinX, endX);
+        fill = res.fill;
+        stroke = res.stroke;
+
+        let rightSeg = "";
+        if (!hasWidget && !hasToast) {
+            rightSeg = line(xRight, topBarHeight)
+                + arc(re, re, true, xRight + re, topBarHeight + re)
+                + line(xRight + re + rightExt, topBarHeight + re);
+        } else {
+            rightSeg = line(endX, topBarHeight)
                 + arc(reEntry, reEntry, true, wallWidget, topBarHeight + reEntry);
             let currentWall = wallWidget;
             let currentY = yWidgetBottom;
             if (hasToast) {
-                stroke += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, topBarHeight + reEntry, yToastBottom);
+                rightSeg += buildTierTransition(wallWidget, wallToast, yWidgetBottom, rb, re, topBarHeight + reEntry, yToastBottom);
                 currentWall = wallToast;
                 currentY = yToastBottom;
             }
-            stroke += line(currentWall, currentY - rbFinal)
+            rightSeg += line(currentWall, currentY - rbFinal)
                 + arc(rbFinal, rbFinal, false, currentWall + rbFinal, currentY)
                 + line(xRight, currentY)
                 + arc(re, re, true, xRight + re, currentY + re)
                 + line(xRight + re + rightExt, currentY + re);
         }
 
-        let fill = stroke
+        stroke += rightSeg;
+        fill += rightSeg
             + line(xRight + re + rightExt, -topExt)
             + line(leftWall - leftExt, -topExt)
             + line(leftWall - leftExt, topBarHeight + re);

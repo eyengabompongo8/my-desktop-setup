@@ -32,6 +32,10 @@ Item {
     property var boxscoreData: null
     property bool boxscoreLoading: false
 
+    // Requested tab when opening/switching from the ticker ("games" | "news" | "")
+    property string requestedTab: ""
+    property string currentPopupTab: "games"
+
     readonly property string fetcherPath: paths.home + "/.config/hypr/scripts/quickshell/nba/nba_fetcher.py"
     readonly property string cachePath: paths.cacheDir + "/nba/nba_data.json"
 

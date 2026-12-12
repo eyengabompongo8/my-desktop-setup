@@ -99,6 +99,45 @@ def download_image(url: str, dest: Path) -> str:
     return ""
 
 
+def make_circular_headshot(src: Path, dest: Path, size: int = 64) -> str:
+    """Pre-clip a player headshot into a smooth circular RGBA PNG."""
+    if dest.exists() and dest.stat().st_size > 100:
+        return dest.as_uri()
+    if not src.exists() or src.stat().st_size <= 100:
+        return ""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return src.as_uri()
+
+    try:
+        with Image.open(src) as raw:
+            im = raw.convert("RGBA")
+            w, h = im.size
+            if w <= 0 or h <= 0:
+                return src.as_uri()
+            side = min(w, h)
+            left = (w - side) // 2
+            im = im.crop((left, 0, left + side, side))
+            im = im.resize((size, size), Image.Resampling.LANCZOS)
+
+            mask_hi = Image.new("L", (size * 4, size * 4), 0)
+            draw = ImageDraw.Draw(mask_hi)
+            draw.ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+            mask = mask_hi.resize((size, size), Image.Resampling.LANCZOS)
+
+            alpha = im.getchannel("A")
+            from PIL import ImageChops
+            im.putalpha(ImageChops.multiply(alpha, mask))
+
+            tmp = dest.with_suffix(".tmp")
+            im.save(tmp, format="PNG")
+            os.replace(tmp, dest)
+            return dest.as_uri()
+    except OSError:
+        return src.as_uri()
+
+
 def sanitize_key(text: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", text.lower()) or "unknown"
 
@@ -366,7 +405,13 @@ def hydrate_images(games: list[dict[str, Any]], img_dir: Path) -> None:
             team.pop("logo_url", None)
         for leader in g.get("leaders") or []:
             key = f"player_{sanitize_key(leader['id'])}"
-            leader["headshot"] = uri_map.get(key, "")
+            raw_uri = uri_map.get(key, "")
+            if raw_uri:
+                raw_path = img_dir / f"{key}.png"
+                circle_path = img_dir / f"{key}_circle.png"
+                leader["headshot"] = make_circular_headshot(raw_path, circle_path)
+            else:
+                leader["headshot"] = ""
             leader.pop("headshot_url", None)
 
 

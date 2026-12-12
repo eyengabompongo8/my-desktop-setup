@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import "../"
 
@@ -15,13 +14,14 @@ Item {
 
     MatugenColors { id: mocha }
 
-    readonly property bool isHovered: tickerHover.hovered || tickerMouse.containsMouse
+    readonly property bool isHovered: tickerMouse.containsMouse
     readonly property bool hasItems: NbaService.tickerItems && NbaService.tickerItems.length > 0
     readonly property real stripWidth: stripA.implicitWidth
     readonly property bool canScroll: root.active && root.isBarVisible && root.width >= root.barWindow.s(110) && root.hasItems && root.stripWidth > 10
     readonly property bool shouldScroll: root.canScroll && !root.isHovered && !root.manuallyPaused
 
     property real scrollOffset: 0
+    property double lastTickMs: 0
 
     function accentFor(name) {
         switch (name) {
@@ -36,23 +36,28 @@ Item {
     }
 
     onActiveChanged: {
-        NbaService.active = root.active;
         if (!root.active) {
             root.scrollOffset = 0;
             root.manuallyPaused = false;
         }
     }
 
-    Component.onCompleted: {
-        NbaService.active = root.active;
+    onShouldScrollChanged: {
+        if (root.shouldScroll) {
+            root.lastTickMs = Date.now();
+        }
     }
 
-    FrameAnimation {
+    Timer {
         id: scrollDriver
+        interval: 33
+        repeat: true
         running: root.shouldScroll
         onTriggered: {
             if (root.stripWidth <= 10) return;
-            let dt = Math.min(frameTime, 0.05);
+            let now = Date.now();
+            let dt = Math.min(0.05, Math.max(0.0, (now - root.lastTickMs) / 1000.0));
+            root.lastTickMs = now;
             root.scrollOffset = (root.scrollOffset + root.speedPxPerSec * dt) % root.stripWidth;
         }
     }
@@ -60,10 +65,6 @@ Item {
     opacity: (root.active && root.isBarVisible && root.width >= root.barWindow.s(110)) ? 1.0 : 0.0
     visible: opacity > 0.01
     Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-
-    HoverHandler {
-        id: tickerHover
-    }
 
     // Left subtle separator where ticker meets CenterIsland
     Rectangle {
@@ -94,7 +95,7 @@ Item {
             anchors.centerIn: parent
             spacing: root.barWindow.s(6)
 
-            // Pulsing live dot when a game is live
+            // Static live dot when a game is live (no idle repaint animation)
             Rectangle {
                 visible: NbaService.hasLiveGames
                 anchors.verticalCenter: parent.verticalCenter
@@ -102,13 +103,6 @@ Item {
                 height: root.barWindow.s(7)
                 radius: width / 2
                 color: mocha.red
-
-                SequentialAnimation on opacity {
-                    running: NbaService.hasLiveGames && root.active && root.isBarVisible
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine }
-                }
             }
 
             // Crisp vector pause badge (only shown when manually paused)
@@ -154,46 +148,251 @@ Item {
         color: Qt.alpha(mocha.text, 0.14)
     }
 
-    // Shared circular mask source for player headshots
-    Item {
-        id: avatarCircleMask
-        width: root.barWindow.s(22)
-        height: root.barWindow.s(22)
-        visible: false
-        layer.enabled: true
-        layer.smooth: true
+    // --- 1. LIVE / FINAL GAME BODY ---
+    Component {
+        id: gameCardBody
 
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: "white"
-        }
-    }
+        Row {
+            id: gameRow
+            property var cardData: null
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: root.barWindow.s(6)
 
-    // Alpha gradient mask for seamless edge fade (zero dark overlay on translucent bar)
-    Item {
-        id: viewportFadeMask
-        width: Math.max(1, viewport.width)
-        height: Math.max(1, viewport.height)
-        visible: false
-        layer.enabled: true
-        layer.smooth: true
+            readonly property var away: (cardData && cardData.away) ? cardData.away : ({})
+            readonly property var home: (cardData && cardData.home) ? cardData.home : ({})
+            readonly property bool awayLeads: (away.score || 0) >= (home.score || 0)
+            readonly property bool homeLeads: (home.score || 0) >= (away.score || 0)
+            readonly property var leaders: (cardData && cardData.leaders && cardData.leaders.length > 0) ? cardData.leaders : []
 
-        readonly property real fadeFrac: Math.min(0.16, root.barWindow.s(24) / Math.max(1, width))
+            Image {
+                visible: Boolean(gameRow.away.logo)
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.barWindow.s(18)
+                height: root.barWindow.s(18)
+                sourceSize: Qt.size(36, 36)
+                source: gameRow.away.logo || ""
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: (gameRow.away.abbr || "") + " " + (gameRow.away.score !== undefined ? gameRow.away.score : "")
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(12)
+                font.weight: gameRow.awayLeads ? Font.Bold : Font.Medium
+                color: gameRow.awayLeads ? mocha.text : mocha.subtext1
+            }
 
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: viewportFadeMask.fadeFrac; color: "white" }
-                GradientStop { position: 1.0 - viewportFadeMask.fadeFrac; color: "white" }
-                GradientStop { position: 1.0; color: "transparent" }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "–"
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(12)
+                color: Qt.alpha(mocha.subtext0, 0.7)
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: (gameRow.home.score !== undefined ? gameRow.home.score : "") + " " + (gameRow.home.abbr || "")
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(12)
+                font.weight: gameRow.homeLeads ? Font.Bold : Font.Medium
+                color: gameRow.homeLeads ? mocha.text : mocha.subtext1
+            }
+            Image {
+                visible: Boolean(gameRow.home.logo)
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.barWindow.s(18)
+                height: root.barWindow.s(18)
+                sourceSize: Qt.size(36, 36)
+                source: gameRow.home.logo || ""
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+
+            Text {
+                visible: gameRow.cardData && gameRow.cardData.status === "live" && Boolean(gameRow.cardData.status_text)
+                anchors.verticalCenter: parent.verticalCenter
+                text: "· " + ((gameRow.cardData && gameRow.cardData.status_text) || "")
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(11)
+                font.weight: Font.Bold
+                color: mocha.red
+            }
+
+            Rectangle {
+                visible: gameRow.leaders.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: root.barWindow.s(14)
+                color: Qt.alpha(mocha.text, 0.14)
+            }
+
+            Repeater {
+                model: gameRow.leaders
+                delegate: Row {
+                    id: leaderRow
+                    required property var modelData
+                    required property int index
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: root.barWindow.s(5)
+
+                    Text {
+                        visible: leaderRow.index > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "·"
+                        font.pixelSize: root.barWindow.s(12)
+                        color: Qt.alpha(mocha.subtext0, 0.55)
+                        rightPadding: root.barWindow.s(2)
+                    }
+
+                    // Pre-clipped circular player headshot (no GPU MultiEffect FBO)
+                    Item {
+                        visible: Boolean(leaderRow.modelData.headshot)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: root.barWindow.s(22)
+                        height: root.barWindow.s(22)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: Qt.alpha(mocha.surface1, 0.85)
+                            border.width: 1
+                            border.color: Qt.alpha(mocha.text, 0.14)
+                        }
+
+                        Image {
+                            id: headshotImg
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            sourceSize: Qt.size(44, 44)
+                            source: leaderRow.modelData.headshot || ""
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            asynchronous: true
+                        }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: leaderRow.modelData.name || ""
+                        font.family: "SF Compact Text"
+                        font.pixelSize: root.barWindow.s(12)
+                        font.weight: Font.DemiBold
+                        color: mocha.text
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: leaderRow.modelData.stats || ""
+                        font.family: "SF Compact Text"
+                        font.pixelSize: root.barWindow.s(11)
+                        font.weight: Font.Medium
+                        color: mocha.subtext1
+                    }
+                }
             }
         }
     }
 
-    // Reusable Ticker Item Delegate (Grouped Game / Upcoming / News)
+    // --- 2. UPCOMING GAME BODY ---
+    Component {
+        id: upcomingCardBody
+
+        Row {
+            id: upcomingRow
+            property var cardData: null
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: root.barWindow.s(6)
+
+            readonly property var away: (cardData && cardData.away) ? cardData.away : ({})
+            readonly property var home: (cardData && cardData.home) ? cardData.home : ({})
+
+            Image {
+                visible: Boolean(upcomingRow.away.logo)
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.barWindow.s(18)
+                height: root.barWindow.s(18)
+                sourceSize: Qt.size(36, 36)
+                source: upcomingRow.away.logo || ""
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: upcomingRow.away.abbr || ""
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(12)
+                font.weight: Font.DemiBold
+                color: mocha.text
+            }
+            Text {
+                visible: Boolean(upcomingRow.away.record)
+                anchors.verticalCenter: parent.verticalCenter
+                text: "(" + (upcomingRow.away.record || "") + ")"
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(11)
+                color: mocha.subtext0
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "@"
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(11)
+                font.weight: Font.Bold
+                color: mocha.blue
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: upcomingRow.home.abbr || ""
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(12)
+                font.weight: Font.DemiBold
+                color: mocha.text
+            }
+            Text {
+                visible: Boolean(upcomingRow.home.record)
+                anchors.verticalCenter: parent.verticalCenter
+                text: "(" + (upcomingRow.home.record || "") + ")"
+                font.family: "SF Compact Text"
+                font.pixelSize: root.barWindow.s(11)
+                color: mocha.subtext0
+            }
+            Image {
+                visible: Boolean(upcomingRow.home.logo)
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.barWindow.s(18)
+                height: root.barWindow.s(18)
+                sourceSize: Qt.size(36, 36)
+                source: upcomingRow.home.logo || ""
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+        }
+    }
+
+    // --- 3. NEWS HEADLINE BODY ---
+    Component {
+        id: newsCardBody
+
+        Text {
+            property var cardData: null
+            anchors.verticalCenter: parent.verticalCenter
+            text: (cardData && cardData.text) || ""
+            font.family: "SF Compact Text"
+            font.pixelSize: root.barWindow.s(12)
+            font.weight: Font.DemiBold
+            color: mocha.text
+        }
+    }
+
+    // Reusable Ticker Item Delegate (instantiates only the matching card body)
     Component {
         id: tickerItemComp
 
@@ -244,253 +443,23 @@ Item {
                         }
                     }
 
-                    // --- 1. LIVE / FINAL GAME GROUP (Teams + Logos + Scores + Grouped Player Leaders) ---
-                    Row {
-                        id: gameRow
-                        visible: cardHost.itemType === "game"
+                    Loader {
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: root.barWindow.s(6)
-
-                        readonly property var away: (cardHost.modelData && cardHost.modelData.away) ? cardHost.modelData.away : ({})
-                        readonly property var home: (cardHost.modelData && cardHost.modelData.home) ? cardHost.modelData.home : ({})
-                        readonly property bool awayLeads: (away.score || 0) >= (home.score || 0)
-                        readonly property bool homeLeads: (home.score || 0) >= (away.score || 0)
-                        readonly property var leaders: (cardHost.modelData && cardHost.modelData.leaders && cardHost.modelData.leaders.length > 0) ? cardHost.modelData.leaders : []
-
-                        // Away Team Logo + Abbr + Score
-                        Image {
-                            visible: Boolean(parent.away.logo)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: root.barWindow.s(18)
-                            height: root.barWindow.s(18)
-                            source: parent.away.logo || ""
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            mipmap: true
-                            asynchronous: true
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: (parent.away.abbr || "") + " " + (parent.away.score !== undefined ? parent.away.score : "")
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(12)
-                            font.weight: parent.awayLeads ? Font.Bold : Font.Medium
-                            color: parent.awayLeads ? mocha.text : mocha.subtext1
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "–"
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(12)
-                            color: Qt.alpha(mocha.subtext0, 0.7)
-                        }
-
-                        // Home Score + Abbr + Logo
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: (parent.home.score !== undefined ? parent.home.score : "") + " " + (parent.home.abbr || "")
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(12)
-                            font.weight: parent.homeLeads ? Font.Bold : Font.Medium
-                            color: parent.homeLeads ? mocha.text : mocha.subtext1
-                        }
-                        Image {
-                            visible: Boolean(parent.home.logo)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: root.barWindow.s(18)
-                            height: root.barWindow.s(18)
-                            source: parent.home.logo || ""
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            mipmap: true
-                            asynchronous: true
-                        }
-
-                        // Live quarter/clock
-                        Text {
-                            visible: cardHost.modelData.status === "live" && Boolean(cardHost.modelData.status_text)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "· " + (cardHost.modelData.status_text || "")
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(11)
-                            font.weight: Font.Bold
-                            color: mocha.red
-                        }
-
-                        // Inner divider between game score and its grouped player leaders
-                        Rectangle {
-                            visible: gameRow.leaders.length > 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 1
-                            height: root.barWindow.s(14)
-                            color: Qt.alpha(mocha.text, 0.14)
-                        }
-
-                        // Grouped Player Leaders for THIS game
-                        Repeater {
-                            model: gameRow.leaders
-                            delegate: Row {
-                                id: leaderRow
-                                required property var modelData
-                                required property int index
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: root.barWindow.s(5)
-
-                                Text {
-                                    visible: leaderRow.index > 0
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "·"
-                                    font.pixelSize: root.barWindow.s(12)
-                                    color: Qt.alpha(mocha.subtext0, 0.55)
-                                    rightPadding: root.barWindow.s(2)
-                                }
-
-                                // Circular player headshot
-                                Item {
-                                    visible: Boolean(leaderRow.modelData.headshot)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: root.barWindow.s(22)
-                                    height: root.barWindow.s(22)
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: width / 2
-                                        color: Qt.alpha(mocha.surface1, 0.85)
-                                        border.width: 1
-                                        border.color: Qt.alpha(mocha.text, 0.14)
-                                    }
-
-                                    Image {
-                                        id: headshotImg
-                                        anchors.fill: parent
-                                        anchors.margins: 1
-                                        source: leaderRow.modelData.headshot || ""
-                                        fillMode: Image.PreserveAspectCrop
-                                        verticalAlignment: Image.AlignTop
-                                        smooth: true
-                                        mipmap: true
-                                        asynchronous: true
-                                        layer.enabled: true
-                                        layer.effect: MultiEffect {
-                                            maskEnabled: true
-                                            maskSource: avatarCircleMask
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: leaderRow.modelData.name || ""
-                                    font.family: "SF Compact Text"
-                                    font.pixelSize: root.barWindow.s(12)
-                                    font.weight: Font.DemiBold
-                                    color: mocha.text
-                                }
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: leaderRow.modelData.stats || ""
-                                    font.family: "SF Compact Text"
-                                    font.pixelSize: root.barWindow.s(11)
-                                    font.weight: Font.Medium
-                                    color: mocha.subtext1
-                                }
+                        sourceComponent: cardHost.itemType === "game"
+                            ? gameCardBody
+                            : (cardHost.itemType === "upcoming" ? upcomingCardBody : newsCardBody)
+                        onLoaded: {
+                            if (item) {
+                                item.cardData = Qt.binding(function() { return cardHost.modelData; });
                             }
                         }
-                    }
-
-                    // --- 2. UPCOMING GAME (Logos + Records + Local Tip-Off) ---
-                    Row {
-                        visible: cardHost.itemType === "upcoming"
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: root.barWindow.s(6)
-
-                        readonly property var away: (cardHost.modelData && cardHost.modelData.away) ? cardHost.modelData.away : ({})
-                        readonly property var home: (cardHost.modelData && cardHost.modelData.home) ? cardHost.modelData.home : ({})
-
-                        Image {
-                            visible: Boolean(parent.away.logo)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: root.barWindow.s(18)
-                            height: root.barWindow.s(18)
-                            source: parent.away.logo || ""
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            mipmap: true
-                            asynchronous: true
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: parent.away.abbr || ""
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(12)
-                            font.weight: Font.DemiBold
-                            color: mocha.text
-                        }
-                        Text {
-                            visible: Boolean(parent.away.record)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "(" + (parent.away.record || "") + ")"
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(11)
-                            color: mocha.subtext0
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "@"
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(11)
-                            font.weight: Font.Bold
-                            color: mocha.blue
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: parent.home.abbr || ""
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(12)
-                            font.weight: Font.DemiBold
-                            color: mocha.text
-                        }
-                        Text {
-                            visible: Boolean(parent.home.record)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "(" + (parent.home.record || "") + ")"
-                            font.family: "SF Compact Text"
-                            font.pixelSize: root.barWindow.s(11)
-                            color: mocha.subtext0
-                        }
-                        Image {
-                            visible: Boolean(parent.home.logo)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: root.barWindow.s(18)
-                            height: root.barWindow.s(18)
-                            source: parent.home.logo || ""
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            mipmap: true
-                            asynchronous: true
-                        }
-                    }
-
-                    // --- 3. NEWS HEADLINE ---
-                    Text {
-                        visible: cardHost.itemType === "news"
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: cardHost.modelData.text || ""
-                        font.family: "SF Compact Text"
-                        font.pixelSize: root.barWindow.s(12)
-                        font.weight: Font.DemiBold
-                        color: mocha.text
                     }
                 }
             }
         }
     }
 
-    // Clipped Marquee Viewport with True Alpha Edge Mask
+    // Clipped Marquee Viewport (no offscreen MultiEffect FBO)
     Item {
         id: viewport
         anchors.left: statusTag.right
@@ -515,43 +484,32 @@ Item {
         }
 
         Item {
-            id: maskedContent
-            anchors.fill: parent
+            id: marqueeTrack
             visible: root.hasItems
-            layer.enabled: true
-            layer.smooth: true
-            layer.effect: MultiEffect {
-                maskEnabled: true
-                maskSource: viewportFadeMask
+            x: -root.scrollOffset
+            height: parent.height
+            width: stripA.implicitWidth * 2
+
+            Row {
+                id: stripA
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 0
+
+                Repeater {
+                    model: NbaService.tickerItems
+                    delegate: tickerItemComp
+                }
             }
 
-            Item {
-                id: marqueeTrack
-                x: -root.scrollOffset
-                height: parent.height
-                width: stripA.implicitWidth * 2
+            Row {
+                id: stripB
+                x: stripA.implicitWidth
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 0
 
-                Row {
-                    id: stripA
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 0
-
-                    Repeater {
-                        model: NbaService.tickerItems
-                        delegate: tickerItemComp
-                    }
-                }
-
-                Row {
-                    id: stripB
-                    x: stripA.implicitWidth
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 0
-
-                    Repeater {
-                        model: NbaService.tickerItems
-                        delegate: tickerItemComp
-                    }
+                Repeater {
+                    model: NbaService.tickerItems
+                    delegate: tickerItemComp
                 }
             }
         }
@@ -569,13 +527,26 @@ Item {
             } else if (mouse.button === Qt.MiddleButton) {
                 root.manuallyPaused = !root.manuallyPaused;
             } else {
-                Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle nba"]);
+                let targetTab = "games";
+                if (root.stripWidth > 10) {
+                    let vp = viewport.mapFromItem(tickerMouse, mouse.x, mouse.y);
+                    let localX = ((vp.x + root.scrollOffset) % root.stripWidth + root.stripWidth) % root.stripWidth;
+                    let hit = stripA.childAt(localX, stripA.height / 2);
+                    if (hit && hit.itemType === "news") {
+                        targetTab = "news";
+                    }
+                }
+                NbaService.requestedTab = targetTab;
+                let alreadyOpen = Boolean(root.barWindow && root.barWindow.activeWidget === "nba");
+                if (!alreadyOpen || NbaService.currentPopupTab === targetTab) {
+                    Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle nba"]);
+                }
             }
         }
         onWheel: wheel => {
             if (root.stripWidth <= 10) return;
             let delta = (wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x) * 0.5;
-            root.scrollOffset = (root.scrollOffset - delta + root.stripWidth) % root.stripWidth;
+            root.scrollOffset = ((root.scrollOffset - delta) % root.stripWidth + root.stripWidth) % root.stripWidth;
         }
     }
 }

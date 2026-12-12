@@ -31,6 +31,17 @@ Scope {
         Config.setNbaTickerEnabled(Boolean(enabled));
     }
 
+    Component.onCompleted: {
+        NbaService.active = Config.nbaTickerEnabled;
+    }
+
+    Connections {
+        target: Config
+        function onNbaTickerEnabledChanged() {
+            NbaService.active = Config.nbaTickerEnabled;
+        }
+    }
+
     TopBarState {
         id: sharedBarState
     }
@@ -90,25 +101,31 @@ Variants {
             id: barWindow
             property alias centerHoverCloseTimer: centerHoverCloseTimer
             readonly property bool nbaTickerEnabled: Config.nbaTickerEnabled
+            property bool mergeTarget: nbaTickerEnabled
+            property real mergeProgress: mergeTarget ? 1.0 : 0.0
+            Behavior on mergeProgress {
+                NumberAnimation {
+                    duration: 280
+                    easing.type: Easing.OutCubic
+                }
+            }
+            readonly property bool unifiedBackdropActive: mergeTarget || mergeProgress > 0.001
 
-            // 0 = three separate pills, 1 = center pill expanded to meet left & right pills
-            property real unifiedExpand: 0.0
-            Component.onCompleted: {
-                unifiedExpand = nbaTickerEnabled ? 1.0 : 0.0;
+            Timer {
+                id: fullscreenMergeDelayTimer
+                interval: 220
+                repeat: false
+                onTriggered: barWindow.mergeTarget = barWindow.nbaTickerEnabled
             }
+
             onNbaTickerEnabledChanged: {
-                unifiedExpandAnim.stop();
-                unifiedExpandAnim.to = nbaTickerEnabled ? 1.0 : 0.0;
-                unifiedExpandAnim.start();
+                fullscreenMergeDelayTimer.stop();
+                if (nbaTickerEnabled && isBarEffectiveFullscreen) {
+                    fullscreenMergeDelayTimer.start();
+                } else {
+                    mergeTarget = nbaTickerEnabled;
+                }
             }
-            NumberAnimation {
-                id: unifiedExpandAnim
-                target: barWindow
-                property: "unifiedExpand"
-                duration: 280
-                easing.type: Easing.OutCubic
-            }
-            readonly property bool unifiedSettled: nbaTickerEnabled && unifiedExpand >= 0.995
 
             function toggleNbaTicker() {
                 topBarScope.toggleNbaTicker();
@@ -457,14 +474,14 @@ Variants {
             readonly property bool isCenterWidgetOpen: activeWidget === "music" || activeWidget === "calendar"
             readonly property bool isRightWidgetOpen: (rightPanelWidget !== "" || activeWidget === "monitors")
 
-            readonly property bool isUnifiedRevealed: isLeftRevealed || isCenterRevealed || isRightRevealed || isLeftWidgetOpen || isCenterWidgetOpen || isRightWidgetOpen
+            readonly property bool isUnifiedRevealed: isLeftRevealed || isCenterRevealed || isRightRevealed || isLeftWidgetOpen || isCenterWidgetOpen || isRightWidgetOpen || activeWidget === "nba"
             readonly property bool isRightPillRevealed: !isBarEffectiveFullscreen || (nbaTickerEnabled ? isUnifiedRevealed : (isRightRevealed || rightPanelWidget !== ""))
             readonly property bool isRightPillHidden: !isRightPillRevealed
             readonly property bool isStandaloneFullscreenToast: isBarEffectiveFullscreen && isRightPillHidden && (hasAnyToast || animToastHeight > 2)
 
-            readonly property bool isLeftHidden: isBarEffectiveFullscreen && (nbaTickerEnabled ? !isUnifiedRevealed : (!isLeftRevealed && !isLeftWidgetOpen))
-            readonly property bool isCenterHidden: isBarEffectiveFullscreen && (nbaTickerEnabled ? !isUnifiedRevealed : (!isCenterRevealed && !isCenterWidgetOpen))
-            readonly property bool isRightHidden: isBarEffectiveFullscreen && (nbaTickerEnabled ? (!isUnifiedRevealed && !hasAnyToast && animToastHeight <= 2) : (!isRightRevealed && !isRightWidgetOpen && !hasAnyToast && animToastHeight <= 2))
+            readonly property bool isLeftHidden: isBarEffectiveFullscreen && ((nbaTickerEnabled || unifiedBackdropActive) ? !isUnifiedRevealed : (!isLeftRevealed && !isLeftWidgetOpen))
+            readonly property bool isCenterHidden: isBarEffectiveFullscreen && ((nbaTickerEnabled || unifiedBackdropActive) ? !isUnifiedRevealed : (!isCenterRevealed && !isCenterWidgetOpen))
+            readonly property bool isRightHidden: isBarEffectiveFullscreen && ((nbaTickerEnabled || unifiedBackdropActive) ? (!isUnifiedRevealed && !hasAnyToast && animToastHeight <= 2) : (!isRightRevealed && !isRightWidgetOpen && !hasAnyToast && animToastHeight <= 2))
 
             exclusionMode: isBarEffectiveFullscreen ? ExclusionMode.Ignore : ExclusionMode.Normal
             exclusiveZone: isBarEffectiveFullscreen ? 0 : (barHeight + bottomGap)
@@ -524,7 +541,13 @@ Variants {
                     height: barWindow.isBarEffectiveFullscreen ? barWindow.s(6) : 0
                 }
 
-                // 5. Fullscreen revealed islands (Left & Center)
+                // 5. Fullscreen revealed islands (Left & Center, or full bar in unified mode)
+                Region {
+                    x: (barWindow.isBarEffectiveFullscreen && barWindow.nbaTickerEnabled && barWindow.isUnifiedRevealed) ? 0 : 0
+                    y: 0
+                    width: (barWindow.isBarEffectiveFullscreen && barWindow.nbaTickerEnabled && barWindow.isUnifiedRevealed) ? barWindow.width : 0
+                    height: (barWindow.isBarEffectiveFullscreen && barWindow.nbaTickerEnabled && barWindow.isUnifiedRevealed) ? (barWindow.barHeight + barWindow.s(16)) : 0
+                }
                 Region {
                     x: (barWindow.isBarEffectiveFullscreen && (barWindow.isLeftRevealed || barWindow.isLeftWidgetOpen || (typeof leftBox !== "undefined" && leftBox && leftBox.animHeight > 1))) ? Math.max(0, leftBox.x - barWindow.s(10)) : 0
                     y: 0
@@ -580,7 +603,12 @@ Variants {
                 return (typeof rightHoverTracker !== "undefined" && rightHoverTracker.hovered) ||
                        (!barWindow.isRightRevealed && typeof rightEdgeTrigger !== "undefined" && rightEdgeTrigger.containsMouse) ||
                        (typeof rightBoxDragArea !== "undefined" && rightBoxDragArea.pressed) ||
-                       (barWindow.nbaTickerEnabled && typeof nbaTicker !== "undefined" && nbaTicker && nbaTicker.isHovered);
+                       (barWindow.nbaTickerEnabled && typeof nbaTickerLoader !== "undefined" && nbaTickerLoader.item && nbaTickerLoader.item.isHovered);
+            }
+
+            function isUnifiedBarHovered() {
+                return (typeof unifiedBarHoverTracker !== "undefined" && unifiedBarHoverTracker.hovered) ||
+                       isLeftHovered() || isCenterHovered() || isRightHovered();
             }
 
             function kickLeftTimer() {
@@ -675,7 +703,7 @@ Variants {
                 id: leftHideTimer
                 interval: barWindow.useLeftGraceTimer ? 3000 : 800
                 onTriggered: {
-                    if (barWindow.isLeftHovered() || barWindow.isLeftWidgetOpen) {
+                    if ((barWindow.nbaTickerEnabled ? barWindow.isUnifiedBarHovered() : barWindow.isLeftHovered()) || barWindow.isLeftWidgetOpen || (barWindow.nbaTickerEnabled && barWindow.activeWidget === "nba")) {
                         if (barWindow.isBarEffectiveFullscreen) {
                             leftHideTimer.interval = 400;
                             leftHideTimer.restart();
@@ -690,7 +718,7 @@ Variants {
                 id: centerHideTimer
                 interval: barWindow.useCenterGraceTimer ? 3000 : 800
                 onTriggered: {
-                    if (barWindow.isCenterHovered() || barWindow.isCenterWidgetOpen) {
+                    if ((barWindow.nbaTickerEnabled ? barWindow.isUnifiedBarHovered() : barWindow.isCenterHovered()) || barWindow.isCenterWidgetOpen || (barWindow.nbaTickerEnabled && barWindow.activeWidget === "nba")) {
                         if (barWindow.isBarEffectiveFullscreen) {
                             centerHideTimer.interval = 400;
                             centerHideTimer.restart();
@@ -705,7 +733,7 @@ Variants {
                 id: rightHideTimer
                 interval: barWindow.useRightGraceTimer ? 3000 : 800
                 onTriggered: {
-                    if (barWindow.isRightHovered() || barWindow.isRightWidgetOpen) {
+                    if ((barWindow.nbaTickerEnabled ? barWindow.isUnifiedBarHovered() : barWindow.isRightHovered()) || barWindow.isRightWidgetOpen || (barWindow.nbaTickerEnabled && barWindow.activeWidget === "nba")) {
                         if (barWindow.isBarEffectiveFullscreen) {
                             rightHideTimer.interval = 400;
                             rightHideTimer.restart();
@@ -782,88 +810,81 @@ Variants {
                 id: barContainer
                 anchors.fill: parent
 
-                // Static full-width unified bar backdrop for NBA ticker mode (swaps in once pills have expanded to meet)
-                Rectangle {
-                    id: unifiedBarBg
-                    z: 0
+                // Full-width passive hover zone (including 6px bottom buffer) for fullscreen unified bar
+                Item {
+                    id: unifiedBarHoverZone
                     x: 0
                     y: 0
                     width: barWindow.width
-                    height: rightBox.effectiveTopBarHeight
-                    readonly property real earR: barWindow.s(14)
-                    readonly property color fillCol: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
-                    readonly property color lineCol: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                    color: fillCol
-                    opacity: (barWindow.unifiedSettled && rightBox.showLayout && height > 1) ? 1.0 : 0.0
-                    visible: opacity > 0.01 && height > 1
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    height: barWindow.barHeight + barWindow.s(6)
+                    z: -1
 
-                    // Bottom hairline border (stops at nbaRightDropdownBg left edge to avoid any seam)
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.rightMargin: (nbaRightDropdownBg.visible && nbaRightDropdownBg.width > 2) ? nbaRightDropdownBg.width : 0
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: unifiedBarBg.lineCol
-                        Behavior on color { ColorAnimation { duration: 200 } }
-                    }
-
-                    // Bottom-left concave ear
-                    Shape {
-                        x: 0
-                        y: unifiedBarBg.height
-                        width: unifiedBarBg.earR
-                        height: unifiedBarBg.earR
-                        layer.enabled: true
-                        layer.samples: 4
-                        smooth: true
-                        ShapePath {
-                            fillColor: unifiedBarBg.fillCol
-                            strokeColor: "transparent"
-                            strokeWidth: 0
-                            PathSvg {
-                                path: "M 0 0 L " + unifiedBarBg.earR + " 0 A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 0 0 " + unifiedBarBg.earR + " Z"
-                            }
-                        }
-                        ShapePath {
-                            fillColor: "transparent"
-                            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                            strokeWidth: 1.2
-                            capStyle: ShapePath.RoundCap
-                            PathSvg {
-                                path: "M 0 " + unifiedBarBg.earR + " A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 1 " + unifiedBarBg.earR + " 0"
+                    HoverHandler {
+                        id: unifiedBarHoverTracker
+                        enabled: barWindow.isBarEffectiveFullscreen && barWindow.nbaTickerEnabled && barWindow.isUnifiedRevealed
+                        onHoveredChanged: {
+                            if (hovered) {
+                                leftHideTimer.stop();
+                                centerHideTimer.stop();
+                                rightHideTimer.stop();
+                                barWindow.useLeftGraceTimer = false;
+                                barWindow.useCenterGraceTimer = false;
+                                barWindow.useRightGraceTimer = false;
+                            } else {
+                                barWindow.kickLeftTimer();
+                                barWindow.kickCenterTimer();
+                                barWindow.kickRightTimer();
                             }
                         }
                     }
+                }
 
-                    // Bottom-right concave ear (hidden when right dropdown/toast is open)
-                    Shape {
-                        anchors.right: parent.right
-                        y: unifiedBarBg.height
-                        width: unifiedBarBg.earR
-                        height: unifiedBarBg.earR
-                        visible: !(nbaRightDropdownBg.visible && nbaRightDropdownBg.width > 2)
-                        layer.enabled: true
-                        layer.samples: 4
-                        smooth: true
-                        ShapePath {
-                            fillColor: unifiedBarBg.fillCol
-                            strokeColor: "transparent"
-                            strokeWidth: 0
-                            PathSvg {
-                                path: "M 0 0 L " + unifiedBarBg.earR + " 0 L " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 0 0 0 Z"
-                            }
-                        }
-                        ShapePath {
-                            fillColor: "transparent"
-                            strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                            strokeWidth: 1.2
-                            capStyle: ShapePath.RoundCap
-                            PathSvg {
-                                path: "M 0 0 A " + unifiedBarBg.earR + " " + unifiedBarBg.earR + " 0 0 1 " + unifiedBarBg.earR + " " + unifiedBarBg.earR
-                            }
-                        }
+                // Single Continuous Living Dynamic Island Background (serves both 3-pill right island and full-width unified bar)
+                Item {
+                    id: rightBgHost
+                    z: 0
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    width: barWindow.unifiedBackdropActive ? barWindow.width : rightBox.width
+                    height: rightBox.height
+                    opacity: rightBox.opacity
+                    scale: barWindow.unifiedBackdropActive ? 1.0 : rightBox.scale
+                    transformOrigin: Item.TopRight
+                    visible: rightBox.visible
+
+                    readonly property real gap2Left: (centerBox.x + centerBox.width) + Math.max(0, (barWindow.width - rightBox.basePillWidth) - (centerBox.x + centerBox.width)) * barWindow.mergeProgress
+
+                    LivingRightIslandBackground {
+                        overshootExtension: barWindow.s(40)
+                        pillWidth: (rightBox.effectiveTopBarWidth > 1)
+                            ? rightBox.effectiveTopBarWidth
+                            : (barWindow.animPanelHeight > 2 ? (barWindow.animPanelWidth + 2 * rightBox.padSide) : (barWindow.animToastWidth + 2 * rightBox.padSide))
+                        topBarHeight: rightBox.effectiveTopBarHeight
+                        widgetWidth: (barWindow.animPanelHeight > 2)
+                            ? (barWindow.animPanelWidth + 2 * rightBox.padSide)
+                            : ((barWindow.animToastHeight > 2) ? (barWindow.animToastWidth + 2 * rightBox.padSide) : rightBox.basePillWidth)
+                        widgetHeight: (barWindow.animPanelHeight > 2)
+                            ? (barWindow.animPanelHeight + rightBox.padTop + rightBox.padBottom)
+                            : ((barWindow.animToastHeight > 2) ? (barWindow.animToastHeight + rightBox.padTop + rightBox.padBottom) : 0)
+                        toastWidth: (barWindow.animPanelHeight > 2 && barWindow.animToastHeight > 2)
+                            ? (barWindow.animToastWidth + 2 * rightBox.padSide)
+                            : 0
+                        toastHeight: (barWindow.animPanelHeight > 2 && barWindow.animToastHeight > 2)
+                            ? (barWindow.animToastHeight + rightBox.itemGap + rightBox.padBottom)
+                            : 0
+                        isOpen: barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
+                        fullWidthMode: barWindow.unifiedBackdropActive
+                        gap1Left: leftBox.settledWidth
+                        gap1Right: leftBox.settledWidth + Math.max(0, centerBox.x - leftBox.settledWidth) * (1.0 - barWindow.mergeProgress)
+                        gap2Left: rightBgHost.gap2Left
+                        gap2Right: barWindow.width - rightBox.basePillWidth
+                        earRadius: barWindow.s(14)
+                        bottomRadius: barWindow.s(14)
+                        fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
+                        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
+                        strokeWidth: 1.2
+                        Behavior on fillColor { ColorAnimation { duration: 200 } }
+                        Behavior on strokeColor { ColorAnimation { duration: 200 } }
                     }
                 }
 
@@ -876,7 +897,8 @@ Variants {
                     barWindow: barWindow
                     state: barState
                     leftHideTimer: leftHideTimer
-                    unifiedMode: barWindow.nbaTickerEnabled
+                    unifiedMode: barWindow.mergeTarget
+                    hideBackground: barWindow.unifiedBackdropActive
                 }
 
                 // =============================================================
@@ -889,7 +911,8 @@ Variants {
                     state: barState
                     centerHideTimer: centerHideTimer
                     centerHoverCloseTimer: centerHoverCloseTimer
-                    unifiedMode: barWindow.nbaTickerEnabled
+                    unifiedMode: barWindow.mergeTarget
+                    hideBackground: barWindow.unifiedBackdropActive
                     leftBound: leftBox.x + (typeof leftBox.settledWidth !== "undefined" ? leftBox.settledWidth : leftBox.width)
                     rightBound: parent.width - rightBox.basePillWidth
                 }
@@ -897,18 +920,34 @@ Variants {
                 // =============================================================
                 // --- 2b. NBA NEWS TICKER (Dynamic Flex Space in Unified Bar) -
                 // =============================================================
-                NbaTicker {
-                    id: nbaTicker
+                Item {
+                    id: nbaTickerClip
                     z: 2
-                    barWindow: barWindow
-                    active: barWindow.nbaTickerEnabled && barWindow.unifiedExpand >= 0.95
-                    visible: barWindow.nbaTickerEnabled && barWindow.unifiedExpand >= 0.95
-                    isBarVisible: !barWindow.isRightPillHidden && rightBox.showLayout
-                    speedPxPerSec: Config.nbaTickerSpeed
                     y: 0
-                    height: barWindow.barHeight
                     x: centerBox.x + centerBox.width + barWindow.s(6)
-                    width: Math.max(0, (barWindow.width - rightBox.basePillWidth - barWindow.s(6)) - x)
+                    readonly property real fullTickerWidth: Math.max(0, (barWindow.width - rightBox.basePillWidth - barWindow.s(6)) - x)
+                    width: Math.max(0, rightBgHost.gap2Left - x - barWindow.s(6))
+                    height: rightBox.effectiveTopBarHeight
+                    clip: true
+                    visible: barWindow.nbaTickerEnabled || (nbaTickerLoader.item ? nbaTickerLoader.item.opacity > 0.01 : false)
+
+                    Loader {
+                        id: nbaTickerLoader
+                        readonly property var hostWindow: barWindow
+                        active: barWindow.nbaTickerEnabled || (item ? item.opacity > 0.01 : false)
+                        x: 0
+                        y: rightBox.effectiveTopBarHeight - barWindow.barHeight
+                        width: nbaTickerClip.fullTickerWidth
+                        height: barWindow.barHeight
+                        sourceComponent: Component {
+                            NbaTicker {
+                                barWindow: nbaTickerLoader.hostWindow
+                                active: barWindow.nbaTickerEnabled && barWindow.mergeProgress >= 0.85
+                                isBarVisible: !barWindow.isRightPillHidden && rightBox.showLayout
+                                speedPxPerSec: Config.nbaTickerSpeed
+                            }
+                        }
+                    }
                 }
 
                 // =============================================================
@@ -937,9 +976,9 @@ Variants {
                         }
                     }
 
-                    readonly property real targetTopBarWidth: (barWindow.isRightPillHidden || !showLayout)
+                    readonly property real targetTopBarWidth: !showLayout
                         ? 0
-                        : basePillWidth
+                        : (barWindow.nbaTickerEnabled ? basePillWidth : (barWindow.isRightPillHidden ? 0 : basePillWidth))
                     property real effectiveTopBarWidth: targetTopBarWidth
                     Behavior on effectiveTopBarWidth {
                         NumberAnimation {
@@ -1005,135 +1044,11 @@ Variants {
                         }
                     }
 
-                    // Single Continuous Living Dynamic Island Background
-                    LivingRightIslandBackground {
-                        overshootExtension: barWindow.s(40)
-                        pillWidth: (rightBox.effectiveTopBarWidth > 1)
-                            ? rightBox.effectiveTopBarWidth
-                            : (barWindow.animPanelHeight > 2 ? (barWindow.animPanelWidth + 2 * rightBox.padSide) : (barWindow.animToastWidth + 2 * rightBox.padSide))
-                        topBarHeight: rightBox.effectiveTopBarHeight
-                        widgetWidth: (barWindow.animPanelHeight > 2)
-                            ? (barWindow.animPanelWidth + 2 * rightBox.padSide)
-                            : ((barWindow.animToastHeight > 2) ? (barWindow.animToastWidth + 2 * rightBox.padSide) : rightBox.basePillWidth)
-                        widgetHeight: (barWindow.animPanelHeight > 2)
-                            ? (barWindow.animPanelHeight + rightBox.padTop + rightBox.padBottom)
-                            : ((barWindow.animToastHeight > 2) ? (barWindow.animToastHeight + rightBox.padTop + rightBox.padBottom) : 0)
-                        toastWidth: (barWindow.animPanelHeight > 2 && barWindow.animToastHeight > 2)
-                            ? (barWindow.animToastWidth + 2 * rightBox.padSide)
-                            : 0
-                        toastHeight: (barWindow.animPanelHeight > 2 && barWindow.animToastHeight > 2)
-                            ? (barWindow.animToastHeight + rightBox.itemGap + rightBox.padBottom)
-                            : 0
-                        isOpen: barWindow.rightPanelOpen || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
-                        fullWidthMode: false
-                        opacity: barWindow.unifiedSettled ? 0.0 : 1.0
-                        visible: opacity > 0.01
-                        earRadius: barWindow.s(14)
-                        bottomRadius: barWindow.s(14)
-                        fillColor: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
-                        strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                        strokeWidth: 1.2
-                        Behavior on fillColor { ColorAnimation { duration: 200 } }
-                        Behavior on strokeColor { ColorAnimation { duration: 200 } }
-                    }
-
-                    // Dropdown/Toast backdrop when NBA unified bar is active
-                    Rectangle {
-                        id: nbaRightDropdownBg
-                        z: -1
-                        anchors.top: parent.top
-                        anchors.topMargin: rightBox.effectiveTopBarHeight
-                        anchors.right: parent.right
-                        readonly property real earR: barWindow.s(14)
-                        width: Math.max(barWindow.animPanelHeight > 2 ? rightBox.currentPanelW : 0, barWindow.animToastHeight > 2 ? rightBox.currentToastW : 0)
-                        height: rightBox.currentPanelH + (barWindow.animPanelHeight > 2 ? rightBox.currentToastH : (barWindow.animToastHeight > 2 ? rightBox.currentToastH : 0))
-                        bottomLeftRadius: earR
-                        color: Qt.rgba(mocha.base.r, mocha.base.g, mocha.base.b, 0.75)
-                        opacity: (barWindow.nbaTickerEnabled && height > 2 && width > 2) ? 1.0 : 0.0
-                        visible: opacity > 0.01
-                        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: 200 } }
-
-                        // Left hairline border
-                        Rectangle {
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: nbaRightDropdownBg.earR
-                            width: 1
-                            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                        }
-
-                        // Bottom hairline border
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.leftMargin: nbaRightDropdownBg.earR
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 1
-                            color: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                        }
-
-                        // Top-left concave inner ear
-                        Shape {
-                            x: -nbaRightDropdownBg.earR
-                            y: 0
-                            width: nbaRightDropdownBg.earR
-                            height: nbaRightDropdownBg.earR
-                            layer.enabled: true
-                            layer.samples: 4
-                            smooth: true
-                            ShapePath {
-                                fillColor: nbaRightDropdownBg.color
-                                strokeColor: "transparent"
-                                strokeWidth: 0
-                                PathSvg {
-                                    path: "M 0 0 L " + nbaRightDropdownBg.earR + " 0 L " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 0 0 0 Z"
-                                }
-                            }
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                                strokeWidth: 1.2
-                                capStyle: ShapePath.RoundCap
-                                PathSvg {
-                                    path: "M 0 0 A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 1 " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR
-                                }
-                            }
-                        }
-
-                        // Bottom-right concave outer ear
-                        Shape {
-                            anchors.right: parent.right
-                            y: parent.height
-                            width: nbaRightDropdownBg.earR
-                            height: nbaRightDropdownBg.earR
-                            layer.enabled: true
-                            layer.samples: 4
-                            smooth: true
-                            ShapePath {
-                                fillColor: nbaRightDropdownBg.color
-                                strokeColor: "transparent"
-                                strokeWidth: 0
-                                PathSvg {
-                                    path: "M 0 0 L " + nbaRightDropdownBg.earR + " 0 L " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 0 0 0 Z"
-                                }
-                            }
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: Qt.rgba(mocha.text.r, mocha.text.g, mocha.text.b, 0.12)
-                                strokeWidth: 1.2
-                                capStyle: ShapePath.RoundCap
-                                PathSvg {
-                                    path: "M 0 0 A " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR + " 0 0 1 " + nbaRightDropdownBg.earR + " " + nbaRightDropdownBg.earR
-                                }
-                            }
-                        }
-                    }
-                    
-                    readonly property real rightProgress: Math.min(effectiveTopBarHeight / barWindow.s(30), effectiveTopBarWidth / barWindow.s(60))
+                    readonly property real rightProgress: barWindow.nbaTickerEnabled
+                        ? (effectiveTopBarHeight / barWindow.s(30))
+                        : Math.min(effectiveTopBarHeight / barWindow.s(30), effectiveTopBarWidth / barWindow.s(60))
                     opacity: showLayout ? Math.max(0, Math.min(1.0, (barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2) ? 1.0 : rightProgress)) : 0.0
-                    scale: 0.94 + 0.06 * opacity
+                    scale: barWindow.nbaTickerEnabled ? 1.0 : (0.94 + 0.06 * opacity)
                     transformOrigin: Item.TopRight
                     visible: effectiveTopBarHeight > 1 || effectiveTopBarWidth > 1 || barWindow.animPanelHeight > 2 || barWindow.animToastHeight > 2
                     
@@ -1149,12 +1064,12 @@ Variants {
                         anchors.right: parent.right
                         width: rightBox.effectiveTopBarWidth
                         height: rightBox.effectiveTopBarHeight
-                        clip: barWindow.isRightPillHidden || !rightBox.showLayout
+                        clip: barWindow.isRightPillHidden || !rightBox.showLayout || (barWindow.nbaTickerEnabled && rightBox.effectiveTopBarHeight < barWindow.barHeight - 0.5)
                         visible: rightBox.effectiveTopBarHeight > 1 && rightBox.effectiveTopBarWidth > 1
 
                         Item {
                             id: rightPillHoverRegion
-                            anchors.top: parent.top
+                            y: barWindow.nbaTickerEnabled ? (rightBox.effectiveTopBarHeight - barWindow.barHeight) : 0
                             anchors.right: parent.right
                             width: rightBox.basePillWidth
                             height: barWindow.barHeight

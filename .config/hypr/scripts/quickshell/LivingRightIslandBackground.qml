@@ -13,6 +13,10 @@ Item {
     property real toastHeight: 0
     property bool isOpen: false
     property bool fullWidthMode: false
+    property real gap1Left: 0
+    property real gap1Right: 0
+    property real gap2Left: 0
+    property real gap2Right: 0
 
     property real earRadius: 14
     property real bottomRadius: 14
@@ -61,6 +65,7 @@ Item {
     // Fill Shape (Closed Polygon)
     Shape {
         anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
         smooth: true
 
         ShapePath {
@@ -74,6 +79,7 @@ Item {
     // Border Stroke (Exposed Outer Perimeter Only)
     Shape {
         anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
         smooth: true
         visible: root.strokeWidth > 0 && root.strokeColor !== "transparent"
 

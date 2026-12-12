@@ -66,6 +66,7 @@ Item {
 
     // --- Tab, Calendar & Boxscore State ---
     property string activeMode: "games"
+    onActiveModeChanged: NbaService.currentPopupTab = activeMode
     property bool calendarOpen: false
     property int calYear: (new Date()).getFullYear()
     property int calMonth: (new Date()).getMonth() // 0-indexed
@@ -276,15 +277,38 @@ Item {
         return data.teams[idx];
     }
 
+    function applyRequestedTab() {
+        if (NbaService.requestedTab !== "") {
+            NbaService.clearBoxscore();
+            root.calendarOpen = false;
+            root.activeMode = NbaService.requestedTab;
+            NbaService.requestedTab = "";
+        }
+    }
+
+    Connections {
+        target: NbaService
+        function onRequestedTabChanged() {
+            if (root.visible) {
+                root.applyRequestedTab();
+            }
+        }
+    }
+
     Component.onCompleted: {
+        NbaService.currentPopupTab = root.activeMode;
+        root.applyRequestedTab();
         if ((!NbaService.games || NbaService.games.length === 0) && !NbaService.loading) {
             NbaService.refreshNow();
         }
     }
 
     onVisibleChanged: {
-        if (visible && (!NbaService.games || NbaService.games.length === 0) && !NbaService.loading) {
-            NbaService.refreshNow();
+        if (visible) {
+            root.applyRequestedTab();
+            if ((!NbaService.games || NbaService.games.length === 0) && !NbaService.loading) {
+                NbaService.refreshNow();
+            }
         }
     }
 
