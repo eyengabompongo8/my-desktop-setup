@@ -16,6 +16,12 @@ Item {
 
     property var liveNotifs: ({})
     property int _popupCounter: 0
+    property var _counters: ({ instance: 0 })
+    property var _toastTimers: ({})
+    property var _toastHoverSources: ({})
+    property var _actionToastTimers: ({})
+    property var _actionToastHoverSources: ({})
+    property double _lastTickMs: 0
     property bool isStartup: true
 
     property bool isRightWidgetOpen: false
@@ -31,7 +37,153 @@ Item {
     signal newToastReceived(int uid)
     signal inPlaceNotificationReceived(int uid, string appName)
 
+    function nextInstanceId() {
+        root._counters.instance++;
+        return "toast_inst_" + root._counters.instance;
+    }
+
+    function _initTimerState(timerMap, uid, timeoutMs) {
+        timerMap[uid] = {
+            timeoutMs: timeoutMs,
+            progress: 1.0,
+            hovered: false,
+            busy: false,
+            resetting: false,
+            resetStart: 1.0,
+            resetElapsed: 0
+        };
+    }
+
+    function _cleanupTimerState(timerMap, hoverMap, uid) {
+        if (timerMap[uid]) delete timerMap[uid];
+        if (hoverMap[uid]) delete hoverMap[uid];
+    }
+
+    function _ensureToastTicker() {
+        if (!toastTicker.running) {
+            root._lastTickMs = Date.now();
+            toastTicker.running = true;
+        }
+    }
+
+    function _setHoveredInMap(timerMap, hoverMap, uid, sourceId, hovered) {
+        let state = timerMap[uid];
+        if (!state) return;
+
+        if (!hoverMap[uid]) hoverMap[uid] = {};
+        if (hovered) {
+            hoverMap[uid][sourceId] = true;
+        } else {
+            delete hoverMap[uid][sourceId];
+        }
+
+        let nowHovered = Object.keys(hoverMap[uid]).length > 0;
+        if (state.hovered === nowHovered) return;
+        state.hovered = nowHovered;
+
+        if (state.timeoutMs <= 0 || state.busy) return;
+
+        if (nowHovered) {
+            if (state.progress < 1.0) {
+                state.resetting = true;
+                state.resetStart = state.progress;
+                state.resetElapsed = 0;
+                root._ensureToastTicker();
+            }
+        } else {
+            root._ensureToastTicker();
+        }
+    }
+
+    function setToastHovered(uid, sourceId, hovered) {
+        _setHoveredInMap(root._toastTimers, root._toastHoverSources, uid, sourceId, hovered);
+    }
+
+    function setToastBusy(uid, busy) {
+        let state = root._toastTimers[uid];
+        if (!state) return;
+        state.busy = busy;
+        if (!busy && state.timeoutMs > 0) {
+            root._ensureToastTicker();
+        }
+    }
+
+    function setActionToastHovered(uid, sourceId, hovered) {
+        _setHoveredInMap(root._actionToastTimers, root._actionToastHoverSources, uid, sourceId, hovered);
+    }
+
+    function _stepModelTimers(listModel, timerMap, hoverMap, dt) {
+        let anyActive = false;
+        const resetDurationMs = 320.0;
+
+        for (let i = listModel.count - 1; i >= 0; i--) {
+            let item = listModel.get(i);
+            if (!item) continue;
+            let uid = item.uid;
+            let state = timerMap[uid];
+            if (!state || state.timeoutMs <= 0 || state.busy) continue;
+
+            if (state.hovered) {
+                if (state.progress < 1.0) {
+                    state.resetElapsed += dt;
+                    let t = Math.min(1.0, state.resetElapsed / resetDurationMs);
+                    let eased = 1.0 - Math.pow(1.0 - t, 3);
+                    state.progress = state.resetStart + (1.0 - state.resetStart) * eased;
+                    if (t >= 1.0) {
+                        state.progress = 1.0;
+                        state.resetting = false;
+                    } else {
+                        anyActive = true;
+                    }
+                    listModel.setProperty(i, "timerProgress", state.progress);
+                }
+            } else if (state.resetting) {
+                state.resetElapsed += dt;
+                let t = Math.min(1.0, state.resetElapsed / resetDurationMs);
+                let eased = 1.0 - Math.pow(1.0 - t, 3);
+                state.progress = state.resetStart + (1.0 - state.resetStart) * eased;
+                if (t >= 1.0) {
+                    state.progress = 1.0;
+                    state.resetting = false;
+                }
+                listModel.setProperty(i, "timerProgress", state.progress);
+                anyActive = true;
+            } else {
+                state.progress = Math.max(0.0, state.progress - (dt / state.timeoutMs));
+                listModel.setProperty(i, "timerProgress", state.progress);
+                if (state.progress <= 0.0) {
+                    _cleanupTimerState(timerMap, hoverMap, uid);
+                    listModel.remove(i);
+                } else {
+                    anyActive = true;
+                }
+            }
+        }
+
+        return anyActive;
+    }
+
+    Timer {
+        id: toastTicker
+        interval: 16
+        repeat: true
+        running: false
+        onTriggered: {
+            let now = Date.now();
+            let dt = Math.min(100, Math.max(0, now - root._lastTickMs));
+            root._lastTickMs = now;
+
+            let toastActive = root._stepModelTimers(toastModel, root._toastTimers, root._toastHoverSources, dt);
+            let actionActive = root._stepModelTimers(actionToastModel, root._actionToastTimers, root._actionToastHoverSources, dt);
+            if (!toastActive && !actionActive) {
+                toastTicker.running = false;
+            }
+        }
+    }
+
     function dismissAllToasts() {
+        root._toastTimers = ({});
+        root._toastHoverSources = ({});
         toastModel.clear();
     }
 
@@ -51,6 +203,7 @@ Item {
     }
 
     function removeToast(uid) {
+        _cleanupTimerState(root._toastTimers, root._toastHoverSources, uid);
         for (let i = 0; i < toastModel.count; i++) {
             if (toastModel.get(i).uid === uid) {
                 toastModel.remove(i);
@@ -212,6 +365,8 @@ Item {
             delete liveNotifs[key];
         }
         historyModel.clear();
+        root._toastTimers = ({});
+        root._toastHoverSources = ({});
         toastModel.clear();
         unseenCount = 0;
         updateNotifCountFile();
@@ -230,6 +385,7 @@ Item {
         }
         for (let i = toastModel.count - 1; i >= 0; i--) {
             if (toastModel.get(i).appName === appName) {
+                _cleanupTimerState(root._toastTimers, root._toastHoverSources, toastModel.get(i).uid);
                 toastModel.remove(i);
             }
         }
@@ -291,6 +447,7 @@ Item {
     }
 
     function removeActionToast(uid) {
+        _cleanupTimerState(root._actionToastTimers, root._actionToastHoverSources, uid);
         for (let i = 0; i < actionToastModel.count; i++) {
             if (actionToastModel.get(i).uid === uid) {
                 actionToastModel.remove(i);
@@ -300,6 +457,8 @@ Item {
     }
 
     function dismissAllActionToasts() {
+        root._actionToastTimers = ({});
+        root._actionToastHoverSources = ({});
         actionToastModel.clear();
     }
 
@@ -327,6 +486,7 @@ Item {
         // Spawn separate mauve action pop-out
         root._popupCounter++;
         let actionUid = root._popupCounter;
+        root._initTimerState(root._actionToastTimers, actionUid, 4000);
         actionToastModel.insert(0, {
             "uid": actionUid,
             "sourceUid": uid,
@@ -338,8 +498,10 @@ Item {
             "desktopEntry": desktopEntry,
             "senderPid": senderPid,
             "timestamp": Date.now(),
-            "actionPerformed": true
+            "actionPerformed": true,
+            "timerProgress": 1.0
         });
+        root._ensureToastTicker();
     }
 
     function updateNotifCountFile() {
@@ -370,7 +532,11 @@ Item {
             if (!root.isStartup) {
                 SoundService.playNotification();
                 if (!root.isNotifWidgetOpen) {
-                    toastModel.insert(0, notifData);
+                    let timeoutMs = notifData.urgency === 2 ? 0 : 5000;
+                    root._initTimerState(root._toastTimers, currentUid, timeoutMs);
+                    let toastData = Object.assign({}, notifData, { "timerProgress": 1.0 });
+                    toastModel.insert(0, toastData);
+                    if (timeoutMs > 0) root._ensureToastTicker();
                     root.newToastReceived(currentUid);
                 } else {
                     root.inPlaceNotificationReceived(currentUid, notifData.appName);

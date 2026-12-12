@@ -9,6 +9,7 @@ Item {
     id: actionToastRoot
 
     property real uiScale: 1.0
+    readonly property string instanceId: NotificationService.nextInstanceId()
 
     function s(val) {
         return val * actionToastRoot.uiScale;
@@ -87,15 +88,19 @@ Item {
             property string fullBody: model.body || ""
             property int popupUid: model.uid
 
+            HoverHandler {
+                id: cardHoverHandler
+            }
+
             // Precision Mauve-Tinted Action Toast Card
             Rectangle {
                 id: cardBackdrop
                 anchors.fill: parent
                 radius: s(10)
-                color: cardMouse.containsMouse
+                color: (cardHoverHandler.hovered || cardMouse.containsMouse)
                     ? Qt.alpha(actionToastRoot.mauve, 0.20)
                     : Qt.alpha(actionToastRoot.mauve, 0.12)
-                border.color: cardMouse.containsMouse
+                border.color: (cardHoverHandler.hovered || cardMouse.containsMouse)
                     ? Qt.alpha(actionToastRoot.mauve, 0.72)
                     : Qt.alpha(actionToastRoot.mauve, 0.45)
                 border.width: 1
@@ -124,26 +129,22 @@ Item {
                         anchors.bottom: parent.bottom
                         radius: height / 2
                         color: actionToastRoot.mauve
-                        property real progress: 1.0
+                        readonly property real progress: model.timerProgress !== undefined ? model.timerProgress : 1.0
+                        readonly property bool hovered: cardHoverHandler.hovered || cardMouse.containsMouse
                         width: Math.max(0, actionTimeoutTrack.width * progress)
 
-                        NumberAnimation on progress {
-                            from: 1.0
-                            to: 0.0
-                            duration: 4000
-                            running: dismissTimer.running
+                        onHoveredChanged: NotificationService.setActionToastHovered(cardDelegate.popupUid, actionToastRoot.instanceId, hovered)
+                        Component.onCompleted: {
+                            if (hovered) {
+                                NotificationService.setActionToastHovered(cardDelegate.popupUid, actionToastRoot.instanceId, true);
+                            }
                         }
+                        Component.onDestruction: NotificationService.setActionToastHovered(cardDelegate.popupUid, actionToastRoot.instanceId, false)
                     }
                 }
             }
 
-            // Auto-Dismiss Timer (4000ms, pauses on hover)
-            Timer {
-                id: dismissTimer
-                interval: 4000
-                running: !cardMouse.containsMouse
-                onTriggered: actionToastRoot.removeActionToast(cardDelegate.popupUid)
-            }
+            // Auto-dismiss & progress are driven centrally by NotificationService so all monitors stay in sync
 
             // Click Area to dismiss
             MouseArea {

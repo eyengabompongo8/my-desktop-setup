@@ -9,6 +9,7 @@ Item {
     id: toastRoot
 
     property real uiScale: 1.0
+    readonly property string instanceId: NotificationService.nextInstanceId()
 
     function s(val) {
         return val * toastRoot.uiScale;
@@ -131,6 +132,7 @@ Item {
             function startDismissToast() {
                 if (cardDelegate.isDismissing || cardDelegate.isActivating) return;
                 cardDelegate.isDismissing = true;
+                NotificationService.setToastBusy(cardDelegate.popupUid, true);
                 dismissToastAnim.start();
             }
 
@@ -203,15 +205,17 @@ Item {
                             anchors.bottom: parent.bottom
                             radius: height / 2
                             color: Qt.alpha(_theme.mauve, 0.65)
-                            property real progress: 1.0
+                            readonly property real progress: model.timerProgress !== undefined ? model.timerProgress : 1.0
+                            readonly property bool hovered: cardHoverHandler.hovered || cardMouse.containsMouse
                             width: Math.max(0, timeoutTrack.width * progress)
 
-                            NumberAnimation on progress {
-                                from: 1.0
-                                to: 0.0
-                                duration: cardDelegate.effectiveTimeout > 0 ? cardDelegate.effectiveTimeout : 5000
-                                running: dismissTimer.running
+                            onHoveredChanged: NotificationService.setToastHovered(cardDelegate.popupUid, toastRoot.instanceId, hovered)
+                            Component.onCompleted: {
+                                if (hovered) {
+                                    NotificationService.setToastHovered(cardDelegate.popupUid, toastRoot.instanceId, true);
+                                }
                             }
+                            Component.onDestruction: NotificationService.setToastHovered(cardDelegate.popupUid, toastRoot.instanceId, false)
                         }
                     }
                 }
@@ -225,13 +229,7 @@ Item {
                     opacity: 0.0
                 }
 
-                // Auto-Dismiss Timer — Pauses on hover or activation
-                Timer {
-                    id: dismissTimer
-                    interval: cardDelegate.effectiveTimeout > 0 ? cardDelegate.effectiveTimeout : 5000
-                    running: cardDelegate.effectiveTimeout > 0 && !cardHoverHandler.hovered && !cardMouse.containsMouse && !cardDelegate.isActivating && !cardDelegate.isDismissing
-                    onTriggered: toastRoot.removeToast(cardDelegate.popupUid)
-                }
+                // Auto-dismiss & progress are driven centrally by NotificationService so all monitors stay in sync
 
                 // Card Click Area
                 MouseArea {
@@ -248,6 +246,7 @@ Item {
                             return;
                         }
                         cardDelegate.isActivating = true;
+                        NotificationService.setToastBusy(cardDelegate.popupUid, true);
                         activateAnim.start();
                     }
                 }
