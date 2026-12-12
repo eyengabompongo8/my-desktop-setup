@@ -71,6 +71,7 @@ Item {
 
     readonly property var filterData: [
         { name: "All", hex: "", label: "All" },
+        { name: "Image", hex: "", label: "Img" },
         { name: "Video", hex: "", label: "Vid" },
         { name: "Red", hex: "#FF4500", label: "" },
         { name: "Orange", hex: "#FFA500", label: "" },
@@ -350,6 +351,7 @@ Item {
         if (window.visibleItemCount === 0) return "No wallpapers found";
         
         if (window.currentFilter === "All") return "";
+        if (window.currentFilter === "Image") return "Images";
         if (window.currentFilter === "Video") return "Videos";
         
         return window.currentFilter;
@@ -627,6 +629,7 @@ Item {
         if (filter === "Search") return true;
 
         if (filter === "All") return true;
+        if (filter === "Image") return !isVid;
         if (filter === "Video") return isVid;
         
         let hexColor = window.colorMap[String(fileName)];
@@ -748,7 +751,7 @@ Item {
             return;
         }
 
-        let filterOrder = ["All", "Video", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Monochrome"];
+        let filterOrder = ["All", "Image", "Video", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Monochrome"];
         let currentFilterIdx = filterOrder.indexOf(window.currentFilter);
 
         if (currentFilterIdx === -1) {
@@ -1572,7 +1575,7 @@ Item {
 
                 delegate: Item {
                     visible: modelData.name !== "Search"
-                    width: !visible ? 0 : ((modelData.name === "Video" || modelData.name === "All") ? window.s(44) : (modelData.hex === "" ? filterText.contentWidth + window.s(24) : window.s(36)))
+                    width: !visible ? 0 : ((modelData.name === "Video" || modelData.name === "Image" || modelData.name === "All") ? window.s(44) : (modelData.hex === "" ? filterText.contentWidth + window.s(24) : window.s(36)))
                     height: !visible ? 0 : window.s(36)
                     anchors.verticalCenter: parent.verticalCenter
                     
@@ -1595,7 +1598,7 @@ Item {
 
                         Text {
                             id: filterText
-                            visible: modelData.hex === "" && modelData.name !== "Video" && modelData.name !== "All"
+                            visible: modelData.hex === "" && modelData.name !== "Video" && modelData.name !== "Image" && modelData.name !== "All"
                             text: modelData.label
                             anchors.centerIn: parent
                             color: window.currentFilter === modelData.name ? _theme.text : Qt.alpha(_theme.text, 0.7)
@@ -1603,6 +1606,59 @@ Item {
                             font.pixelSize: window.s(13)
                             font.weight: window.currentFilter === modelData.name ? Font.DemiBold : Font.Medium
                             Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        }
+
+                        Canvas {
+                            visible: modelData.name === "Image"
+                            width: window.s(16); height: window.s(16)
+                            anchors.centerIn: parent
+                            property string activeColor: window.currentFilter === modelData.name ? _theme.text : Qt.rgba(_theme.text.r, _theme.text.g, _theme.text.b, 0.7)
+                            onActiveColorChanged: requestPaint()
+                            property real scaleTrigger: window.s(1)
+                            onScaleTriggerChanged: requestPaint()
+
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                var s = window.s;
+                                ctx.reset();
+                                ctx.strokeStyle = activeColor;
+                                ctx.fillStyle = activeColor;
+                                ctx.lineWidth = s(1.6);
+                                ctx.lineJoin = "round";
+                                ctx.lineCap = "round";
+
+                                var x = s(1);
+                                var y = s(2);
+                                var w = s(14);
+                                var h = s(12);
+                                var r = s(2);
+
+                                ctx.beginPath();
+                                ctx.moveTo(x + r, y);
+                                ctx.lineTo(x + w - r, y);
+                                ctx.arcTo(x + w, y, x + w, y + r, r);
+                                ctx.lineTo(x + w, y + h - r);
+                                ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+                                ctx.lineTo(x + r, y + h);
+                                ctx.arcTo(x, y + h, x, y + h - r, r);
+                                ctx.lineTo(x, y + r);
+                                ctx.arcTo(x, y, x + r, y, r);
+                                ctx.closePath();
+                                ctx.stroke();
+
+                                ctx.beginPath();
+                                ctx.arc(s(5.2), s(5.8), s(1.2), 0, Math.PI * 2);
+                                ctx.fill();
+
+                                ctx.beginPath();
+                                ctx.moveTo(s(2.2), s(13));
+                                ctx.lineTo(s(6.2), s(8.2));
+                                ctx.lineTo(s(8.8), s(10.8));
+                                ctx.lineTo(s(10.8), s(9.0));
+                                ctx.lineTo(s(13.8), s(13));
+                                ctx.closePath();
+                                ctx.fill();
+                            }
                         }
 
                         Canvas {
