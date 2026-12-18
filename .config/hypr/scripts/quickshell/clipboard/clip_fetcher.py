@@ -184,7 +184,12 @@ def get_cliphist():
     try:
         # Fetch the entire list quickly
         result = subprocess.run(["cliphist", "list"], capture_output=True, text=True, check=False)
-        all_lines = result.stdout.strip().split("\n")
+        raw_lines = result.stdout.strip().split("\n")
+        all_lines = [
+            ln
+            for ln in raw_lines
+            if ln and "\tfile:///tmp/qs-clipboard-multi/" not in ln
+        ]
 
         # Slice only the requested chunk
         lines = all_lines[offset : offset + limit]

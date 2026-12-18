@@ -16,7 +16,8 @@ Item {
 
     Scaler {
         id: scaler
-        currentWidth: Screen.width
+        currentWidth: Window.window ? Window.window.width : Screen.width
+        currentHeight: Window.window ? Window.window.height : Screen.height
     }
     
     function s(val) { 
@@ -70,12 +71,87 @@ Item {
     // Startup state to prevent accordion layout shifts
     property bool isInitialLoad: true
 
+    // Multi-select state
+    property var selectedItems: []
+    property int selectionVersion: 0
+
+    function selectionOrderOf(id) {
+        let _v = window.selectionVersion;
+        let sid = String(id);
+        for (let i = 0; i < window.selectedItems.length; i++) {
+            if (String(window.selectedItems[i].id) === sid) return i + 1;
+        }
+        return 0;
+    }
+
+    function toggleSelectItem(id, type, videoPath) {
+        let sid = String(id);
+        let next = [];
+        let found = false;
+        for (let i = 0; i < window.selectedItems.length; i++) {
+            if (String(window.selectedItems[i].id) === sid) {
+                found = true;
+            } else {
+                next.push(window.selectedItems[i]);
+            }
+        }
+        if (!found) {
+            next.push({ id: sid, type: type || "text", videoPath: videoPath || "" });
+        }
+        window.selectedItems = next;
+        window.selectionVersion++;
+    }
+
+    function clearSelection() {
+        if (window.selectedItems.length > 0) {
+            window.selectedItems = [];
+            window.selectionVersion++;
+        }
+    }
+
+    function selectionSummary() {
+        let _v = window.selectionVersion;
+        let imgs = 0, vids = 0, txts = 0;
+        for (let i = 0; i < window.selectedItems.length; i++) {
+            let t = window.selectedItems[i].type;
+            if (t === "image") imgs++;
+            else if (t === "video") vids++;
+            else txts++;
+        }
+        let parts = [];
+        if (imgs > 0) parts.push(imgs + (imgs === 1 ? " image" : " images"));
+        if (vids > 0) parts.push(vids + (vids === 1 ? " video" : " videos"));
+        if (txts > 0) parts.push(txts + (txts === 1 ? " text" : " texts"));
+        let modeHint = (imgs === 0 && vids === 0) ? "joined" : "as files";
+        return parts.join(" + ") + " · " + modeHint;
+    }
+
+    function canStitchSelection() {
+        let _v = window.selectionVersion;
+        if (window.selectedItems.length < 2) return false;
+        for (let i = 0; i < window.selectedItems.length; i++) {
+            if (window.selectedItems[i].type !== "image") return false;
+        }
+        return true;
+    }
+
+    function copySelected(mode) {
+        if (window.selectedItems.length === 0) return;
+        let scriptPath = Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_multi_copy.py";
+        let payload = JSON.stringify(window.selectedItems);
+        Quickshell.execDetached(["python3", scriptPath, "--mode", mode || "auto", payload]);
+        window.clearSelection();
+        Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
+    }
+
     Shortcut {
         sequence: "Escape"
         enabled: window.visible
         onActivated: {
             if (window.previewMode) {
                 window.previewMode = false;
+            } else if (window.selectedItems.length > 0) {
+                window.clearSelection();
             } else {
                 Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
             }
@@ -131,7 +207,7 @@ Item {
 
     Process {
         id: clipFetcher
-        running: true
+        running: false
         command: ["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.py", window.currentOffset, window.fetchLimit, paths.getCacheDir("clipboard")]
         
         stdout: StdioCollector {
@@ -273,15 +349,20 @@ Item {
                 window.currentOffset = 0;
                 window.hasMore = true;
                 window.isLoading = true;
+                clipFetcher.running = false;
                 clipFetcher.command = ["python3", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/clipboard/clip_fetcher.py", 0, window.fetchLimit, paths.getCacheDir("clipboard")];
                 clipFetcher.running = true;
+                Qt.callLater(function() { clipList.forceLayout(); });
             } else {
                 window.previewMode = false;
+                window.clearSelection();
                 videoPreviewPlayer.stop();
-                searchInput.text = "";
                 window.pendingIndex = -1;
-                
-                window.filterClips("");
+                if (searchInput.text !== "") {
+                    searchInput.text = "";
+                } else {
+                    window.filterClips("");
+                }
                 if (clipModel.count > 0) {
                     clipList.currentIndex = 0;
                     clipList.positionViewAtBeginning();
@@ -298,7 +379,7 @@ Item {
 
     Rectangle {
         id: mainBg
-        width: layoutWidth
+        width: window.width > 0 ? window.width : layoutWidth
         
         property real searchHeight: window.s(65)
         property real separatorHeight: 1
@@ -494,6 +575,14 @@ Item {
                             event.accepted = true;
                             return;
                         }
+                        if (event.key === Qt.Key_Space && ((event.modifiers & Qt.ControlModifier) || (!window.previewMode && searchInput.text === ""))) {
+                            if (clipList.currentIndex >= 0 && clipList.currentIndex < clipModel.count) {
+                                let cur = clipModel.get(clipList.currentIndex);
+                                window.toggleSelectItem(cur.id, cur.type, cur.videoPath);
+                            }
+                            event.accepted = true;
+                            return;
+                        }
                         if (event.modifiers & Qt.ControlModifier) {
                             if (event.key === Qt.Key_H) { navLeft(); event.accepted = true; }
                             else if (event.key === Qt.Key_L) { navRight(); event.accepted = true; }
@@ -508,7 +597,9 @@ Item {
                     Keys.onUpPressed: { navUp(); event.accepted = true; }
                     
                     Keys.onReturnPressed: {
-                        if (clipList.currentIndex >= 0 && clipList.currentIndex < clipModel.count) {
+                        if (window.selectedItems.length > 0) {
+                            window.copySelected("auto");
+                        } else if (clipList.currentIndex >= 0 && clipList.currentIndex < clipModel.count) {
                             let cur = clipModel.get(clipList.currentIndex);
                             copyToClipboard(cur.id, cur.type, cur.videoPath);
                         }
@@ -518,6 +609,8 @@ Item {
                         Keys.onEscapePressed: {
                             if (window.previewMode) {
                                 window.previewMode = false;
+                            } else if (window.selectedItems.length > 0) {
+                                window.clearSelection();
                             } else {
                                 Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/qs_manager.sh", "close"]);
                             }
@@ -638,37 +731,19 @@ Item {
             clip: true
             model: clipModel
 
-            cellWidth: Math.floor((mainBg.width - window.s(20)) / mainBg.cols)
-            cellHeight: mainBg.cellH
+            cellWidth: Math.max(1, Math.floor(width / mainBg.cols))
+            cellHeight: Math.max(1, mainBg.cellH)
+
+            onCellWidthChanged: Qt.callLater(function() { clipList.forceLayout(); })
+            onCellHeightChanged: Qt.callLater(function() { clipList.forceLayout(); })
             
             currentIndex: 0
             boundsBehavior: Flickable.StopAtBounds
 
             highlightFollowsCurrentItem: false
 
-            populate: Transition {
-                NumberAnimation { property: "opacity"; from: 1; to: 1; duration: 0 }
-            }
-            
-            add: Transition {
-                id: addTrans
-                SequentialAnimation {
-                    PropertyAction { property: "opacity"; value: 0 }
-                    PropertyAction { property: "scale"; value: 0.96 }
-                    PauseAnimation { duration: 10 }
-                    ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutCubic }
-                        NumberAnimation { property: "scale"; to: 1; duration: 180; easing.type: Easing.OutCubic }
-                    }
-                }
-            }
-
-            displaced: Transition {
-                NumberAnimation { properties: "x,y"; duration: 180; easing.type: Easing.OutCubic }
-            }
-            
             onContentYChanged: {
-                if (contentY + height >= contentHeight - window.s(80)) {
+                if (window.visible && clipModel.count > 0 && contentY + height >= contentHeight - window.s(80)) {
                     window.loadMore();
                 }
             }
@@ -745,6 +820,8 @@ Item {
                 
                 Rectangle {
                     id: cardBg
+                    property int selOrder: window.selectionOrderOf(model.id)
+                    property bool isSelected: selOrder > 0
                     x: window.s(5)
                     y: window.s(5)
                     width: parent.width - window.s(10)
@@ -752,11 +829,15 @@ Item {
 
                     radius: window.s(8)
 
-                    color: index === clipList.currentIndex
-                           ? "transparent"
-                           : (ma.containsMouse ? Qt.alpha(window.surface0, 0.45) : Qt.alpha(window.crust, 0.40))
-                    border.width: index === clipList.currentIndex ? 0 : 1
-                    border.color: ma.containsMouse ? Qt.alpha(window.text, 0.14) : Qt.alpha(window.text, 0.08)
+                    color: isSelected
+                           ? Qt.alpha(window.blue, 0.16)
+                           : (index === clipList.currentIndex
+                              ? "transparent"
+                              : (ma.containsMouse ? Qt.alpha(window.surface0, 0.45) : Qt.alpha(window.crust, 0.40)))
+                    border.width: isSelected ? 2 : (index === clipList.currentIndex ? 0 : 1)
+                    border.color: isSelected
+                                  ? Qt.alpha(window.blue, 0.75)
+                                  : (ma.containsMouse ? Qt.alpha(window.text, 0.14) : Qt.alpha(window.text, 0.08))
                     Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
                     Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
@@ -900,10 +981,163 @@ Item {
                             if (mouse.button === Qt.RightButton) {
                                 window.previewMode = true;
                                 window.updatePreviewText();
+                            } else if ((mouse.modifiers & Qt.ControlModifier) || window.selectedItems.length > 0) {
+                                window.toggleSelectItem(model.id, model.type, model.videoPath);
                             } else {
                                 copyToClipboard(model.id, model.type, model.videoPath);
                             }
                         }
+                    }
+
+                    // Top-right multi-select badge / checkbox
+                    Rectangle {
+                        id: selectBadge
+                        z: 4
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: window.s(8)
+                        width: window.s(22)
+                        height: window.s(22)
+                        radius: window.s(6)
+                        visible: !window.previewMode && (cardBg.isSelected || ma.containsMouse || selectBadgeMa.containsMouse || window.selectedItems.length > 0)
+                        color: cardBg.isSelected
+                               ? window.blue
+                               : (selectBadgeMa.containsMouse ? Qt.alpha(window.surface1, 0.90) : Qt.alpha(window.crust, 0.72))
+                        border.width: 1
+                        border.color: cardBg.isSelected
+                                      ? window.blue
+                                      : (selectBadgeMa.containsMouse ? Qt.alpha(window.blue, 0.65) : Qt.alpha(window.text, 0.22))
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: cardBg.isSelected ? cardBg.selOrder : ""
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(11)
+                            font.weight: Font.Bold
+                            color: window.crust
+                        }
+
+                        MouseArea {
+                            id: selectBadgeMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: (mouse) => {
+                                mouse.accepted = true;
+                                clipList.currentIndex = index;
+                                window.toggleSelectItem(model.id, model.type, model.videoPath);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // FLOATING MULTI-SELECT ACTION BAR
+        Rectangle {
+            id: multiSelectBar
+            z: 80
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: window.s(14)
+            width: Math.min(parent.width - window.s(28), multiBarRow.implicitWidth + window.s(24))
+            height: window.s(40)
+            radius: window.s(10)
+            color: Qt.alpha(window.crust, 0.94)
+            border.width: 1
+            border.color: Qt.alpha(window.blue, 0.45)
+            visible: window.selectedItems.length > 0 && !window.previewMode
+
+            RowLayout {
+                id: multiBarRow
+                anchors.centerIn: parent
+                spacing: window.s(10)
+
+                Text {
+                    text: window.selectionSummary()
+                    font.family: "SF Compact Text"
+                    font.pixelSize: window.s(12)
+                    font.weight: Font.Medium
+                    color: window.text
+                }
+
+                Rectangle {
+                    visible: window.canStitchSelection()
+                    Layout.preferredWidth: stitchTxt.implicitWidth + window.s(16)
+                    Layout.preferredHeight: window.s(26)
+                    radius: window.s(6)
+                    color: stitchMa.containsMouse ? Qt.alpha(window.mauve, 0.28) : Qt.alpha(window.mauve, 0.16)
+                    border.width: 1
+                    border.color: Qt.alpha(window.mauve, 0.45)
+
+                    Text {
+                        id: stitchTxt
+                        anchors.centerIn: parent
+                        text: "Stitch PNG"
+                        font.family: "SF Compact Display"
+                        font.pixelSize: window.s(11)
+                        font.weight: Font.SemiBold
+                        color: window.mauve
+                    }
+
+                    MouseArea {
+                        id: stitchMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.copySelected("stitch")
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: clearSelTxt.implicitWidth + window.s(14)
+                    Layout.preferredHeight: window.s(26)
+                    radius: window.s(6)
+                    color: clearSelMa.containsMouse ? Qt.alpha(window.surface1, 0.75) : Qt.alpha(window.surface0, 0.55)
+                    border.width: 1
+                    border.color: Qt.alpha(window.text, 0.12)
+
+                    Text {
+                        id: clearSelTxt
+                        anchors.centerIn: parent
+                        text: "Clear"
+                        font.family: "SF Compact Display"
+                        font.pixelSize: window.s(11)
+                        font.weight: Font.Medium
+                        color: window.subtext0
+                    }
+
+                    MouseArea {
+                        id: clearSelMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.clearSelection()
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: copySelTxt.implicitWidth + window.s(18)
+                    Layout.preferredHeight: window.s(26)
+                    radius: window.s(6)
+                    color: copySelMa.containsMouse ? Qt.lighter(window.blue, 1.08) : window.blue
+
+                    Text {
+                        id: copySelTxt
+                        anchors.centerIn: parent
+                        text: "Copy " + window.selectedItems.length + " (↵)"
+                        font.family: "SF Compact Display"
+                        font.pixelSize: window.s(11)
+                        font.weight: Font.Bold
+                        color: window.crust
+                    }
+
+                    MouseArea {
+                        id: copySelMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.copySelected("auto")
                     }
                 }
             }
