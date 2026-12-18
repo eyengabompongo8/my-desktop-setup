@@ -128,7 +128,7 @@ def get_video_assets(iid, video_path, cache_dir):
     duration_str = ""
     if os.path.exists(meta_path):
         try:
-            with open(meta_path, "r", encoding="utf-8") as f:
+            with open(meta_path, encoding="utf-8") as f:
                 duration_str = f.read().strip()
         except OSError:
             duration_str = ""

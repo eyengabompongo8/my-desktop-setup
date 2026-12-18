@@ -17,6 +17,7 @@ C_RED="\e[31m"
 
 TOTAL_CHECKS=0
 FAILED_CHECKS=0
+SKIPPED_CHECKS=0
 
 log_header() {
   printf "\n${C_BLUE}::${RESET} ${BOLD}%s${RESET}\n" "$1"
@@ -39,8 +40,14 @@ run_check() {
   local desc="$1"
   shift
   ((TOTAL_CHECKS++)) || true
+  CHECK_SKIPPED=0
   if "$@"; then
-    log_pass "$desc"
+    if [ "$CHECK_SKIPPED" -eq 1 ]; then
+      ((SKIPPED_CHECKS++)) || true
+      log_warn "$desc"
+    else
+      log_pass "$desc"
+    fi
   else
     log_fail "$desc"
   fi
@@ -68,7 +75,8 @@ run_check "Bash syntax verification (bash -n)" check_bash_syntax
 
 check_shellcheck() {
   if ! command -v shellcheck &>/dev/null; then
-    log_warn "ShellCheck not installed (skipped shellcheck analysis)"
+    echo "    ShellCheck not installed"
+    CHECK_SKIPPED=1
     return 0
   fi
   local files
@@ -91,7 +99,8 @@ check_qml() {
   elif command -v qmllint &>/dev/null; then
     qmllint_bin="qmllint"
   else
-    log_warn "qmllint not installed (skipped QML linting)"
+    echo "    qmllint not installed"
+    CHECK_SKIPPED=1
     return 0
   fi
   local files
@@ -124,7 +133,8 @@ run_check "Python AST syntax verification (ast.parse)" check_python_ast
 
 check_python_ruff() {
   if ! command -v ruff &>/dev/null; then
-    log_warn "ruff not installed (skipped Python linting)"
+    echo "    ruff not installed"
+    CHECK_SKIPPED=1
     return 0
   fi
   ruff check --no-cache --config pyproject.toml .config
@@ -138,7 +148,8 @@ log_header "4. Validating Lua Files"
 
 check_lua_syntax() {
   if ! command -v luac &>/dev/null; then
-    log_warn "luac not installed (skipped Lua syntax check)"
+    echo "    luac not installed"
+    CHECK_SKIPPED=1
     return 0
   fi
   local files
@@ -286,8 +297,12 @@ run_check "Installer execution (install.sh --dry-run)" check_installer_dryrun
 # Summary
 # ------------------------------------------------------------------------------
 printf "\n${C_BLUE}=================================================================${RESET}\n"
-if [ "$FAILED_CHECKS" -eq 0 ]; then
+if [ "$FAILED_CHECKS" -eq 0 ] && [ "$SKIPPED_CHECKS" -eq 0 ]; then
   printf " ${BOLD}${C_GREEN}ALL %d CHECKS PASSED SUCCESSFULLY!${RESET}\n" "$TOTAL_CHECKS"
+  printf "${C_BLUE}=================================================================${RESET}\n\n"
+  exit 0
+elif [ "$FAILED_CHECKS" -eq 0 ]; then
+  printf " ${BOLD}${C_YELLOW}%d OF %d CHECKS PASSED (%d SKIPPED)!${RESET}\n" "$((TOTAL_CHECKS - SKIPPED_CHECKS))" "$TOTAL_CHECKS" "$SKIPPED_CHECKS"
   printf "${C_BLUE}=================================================================${RESET}\n\n"
   exit 0
 else
