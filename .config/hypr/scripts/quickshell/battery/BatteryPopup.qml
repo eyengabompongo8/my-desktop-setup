@@ -455,7 +455,9 @@ Item {
         transform: Translate { y: window.s(8) * (1.0 - window.introProgress) }
 
         ColumnLayout {
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.margins: window.s(14)
             spacing: window.s(9)
 
@@ -1775,11 +1777,6 @@ Item {
                         }
                     }
                 }
-            }
-
-            // Flexible spacer so desktop mode (!hasBattery) stays neatly anchored
-            Item {
-                Layout.fillHeight: true
             }
 
             // =================================================================

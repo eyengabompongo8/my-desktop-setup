@@ -363,7 +363,7 @@ Variants {
             function getRightPanelTargetHeight(widget) {
                 switch (widget) {
                     case "volume":              return barWindow.s(700);
-                    case "battery":             return barWindow.s(760);
+                    case "battery":             return barWindow.s(605);
                     case "hardware": {
                         let count = (barWindow.hasHwBatteryThreshold ? 1 : 0) + (barWindow.hasHwTurbo ? 1 : 0);
                         if (count >= 2) return barWindow.s(275);
@@ -431,9 +431,11 @@ Variants {
                 }
 
                 if (rightPanelWidget !== "") {
-                    latchedWidgetSource = rightPanelWidget;
-                    panelDynamicHeight = 0;
-                    panelDynamicWidth = 0;
+                    if (latchedWidgetSource !== rightPanelWidget) {
+                        latchedWidgetSource = rightPanelWidget;
+                        panelDynamicHeight = 0;
+                        panelDynamicWidth = 0;
+                    }
                     Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "main", "handleCommand", "close", "", ""]);
                 }
             }
@@ -472,7 +474,7 @@ Variants {
 
             readonly property bool isLeftWidgetOpen: isSettingsOpen || activeWidget === "guide" || activeWidget === "help" || activeWidget === "search"
             readonly property bool isCenterWidgetOpen: activeWidget === "music" || activeWidget === "calendar"
-            readonly property bool isRightWidgetOpen: (rightPanelWidget !== "" || activeWidget === "monitors")
+            readonly property bool isRightWidgetOpen: rightPanelWidget !== ""
 
             readonly property bool isUnifiedRevealed: isLeftRevealed || isCenterRevealed || isRightRevealed || isLeftWidgetOpen || isCenterWidgetOpen || isRightWidgetOpen || activeWidget === "nba"
             readonly property bool isRightPillRevealed: !isBarEffectiveFullscreen || (nbaTickerEnabled ? isUnifiedRevealed : (isRightRevealed || rightPanelWidget !== ""))

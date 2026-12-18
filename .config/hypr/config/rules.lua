@@ -25,6 +25,12 @@ hl.window_rule({
 	size = { 1200, 600 },
 	animation = "slide",
 })
+hl.window_rule({
+	match = { title = "^(Display Settings)$" },
+	float = true,
+	center = true,
+	size = { 900, 490 },
+})
 hl.window_rule({ match = { title = "^(qs-master)$" }, float = true, no_shadow = true, no_initial_focus = true })
 hl.window_rule({ match = { workspace = "special:spotify_discord" }, opacity = 0.75 })
 hl.window_rule({ match = { class = "^(discord)$" }, workspace = "special:spotify_discord silent" })

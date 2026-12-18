@@ -33,7 +33,7 @@ function getLayout(name, mx, my, mw, mh, userScale) {
     let base = {
         // --- Top Right Popups ---
         "notifications": { w: s(400, scale), h: s(760, scale), rx: mw - s(414, scale), ry: s(60, scale), comp: "notifications/NotificationsPopup.qml", topbarOnly: true },
-        "battery":   { w: s(480, scale), h: s(760, scale), rx: mw - s(494, scale), ry: s(60, scale), comp: "battery/BatteryPopup.qml",      topbarOnly: true },
+        "battery":   { w: s(480, scale), h: s(605, scale), rx: mw - s(494, scale), ry: s(60, scale), comp: "battery/BatteryPopup.qml",      topbarOnly: true },
         "hardware":  { w: s(350, scale), h: s(222, scale), rx: mw - s(364, scale), ry: s(60, scale), comp: "hardware/HardwarePopup.qml",     topbarOnly: true },
         "network":   { w: s(400, scale), h: s(560, scale), rx: mw - s(414, scale), ry: s(60, scale), comp: "network/NetworkPopup.qml",       topbarOnly: true },
         "volume":    { w: s(390, scale), h: s(700, scale), rx: mw - s(404, scale), ry: s(60, scale), comp: "volume/VolumePopup.qml",         topbarOnly: true },
@@ -48,7 +48,6 @@ function getLayout(name, mx, my, mw, mh, userScale) {
 
         // --- Extralarge / Custom Centered ---
         "guide":     { w: s(1200, scale), h: s(750, scale), rx: Math.floor((mw/2)-(s(1200, scale)/2)), ry: Math.floor((mh/2)-(s(750, scale)/2)), comp: "guide/GuidePopup.qml" },
-        "monitors":  { w: s(900, scale), h: s(490, scale), rx: Math.floor((mw/2)-(s(900, scale)/2)), ry: Math.floor((mh/2)-(s(490, scale)/2)), comp: "monitors/MonitorPopup.qml" },
         "calendar":  { w: s(940, scale), h: s(440, scale), rx: Math.floor((mw/2)-(s(940, scale)/2)), ry: s(60, scale), comp: "calendar/CalendarPopup.qml" },
         "overview":  { w: s(1400, scale), h: s(505, scale), rx: Math.floor((mw/2)-(s(1400, scale)/2)), ry: Math.floor((mh/2)-(s(505, scale)/2)), comp: "overview/OverviewPopup.qml" },
         "windowswitcher": { w: s(480, scale), h: s(108, scale), rx: Math.floor((mw/2)-(s(480, scale)/2)), ry: Math.floor((mh/2)-(s(108, scale)/2)), comp: "windowswitcher/WindowSwitcherPopup.qml" },

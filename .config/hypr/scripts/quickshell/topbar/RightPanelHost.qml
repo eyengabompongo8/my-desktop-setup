@@ -86,6 +86,20 @@ Item {
         }
 
         Connections {
+            target: rightPanelContainer.barWindow
+            function onRightPanelWidgetChanged() {
+                if (rightPanelContainer.barWindow.rightPanelWidget !== "" && panelWidgetLoader.item) {
+                    if (panelWidgetLoader.item.targetMasterHeight !== undefined && panelWidgetLoader.item.targetMasterHeight > 0) {
+                        rightPanelContainer.barWindow.panelDynamicHeight = panelWidgetLoader.item.targetMasterHeight;
+                    }
+                    if (panelWidgetLoader.item.targetMasterWidth !== undefined && panelWidgetLoader.item.targetMasterWidth > 0) {
+                        rightPanelContainer.barWindow.panelDynamicWidth = panelWidgetLoader.item.targetMasterWidth;
+                    }
+                }
+            }
+        }
+
+        Connections {
             target: panelWidgetLoader.item
             ignoreUnknownSignals: true
             function onTargetMasterHeightChanged() {

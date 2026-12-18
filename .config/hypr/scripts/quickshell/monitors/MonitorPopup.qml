@@ -10,6 +10,9 @@ Item {
     id: window
     focus: true
 
+    property bool standaloneWindow: false
+    signal requestClose()
+
     Caching { id: paths }
 
     // --- Responsive Scaling Logic ---
@@ -177,6 +180,9 @@ Item {
             event.accepted = true;
         } else if (event.key === Qt.Key_R && (event.modifiers & Qt.ControlModifier)) {
             if (!displayPoller.running) displayPoller.running = true;
+            event.accepted = true;
+        } else if (event.key === Qt.Key_Escape) {
+            window.requestClose();
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             if (!scaleInput.activeFocus && !posInput.activeFocus) {
@@ -859,15 +865,15 @@ Item {
     // -------------------------------------------------------------------------
     Item {
         anchors.fill: parent
-        opacity: window.introProgress
-        transform: Translate { y: window.s(10) * (1.0 - window.introProgress) }
+        opacity: window.standaloneWindow ? 1.0 : window.introProgress
+        transform: Translate { y: window.standaloneWindow ? 0 : window.s(10) * (1.0 - window.introProgress) }
 
         Rectangle {
             anchors.fill: parent
-            radius: window.s(14)
+            radius: window.standaloneWindow ? 0 : window.s(14)
             color: window.base
             border.color: window.hairlineStrong
-            border.width: 1
+            border.width: window.standaloneWindow ? 0 : 1
             clip: true
 
             // Inset Top Accent Hairline
@@ -876,8 +882,8 @@ Item {
                 anchors.topMargin: 1
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: parent.radius
-                anchors.rightMargin: parent.radius
+                anchors.leftMargin: window.standaloneWindow ? window.s(14) : parent.radius
+                anchors.rightMargin: window.standaloneWindow ? window.s(14) : parent.radius
                 height: window.s(2)
                 radius: height / 2
                 opacity: 0.85

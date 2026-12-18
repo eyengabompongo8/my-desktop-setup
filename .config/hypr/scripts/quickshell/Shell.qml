@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
+import "monitors"
 
 ShellRoot {
     Connections {
@@ -14,5 +15,6 @@ ShellRoot {
     Floating {}
     ScreenCorners {}
     Osd {}
+    MonitorWindow {}
 }
 

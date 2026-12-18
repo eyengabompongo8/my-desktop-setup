@@ -66,6 +66,13 @@ if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
         exit 0
     fi
 
+    if [[ "$TARGET" == "monitors" ]]; then
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar handleRightPanel "close" "" >/dev/null 2>&1
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call monitors "$ACTION" >/dev/null 2>&1
+        exit 0
+    fi
+
     # Right-panel widgets go directly to the topbar IPC handler
     RIGHT_PANEL_WIDGETS=("volume" "battery" "hardware" "notifications" "network")
     IS_RIGHT_PANEL=false
