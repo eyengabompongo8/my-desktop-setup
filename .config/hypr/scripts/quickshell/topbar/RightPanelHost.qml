@@ -58,7 +58,18 @@ Item {
 
         Loader {
             id: panelWidgetLoader
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: {
+                if (item && item.targetMasterHeight !== undefined && item.targetMasterHeight > 0) {
+                    return item.targetMasterHeight;
+                }
+                let targetH = rightPanelContainer.barWindow.targetPanelHeight;
+                if (targetH > 0) return targetH;
+                let latchedH = rightPanelContainer.barWindow.getRightPanelTargetHeight(rightPanelContainer.barWindow.latchedWidgetSource);
+                return latchedH > 0 ? latchedH : parent.height;
+            }
             active: rightPanelContainer.barWindow.rightPanelWidget !== "" || rightPanelContainer.barWindow.animPanelHeight > 2
             source: {
                 let w = rightPanelContainer.barWindow.rightPanelWidget !== "" ? rightPanelContainer.barWindow.rightPanelWidget : rightPanelContainer.barWindow.latchedWidgetSource;

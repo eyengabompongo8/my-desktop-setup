@@ -914,6 +914,10 @@ Item {
                                     height: window.s(20)
                                     visible: model.iconPath !== undefined && model.iconPath !== "" && status === Image.Ready
                                     source: model.iconPath ? (model.iconPath.startsWith("/") ? "file://" + model.iconPath : "image://icon/" + model.iconPath) : ""
+                                    sourceSize: Qt.size(48, 48)
+                                    asynchronous: true
+                                    cache: true
+                                    mipmap: true
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
                                 }
@@ -1017,7 +1021,7 @@ Item {
 
                                 // Optional Image Preview Thumbnail
                                 Rectangle {
-                                    visible: previewImg.source !== "" && previewImg.status === Image.Ready
+                                    visible: previewImg.source.toString() !== "" && previewImg.status !== Image.Null && previewImg.status !== Image.Error
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: visible ? window.s(120) : 0
                                     Layout.topMargin: visible ? window.s(3) : 0
@@ -1039,7 +1043,12 @@ Item {
                                             }
                                             return "";
                                         }
+                                        sourceSize: Qt.size(480, 180)
+                                        asynchronous: true
+                                        cache: true
                                         fillMode: Image.PreserveAspectCrop
+                                        opacity: status === Image.Ready ? 1.0 : 0.0
+                                        Behavior on opacity { NumberAnimation { duration: 120 } }
                                     }
                                 }
 

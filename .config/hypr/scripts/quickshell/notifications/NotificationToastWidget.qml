@@ -282,6 +282,10 @@ Item {
                             height: s(20)
                             visible: model.iconPath !== undefined && model.iconPath !== "" && status === Image.Ready
                             source: model.iconPath ? (model.iconPath.startsWith("/") ? "file://" + model.iconPath : "image://icon/" + model.iconPath) : ""
+                            sourceSize: Qt.size(48, 48)
+                            asynchronous: true
+                            cache: true
+                            mipmap: true
                             fillMode: Image.PreserveAspectFit
                             smooth: true
                         }
@@ -407,6 +411,9 @@ Item {
                                     }
                                     return "";
                                 }
+                                sourceSize: Qt.size(480, 180)
+                                asynchronous: true
+                                cache: true
                                 fillMode: Image.PreserveAspectCrop
                             }
                         }
