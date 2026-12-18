@@ -187,14 +187,22 @@ Row {
         }
     }
 
-    // Network (Ethernet / Wi-Fi) Pill
+    // Combined Network (Ethernet / Wi-Fi) + Bluetooth Card
     Rectangle {
-        id: wifiPill
-        property bool isHovered: wifiMouse.containsMouse
+        id: connectivityPill
+        readonly property bool isHovered: cardHover.hovered || wifiMouse.containsMouse || btMouse.containsMouse
         readonly property bool isPanelOpen: sysLayout.barWindow.rightPanelWidget === "network"
         readonly property bool isEth: Boolean(sysLayout.state && sysLayout.state.showEthernet)
-        readonly property bool isActive: isEth ? (sysLayout.state.ethStatus === "Connected") : Boolean(sysLayout.state && sysLayout.state.isWifiOn)
+        readonly property bool isWifiActive: isEth ? (sysLayout.state.ethStatus === "Connected") : Boolean(sysLayout.state && sysLayout.state.isWifiOn)
+        readonly property bool isBtActive: Boolean(sysLayout.state && sysLayout.state.isBtOn)
+        readonly property bool showBt: !(sysLayout.state && sysLayout.state.isDesktop)
         readonly property color accentColor: isEth ? mocha.green : mocha.blue
+
+        onIsHoveredChanged: {
+            if (sysLayout.rightBox) {
+                sysLayout.rightBox.handlePillHover("network", isHovered);
+            }
+        }
 
         radius: sysLayout.pillRadius
         height: sysLayout.pillHeight
@@ -208,115 +216,121 @@ Row {
             ? Qt.alpha(accentColor, 0.45)
             : (isHovered ? sysLayout.hairlineHover : "transparent")
 
-        property real targetWidth: wifiLayoutRow.implicitWidth + sysLayout.barWindow.s(16)
+        property real targetWidth: connectivityRow.implicitWidth
         width: targetWidth
         Behavior on width { enabled: sysLayout.state && sysLayout.state.startupCascadeFinished; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 150 } }
         Behavior on border.color { ColorAnimation { duration: 150 } }
 
+        HoverHandler {
+            id: cardHover
+        }
+
         Row {
-            id: wifiLayoutRow
+            id: connectivityRow
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: sysLayout.barWindow.s(8)
-            spacing: sysLayout.barWindow.s(6)
+            spacing: 0
 
-            Text {
+            // Network segment
+            Item {
+                id: wifiSegment
+                width: wifiLayoutRow.implicitWidth + sysLayout.barWindow.s(16)
+                height: connectivityPill.height
+
+                Row {
+                    id: wifiLayoutRow
+                    anchors.centerIn: parent
+                    spacing: sysLayout.barWindow.s(6)
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: connectivityPill.isEth ? "󰈀" : ((sysLayout.state && sysLayout.state.wifiIcon) || "󰤮")
+                        font.family: "SF Pro "
+                        font.pixelSize: sysLayout.barWindow.s(17)
+                        color: connectivityPill.isWifiActive ? connectivityPill.accentColor : mocha.overlay1
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    Text {
+                        id: wifiText
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: !sysLayout.state ? "Off" : (connectivityPill.isEth ? sysLayout.state.ethStatus : (sysLayout.state.isWifiOn ? (sysLayout.state.wifiSsid !== "" ? sysLayout.state.wifiSsid : "On") : "Off"))
+                        visible: text !== ""
+                        font.family: "SF Compact Text"
+                        font.pixelSize: sysLayout.barWindow.s(14)
+                        font.weight: Font.DemiBold
+                        color: connectivityPill.isWifiActive ? mocha.text : mocha.overlay1
+                        width: Math.min(implicitWidth, sysLayout.barWindow.s(100))
+                        elide: Text.ElideRight
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                }
+
+                MouseArea {
+                    id: wifiMouse
+                    hoverEnabled: true
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle network wifi"])
+                }
+            }
+
+            // Vertical separator |
+            Rectangle {
+                id: connectivityDivider
+                visible: connectivityPill.showBt
                 anchors.verticalCenter: parent.verticalCenter
-                text: wifiPill.isEth ? "󰈀" : ((sysLayout.state && sysLayout.state.wifiIcon) || "󰤮")
-                font.family: "SF Pro "
-                font.pixelSize: sysLayout.barWindow.s(17)
-                color: wifiPill.isActive ? wifiPill.accentColor : mocha.overlay1
+                width: 1
+                height: sysLayout.barWindow.s(14)
+                color: connectivityPill.isPanelOpen
+                    ? Qt.alpha(connectivityPill.accentColor, 0.35)
+                    : Qt.alpha(mocha.text, connectivityPill.isHovered ? 0.24 : 0.16)
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
-            Text {
-                id: wifiText
-                anchors.verticalCenter: parent.verticalCenter
-                text: !sysLayout.state ? "Off" : (wifiPill.isEth ? sysLayout.state.ethStatus : (sysLayout.state.isWifiOn ? (sysLayout.state.wifiSsid !== "" ? sysLayout.state.wifiSsid : "On") : "Off"))
-                visible: text !== ""
-                font.family: "SF Compact Text"
-                font.pixelSize: sysLayout.barWindow.s(14)
-                font.weight: Font.DemiBold
-                color: wifiPill.isActive ? mocha.text : mocha.overlay1
-                width: Math.min(implicitWidth, sysLayout.barWindow.s(100))
-                elide: Text.ElideRight
-                Behavior on color { ColorAnimation { duration: 150 } }
+
+            // Bluetooth segment
+            Item {
+                id: btSegment
+                visible: connectivityPill.showBt
+                width: visible ? (btText.visible ? btLayoutRow.implicitWidth + sysLayout.barWindow.s(16) : sysLayout.barWindow.s(30)) : 0
+                height: connectivityPill.height
+
+                Row {
+                    id: btLayoutRow
+                    anchors.centerIn: parent
+                    spacing: sysLayout.barWindow.s(5)
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: (sysLayout.state && sysLayout.state.btIcon) || "󰂲"
+                        font.family: "SF Pro "
+                        font.pixelSize: sysLayout.barWindow.s(17)
+                        color: connectivityPill.isBtActive ? mocha.mauve : mocha.overlay1
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    Text {
+                        id: btText
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: sysLayout.state ? sysLayout.state.btDevice : ""
+                        visible: text !== ""
+                        font.family: "SF Compact Text"
+                        font.pixelSize: sysLayout.barWindow.s(14)
+                        font.weight: Font.DemiBold
+                        color: connectivityPill.isBtActive ? mocha.text : mocha.overlay1
+                        width: Math.min(implicitWidth, sysLayout.barWindow.s(100))
+                        elide: Text.ElideRight
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                }
+
+                MouseArea {
+                    id: btMouse
+                    hoverEnabled: true
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle network bt"])
+                }
             }
-        }
-        MouseArea {
-            id: wifiMouse
-            hoverEnabled: true
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onEntered: sysLayout.rightBox.handlePillHover("network", true)
-            onExited: sysLayout.rightBox.handlePillHover("network", false)
-            onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle network wifi"])
-        }
-    }
-
-    // Bluetooth Pill
-    Rectangle {
-        id: btPill
-        property bool isHovered: btMouse.containsMouse
-        readonly property bool isPanelOpen: sysLayout.barWindow.rightPanelWidget === "network"
-        readonly property bool isActive: Boolean(sysLayout.state && sysLayout.state.isBtOn)
-
-        radius: sysLayout.pillRadius
-        height: sysLayout.pillHeight
-        clip: true
-
-        color: isPanelOpen
-            ? Qt.alpha(mocha.mauve, 0.16)
-            : (isHovered ? sysLayout.pillHover : "transparent")
-        border.width: 1
-        border.color: isPanelOpen
-            ? Qt.alpha(mocha.mauve, 0.45)
-            : (isHovered ? sysLayout.hairlineHover : "transparent")
-
-        property real targetWidth: (sysLayout.state && sysLayout.state.isDesktop)
-            ? 0
-            : (btText.visible ? btLayoutRow.implicitWidth + sysLayout.barWindow.s(16) : sysLayout.barWindow.s(30))
-        width: targetWidth
-        visible: targetWidth > 0
-        Behavior on width { enabled: sysLayout.state && sysLayout.state.startupCascadeFinished; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
-
-        Row {
-            id: btLayoutRow
-            anchors.centerIn: parent
-            spacing: sysLayout.barWindow.s(5)
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: (sysLayout.state && sysLayout.state.btIcon) || "󰂲"
-                font.family: "SF Pro "
-                font.pixelSize: sysLayout.barWindow.s(17)
-                color: btPill.isActive ? mocha.mauve : mocha.overlay1
-                Behavior on color { ColorAnimation { duration: 150 } }
-            }
-            Text {
-                id: btText
-                anchors.verticalCenter: parent.verticalCenter
-                text: sysLayout.state ? sysLayout.state.btDevice : ""
-                visible: text !== ""
-                font.family: "SF Compact Text"
-                font.pixelSize: sysLayout.barWindow.s(14)
-                font.weight: Font.DemiBold
-                color: btPill.isActive ? mocha.text : mocha.overlay1
-                width: Math.min(implicitWidth, sysLayout.barWindow.s(100))
-                elide: Text.ElideRight
-                Behavior on color { ColorAnimation { duration: 150 } }
-            }
-        }
-        MouseArea {
-            id: btMouse
-            hoverEnabled: true
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onEntered: sysLayout.rightBox.handlePillHover("network", true)
-            onExited: sysLayout.rightBox.handlePillHover("network", false)
-            onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle network bt"])
         }
     }
 
