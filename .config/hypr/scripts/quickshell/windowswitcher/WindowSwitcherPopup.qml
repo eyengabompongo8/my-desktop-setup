@@ -17,7 +17,11 @@ Item {
     property real layoutWidth: 0
     property real layoutHeight: 0
 
-    Scaler { id: scaler; currentWidth: Screen.width }
+    Scaler {
+        id: scaler
+        currentWidth: Window.window ? Window.window.width : Screen.width
+        currentHeight: Window.window ? Window.window.height : Screen.height
+    }
     function s(val) { return scaler.s(val); }
 
     MatugenColors { id: _theme }
@@ -55,10 +59,18 @@ Item {
     readonly property int containerPadding: root.s(10)
 
     readonly property int windowCount: windowsModel.count
-    readonly property real targetMasterWidth: windowCount > 0
+    readonly property real maxMasterWidth: Math.max(root.s(240), (Window.window ? Window.window.width : Screen.width) - root.s(64))
+    readonly property real rawMasterWidth: windowCount > 0
         ? (windowCount * cardWidth) + ((windowCount - 1) * cardGap) + (containerPadding * 2)
         : root.s(200)
+    readonly property real targetMasterWidth: Math.min(rawMasterWidth, maxMasterWidth)
     readonly property real targetMasterHeight: cardHeight + (containerPadding * 2)
+
+    onSelectedIndexChanged: {
+        if (selectedIndex >= 0 && selectedIndex < windowsModel.count) {
+            cardList.positionViewAtIndex(selectedIndex, ListView.Contain);
+        }
+    }
 
     // Icon resolution
     readonly property var iconOverrides: ({

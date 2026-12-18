@@ -52,13 +52,13 @@ PanelWindow {
         }
 
         function switcherCycle(dir: string) {
-            if (masterWindow.currentActive !== "windowswitcher") {
+            if (masterWindow.currentActive !== "windowswitcher" || !masterWindow.isVisible) {
                 switchWidget("windowswitcher", dir);
                 let currentItem = widgetStack.currentItem;
                 if (currentItem && typeof currentItem.openWithDirection === "function") {
                     currentItem.openWithDirection(dir);
                     if (currentItem.targetMasterWidth !== undefined) {
-                        let dynW = currentItem.targetMasterWidth;
+                        let dynW = Math.min(currentItem.targetMasterWidth, Math.max(200, masterWindow.width - 32));
                         masterWindow.animW = dynW;
                         masterWindow.targetW = dynW;
                         masterWindow.animX = Math.floor((masterWindow.width / 2) - (dynW / 2));
@@ -264,7 +264,13 @@ PanelWindow {
         if (!t) return;
 
         let currentItem = widgetStack.currentItem;
-        let finalW = (currentItem && currentItem.targetMasterWidth  !== undefined) ? currentItem.targetMasterWidth  : t.w;
+        if (currentItem) {
+            if (currentItem.layoutWidth !== undefined) currentItem.layoutWidth = t.w;
+            if (currentItem.layoutHeight !== undefined) currentItem.layoutHeight = t.h;
+        }
+        let finalW = (currentItem && currentItem.targetMasterWidth  !== undefined)
+            ? Math.min(currentItem.targetMasterWidth, Math.max(200, masterWindow.width - 32))
+            : t.w;
         let finalH = (currentItem && currentItem.targetMasterHeight !== undefined) ? currentItem.targetMasterHeight : t.h;
         let finalX = t.rx;
         if (currentItem && currentItem.targetMasterWidth !== undefined && finalW !== t.w) {
@@ -272,7 +278,7 @@ PanelWindow {
         }
 
         masterWindow.animX = finalX;
-        masterWindow.animY = (masterWindow.currentActive === "overview" && currentItem && currentItem.targetMasterHeight !== undefined) ? Math.floor((masterWindow.height / 2) - (finalH / 2)) : t.ry;
+        masterWindow.animY = ((masterWindow.currentActive === "overview" || masterWindow.currentActive === "windowswitcher") && currentItem && currentItem.targetMasterHeight !== undefined) ? Math.floor((masterWindow.height / 2) - (finalH / 2)) : t.ry;
         masterWindow.animW = finalW;
         masterWindow.animH = finalH;
         masterWindow.targetW = finalW;
@@ -305,21 +311,29 @@ PanelWindow {
             }
         } else {
             let isOverview = (newWidget === "overview");
+            let isSwitcher = (newWidget === "windowswitcher");
             if (currentActive === "hidden" || !masterWindow.isVisible) {
                 masterWindow.morphDuration = 320;
-                masterWindow.disableMorph = false;
+                masterWindow.disableMorph = isSwitcher;
 
                 let t = getLayout(newWidget);
-                // Start smaller from the center/top bar origin and spring expand into final dimensions
-                masterWindow.animX = t.rx + Math.floor(t.w * 0.05);
-                masterWindow.animY = t.ry + Math.floor(t.h * 0.05);
-                masterWindow.animW = Math.floor(t.w * 0.9);
-                masterWindow.animH = Math.floor(t.h * 0.9);
+                if (isSwitcher) {
+                    masterWindow.animX = t.rx;
+                    masterWindow.animY = t.ry;
+                    masterWindow.animW = t.w;
+                    masterWindow.animH = t.h;
+                } else {
+                    // Start smaller from the center/top bar origin and spring expand into final dimensions
+                    masterWindow.animX = t.rx + Math.floor(t.w * 0.05);
+                    masterWindow.animY = t.ry + Math.floor(t.h * 0.05);
+                    masterWindow.animW = Math.floor(t.w * 0.9);
+                    masterWindow.animH = Math.floor(t.h * 0.9);
+                }
                 masterWindow.targetW = t.w;
                 masterWindow.targetH = t.h;
             } else {
                 masterWindow.morphDuration = masterWindow.morphDurationSwitch;
-                masterWindow.disableMorph = isOverview;
+                masterWindow.disableMorph = isOverview || isSwitcher;
             }
 
             if (newWidget === "windowswitcher" || isOverview) {
@@ -375,7 +389,7 @@ PanelWindow {
         let currentItem = widgetStack.currentItem;
         if (currentItem) {
             if (currentItem.targetMasterWidth !== undefined) {
-                let dynW = currentItem.targetMasterWidth;
+                let dynW = Math.min(currentItem.targetMasterWidth, Math.max(200, masterWindow.width - 32));
                 masterWindow.animW = dynW;
                 masterWindow.targetW = dynW;
                 masterWindow.animX = Math.floor((masterWindow.width / 2) - (dynW / 2));
@@ -393,6 +407,27 @@ PanelWindow {
         masterWindow.isVisible = true;
         if (newWidget !== "windowswitcher") {
             Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "topbar", "handleRightPanel", "close", ""]);
+        }
+    }
+
+    Connections {
+        target: widgetStack.currentItem
+        ignoreUnknownSignals: true
+        function onTargetMasterWidthChanged() {
+            if (masterWindow.currentActive === "windowswitcher" && widgetStack.currentItem && widgetStack.currentItem.targetMasterWidth !== undefined) {
+                let dynW = Math.min(widgetStack.currentItem.targetMasterWidth, Math.max(200, masterWindow.width - 32));
+                masterWindow.animW = dynW;
+                masterWindow.targetW = dynW;
+                masterWindow.animX = Math.floor((masterWindow.width / 2) - (dynW / 2));
+            }
+        }
+        function onTargetMasterHeightChanged() {
+            if (masterWindow.currentActive === "windowswitcher" && widgetStack.currentItem && widgetStack.currentItem.targetMasterHeight !== undefined) {
+                let dynH = widgetStack.currentItem.targetMasterHeight;
+                masterWindow.animH = dynH;
+                masterWindow.targetH = dynH;
+                masterWindow.animY = Math.floor((masterWindow.height / 2) - (dynH / 2));
+            }
         }
     }
 
