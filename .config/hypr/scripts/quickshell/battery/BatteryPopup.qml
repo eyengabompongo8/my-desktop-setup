@@ -221,6 +221,26 @@ Item {
         }
     }
 
+    property bool animationsReady: false
+    property bool isSettingProfile: false
+
+    Timer {
+        id: profileSyncDelay
+        interval: 1200
+        repeat: false
+        onTriggered: {
+            window.isSettingProfile = false;
+            sysPoller.running = true;
+        }
+    }
+
+    Timer {
+        id: animReadyTimer
+        interval: 120
+        repeat: false
+        onTriggered: window.animationsReady = true
+    }
+
     Process {
         id: sysPoller
         command: ["bash", "-c",
@@ -252,8 +272,10 @@ Item {
                     widgetCache.batCapacity = batCap;
                     window.batStatus = lines[2];
                     widgetCache.batStatus = window.batStatus;
-                    window.powerProfile = lines[3];
-                    widgetCache.powerProfile = window.powerProfile;
+                    if (!window.isSettingProfile) {
+                        window.powerProfile = lines[3];
+                        widgetCache.powerProfile = window.powerProfile;
+                    }
 
                     let upParts = lines[4].split("h ");
                     if (upParts.length === 2) {
@@ -291,6 +313,9 @@ Item {
                     if (lines.length >= 13) {
                         window.hasBacklight = (lines[12] === "1");
                         widgetCache.hasBacklight = window.hasBacklight;
+                    }
+                    if (!window.animationsReady) {
+                        animReadyTimer.restart();
                     }
                     if (lines.length >= 14) {
                         window.batTime = lines[13].trim() || "--:--";
@@ -1103,6 +1128,13 @@ Item {
                                     height: parent.height
                                     width: window.sysBrightness > 0 ? Math.max(height, parent.width * (window.sysBrightness / 100)) : 0
                                     radius: parent.radius
+                                    Behavior on width {
+                                        enabled: window.animationsReady
+                                        NumberAnimation {
+                                            duration: briMa.pressed ? 55 : 180
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
 
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
@@ -1122,7 +1154,16 @@ Item {
                                 color: window.text
                                 border.width: window.s(2)
                                 border.color: window.crust
+                                scale: briMa.pressed ? 1.12 : 1.0
+                                Behavior on x {
+                                    enabled: window.animationsReady
+                                    NumberAnimation {
+                                        duration: briMa.pressed ? 55 : 180
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
                                 Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                             }
 
                             MouseArea {
@@ -1238,6 +1279,13 @@ Item {
                                     width: window.sysVolume > 0 ? Math.max(height, parent.width * (window.sysVolume / 100)) : 0
                                     radius: parent.radius
                                     opacity: window.sysMuted ? 0.45 : 1.0
+                                    Behavior on width {
+                                        enabled: window.animationsReady
+                                        NumberAnimation {
+                                            duration: volMa.pressed ? 55 : 180
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
                                     Behavior on opacity { NumberAnimation { duration: 180 } }
 
                                     gradient: Gradient {
@@ -1257,7 +1305,17 @@ Item {
                                 color: window.sysMuted ? window.overlay0 : window.text
                                 border.width: window.s(2)
                                 border.color: window.crust
+                                scale: volMa.pressed ? 1.12 : 1.0
+                                Behavior on x {
+                                    enabled: window.animationsReady
+                                    NumberAnimation {
+                                        duration: volMa.pressed ? 55 : 180
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
                                 Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: 180 } }
                             }
 
                             MouseArea {
@@ -1716,6 +1774,14 @@ Item {
                         if (window.powerProfile === "balanced") return inset + width;
                         return inset + (width * 2);
                     }
+                    Behavior on x {
+                        enabled: window.animationsReady
+                        SpringAnimation {
+                            spring: 4.5
+                            damping: 0.36
+                            epsilon: 0.25
+                        }
+                    }
 
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
@@ -1745,6 +1811,8 @@ Item {
                             RowLayout {
                                 anchors.centerIn: parent
                                 spacing: window.s(6)
+                                scale: profileMa.pressed ? 0.94 : (profileMa.containsMouse && !isActive ? 1.03 : 1.0)
+                                Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
 
                                 Text {
                                     font.family: "SF Pro "
@@ -1770,8 +1838,12 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
+                                    profileSyncDelay.stop();
+                                    window.isSettingProfile = true;
+                                    window.powerProfile = name;
+                                    widgetCache.powerProfile = name;
                                     Quickshell.execDetached(["powerprofilesctl", "set", name]);
-                                    sysPoller.running = true;
+                                    profileSyncDelay.restart();
                                 }
                             }
                         }
