@@ -15,3 +15,8 @@ commit.txt
 # Agent skills (cloned from external repos — not tracked here)
 .agents/skills/hyprland/
 .agents/skills/hyprland-lua-migration/
+.agents/skills/.qt-agent-skills/
+.agents/skills/qt-qml
+
+# External reference repos (cloned locally for upstream-review — not tracked here)
+.agents/references/

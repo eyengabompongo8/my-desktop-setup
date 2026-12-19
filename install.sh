@@ -502,26 +502,50 @@ deploy_dotfiles() {
 }
 
 deploy_skills() {
-  local target_skills="$TARGET_CONFIG_DIR/hypr/.agents/skills"
-  mkdir -p "$target_skills"
+  if [ "$DRY_RUN" = true ]; then
+    log_ok "[DRY RUN] Would deploy external AI skills (hyprland, hyprland-lua-migration, qt-qml)"
+    return 0
+  fi
+
+  local skill_roots=("$TARGET_CONFIG_DIR/hypr/.agents/skills")
+  if [ -d "$REPO_DIR/.git" ]; then
+    skill_roots+=("$REPO_DIR/.agents/skills")
+  fi
 
   local skills=(
     "hyprland:https://github.com/marceloeatworld/hyprland-ai-skill"
     "hyprland-lua-migration:https://github.com/dabstractor/hyprland-lua-migration"
   )
 
-  for entry in "${skills[@]}"; do
-    local name="${entry%%:*}"
-    local url="${entry#*:}"
-    local dest="$target_skills/$name"
+  for target_skills in "${skill_roots[@]}"; do
+    mkdir -p "$target_skills"
 
-    if [ -d "$dest/.git" ]; then
-      git -C "$dest" pull --ff-only -q 2>/dev/null || true
-    elif [ ! -d "$dest" ]; then
-      git clone --depth 1 -q "$url" "$dest" 2>/dev/null || true
+    for entry in "${skills[@]}"; do
+      local name="${entry%%:*}"
+      local url="${entry#*:}"
+      local dest="$target_skills/$name"
+
+      if [ -d "$dest/.git" ]; then
+        git -C "$dest" pull --ff-only -q 2>/dev/null || true
+      elif [ ! -d "$dest" ]; then
+        git clone --depth 1 -q "$url" "$dest" 2>/dev/null || true
+      fi
+    done
+
+    # Sparse-clone official Qt QML skill from TheQtCompanyRnD/agent-skills
+    local qt_repo="$target_skills/.qt-agent-skills"
+    if [ -d "$qt_repo/.git" ]; then
+      git -C "$qt_repo" pull --ff-only -q 2>/dev/null || true
+    elif [ ! -d "$qt_repo" ]; then
+      git clone --depth 1 --filter=blob:none --sparse -q \
+        "https://github.com/TheQtCompanyRnD/agent-skills.git" "$qt_repo" 2>/dev/null || true
+      git -C "$qt_repo" sparse-checkout set skills/qt-qml 2>/dev/null || true
+    fi
+    if [ -d "$qt_repo/skills/qt-qml" ]; then
+      ln -sfn ".qt-agent-skills/skills/qt-qml" "$target_skills/qt-qml"
     fi
   done
-  log_ok "Hyprland AI skills deployed"
+  log_ok "External AI skills deployed (hyprland, hyprland-lua-migration, qt-qml)"
 }
 
 # ------------------------------------------------------------------------------
