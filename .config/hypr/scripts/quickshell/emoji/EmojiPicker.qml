@@ -312,316 +312,242 @@ Item {
             }
         }
 
+        MouseArea {
+            id: dragArea
+            anchors.fill: parent
+            enabled: window.standaloneWindow
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.ArrowCursor
+
+            property real lastStageX: 0
+            property real lastStageY: 0
+
+            onPressed: function(mouse) {
+                if (window.dragContainer) {
+                    var pt = dragArea.mapToItem(window.dragContainer, mouse.x, mouse.y)
+                    lastStageX = pt.x
+                    lastStageY = pt.y
+                }
+                window.dragStarted()
+            }
+
+            onPositionChanged: function(mouse) {
+                if (!pressed || !window.dragContainer) return
+                var pt = dragArea.mapToItem(window.dragContainer, mouse.x, mouse.y)
+                var dx = pt.x - lastStageX
+                var dy = pt.y - lastStageY
+                lastStageX = pt.x
+                lastStageY = pt.y
+                if (dx !== 0 || dy !== 0) {
+                    window.dragMoved(dx, dy)
+                }
+            }
+
+            onReleased: window.dragEnded()
+            onCanceled: window.dragEnded()
+        }
+
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: window.s(14)
-            anchors.rightMargin: window.s(14)
-            anchors.bottomMargin: window.s(14)
-            anchors.topMargin: window.s(10)
+            anchors.margins: window.s(14)
             spacing: window.s(8)
 
-            // Sleek draggable header bar
-            Rectangle {
+            // Top row: Search bar well + Type/Copy toggle + Close button
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(32)
-                visible: window.standaloneWindow
-                radius: window.s(8)
-                color: dragArea.pressed
-                    ? Qt.alpha(window.primary, 0.14)
-                    : (dragArea.containsMouse ? Qt.alpha(window.text, 0.05) : "transparent")
-                border.color: dragArea.pressed
-                    ? Qt.alpha(window.primary, 0.30)
-                    : (dragArea.containsMouse ? Qt.alpha(window.text, 0.08) : "transparent")
-                border.width: 1
+                Layout.fillHeight: false
+                Layout.preferredHeight: window.s(38)
+                Layout.maximumHeight: window.s(38)
+                spacing: window.s(6)
 
-                Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: Qt.alpha(window.crust, 0.55)
+                    radius: window.s(8)
+                    border.color: (window.searchFocused || searchField.activeFocus) ? Qt.alpha(window.primary, 0.40) : Qt.alpha(window.text, 0.08)
+                    border.width: 1
 
-                MouseArea {
-                    id: dragArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-                    property real lastStageX: 0
-                    property real lastStageY: 0
-
-                    onPressed: function(mouse) {
-                        if (window.dragContainer) {
-                            var pt = dragArea.mapToItem(window.dragContainer, mouse.x, mouse.y)
-                            lastStageX = pt.x
-                            lastStageY = pt.y
-                        }
-                        window.dragStarted()
-                    }
-
-                    onPositionChanged: function(mouse) {
-                        if (!pressed || !window.dragContainer) return
-                        var pt = dragArea.mapToItem(window.dragContainer, mouse.x, mouse.y)
-                        var dx = pt.x - lastStageX
-                        var dy = pt.y - lastStageY
-                        lastStageX = pt.x
-                        lastStageY = pt.y
-                        if (dx !== 0 || dy !== 0) {
-                            window.dragMoved(dx, dy)
-                        }
-                    }
-
-                    onReleased: window.dragEnded()
-                    onCanceled: window.dragEnded()
-                }
-
-                // Left title badge
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.leftMargin: window.s(6)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: window.s(7)
-
-                    Rectangle {
-                        Layout.preferredWidth: window.s(22)
-                        Layout.preferredHeight: window.s(22)
-                        radius: window.s(6)
-                        color: Qt.alpha(window.primary, 0.16)
-                        border.color: Qt.alpha(window.primary, 0.28)
-                        border.width: 1
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: window.s(12)
+                        anchors.rightMargin: window.s(10)
+                        spacing: window.s(8)
 
                         Text {
-                            anchors.centerIn: parent
                             text: "󰞅"
-                            color: window.primary
+                            color: (window.searchFocused || searchField.activeFocus) ? window.primary : window.subtext0
                             font.family: "Iosevka Nerd Font"
-                            font.pixelSize: window.s(13)
-                        }
-                    }
-
-                    Text {
-                        text: "Emoji Picker"
-                        color: window.text
-                        font.family: "SF Compact Display"
-                        font.pixelSize: window.s(12)
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                // Center tactile 6-dot drag grip
-                Grid {
-                    anchors.centerIn: parent
-                    columns: 3
-                    rowSpacing: window.s(3)
-                    columnSpacing: window.s(4)
-
-                    Repeater {
-                        model: 6
-                        delegate: Rectangle {
-                            width: window.s(3)
-                            height: window.s(3)
-                            radius: width / 2
-                            color: dragArea.pressed
-                                ? window.primary
-                                : (dragArea.containsMouse ? Qt.alpha(window.text, 0.65) : Qt.alpha(window.text, 0.25))
+                            font.pixelSize: window.s(16)
 
                             Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
                         }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+
+                            TextInput {
+                                id: searchField
+                                anchors.fill: parent
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: window.text
+                                font.family: "SF Compact Text"
+                                font.pixelSize: window.s(13)
+                                clip: true
+                                selectByMouse: true
+
+                                Text {
+                                    anchors.fill: parent
+                                    text: "Search emojis..."
+                                    color: window.subtext0
+                                    font: parent.font
+                                    visible: !parent.text && !parent.activeFocus
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+
+                                onTextChanged: window.refreshGrid()
+                                Keys.onPressed: function(event) {
+                                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        if (window.filteredEmojis.length > 0 && window.selectedIndex >= 0 && window.selectedIndex < window.filteredEmojis.length) {
+                                            window.activateEmoji(window.filteredEmojis[window.selectedIndex].emoji)
+                                        }
+                                        event.accepted = true
+                                    } else if (event.modifiers & Qt.ControlModifier) {
+                                        if (event.key === Qt.Key_H) {
+                                            window.moveSelection(-1)
+                                            event.accepted = true
+                                        } else if (event.key === Qt.Key_J) {
+                                            window.moveSelection(8)
+                                            event.accepted = true
+                                        } else if (event.key === Qt.Key_K) {
+                                            window.moveSelection(-8)
+                                            event.accepted = true
+                                        } else if (event.key === Qt.Key_L) {
+                                            window.moveSelection(1)
+                                            event.accepted = true
+                                        }
+                                    }
+                                }
+                                Keys.onDownPressed: window.moveSelection(8)
+                                Keys.onUpPressed: window.moveSelection(-8)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !window.searchFocused
+                                cursorShape: Qt.IBeamCursor
+                                onClicked: {
+                                    window.requestSearchFocus(true)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: window.s(24)
+                            Layout.preferredHeight: window.s(24)
+                            radius: window.s(6)
+                            visible: searchField.text.length > 0
+                            color: clearMouse.containsMouse ? Qt.alpha(window.text, 0.08) : "transparent"
+                            border.color: clearMouse.containsMouse ? Qt.alpha(window.text, 0.10) : "transparent"
+                            border.width: 1
+
+                            Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰅖"
+                                color: clearMouse.containsMouse ? window.text : window.subtext0
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: window.s(13)
+                            }
+
+                            MouseArea {
+                                id: clearMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    searchField.text = ""
+                                    window.requestSearchFocus(true)
+                                }
+                            }
+                        }
                     }
                 }
 
-                // Right controls: Copy/Type mode toggle + Close button
-                RowLayout {
-                    anchors.right: parent.right
-                    anchors.rightMargin: window.s(4)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: window.s(6)
+                Rectangle {
+                    visible: window.standaloneWindow
+                    Layout.preferredWidth: modeRow.implicitWidth + window.s(14)
+                    Layout.fillHeight: true
+                    radius: window.s(8)
+                    color: window.copyMode
+                        ? Qt.alpha(window.primary, modeMouse.containsMouse ? 0.28 : 0.20)
+                        : (modeMouse.containsMouse ? Qt.alpha(window.text, 0.12) : Qt.alpha(window.surface0, 0.45))
+                    border.color: window.copyMode
+                        ? Qt.alpha(window.primary, 0.42)
+                        : (modeMouse.containsMouse ? Qt.alpha(window.text, 0.16) : Qt.alpha(window.text, 0.08))
+                    border.width: 1
 
-                    Rectangle {
-                        Layout.preferredWidth: modeRow.implicitWidth + window.s(12)
-                        Layout.preferredHeight: window.s(24)
-                        radius: window.s(6)
-                        color: window.copyMode
-                            ? Qt.alpha(window.primary, modeMouse.containsMouse ? 0.28 : 0.20)
-                            : (modeMouse.containsMouse ? Qt.alpha(window.text, 0.12) : Qt.alpha(window.surface0, 0.45))
-                        border.color: window.copyMode
-                            ? Qt.alpha(window.primary, 0.42)
-                            : (modeMouse.containsMouse ? Qt.alpha(window.text, 0.16) : Qt.alpha(window.text, 0.08))
-                        border.width: 1
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
-                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                        Behavior on border.color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-
-                        RowLayout {
-                            id: modeRow
-                            anchors.centerIn: parent
-                            spacing: window.s(4)
-
-                            Text {
-                                text: window.copyMode ? "󰆏" : "󰌌"
-                                color: window.copyMode ? window.primary : (modeMouse.containsMouse ? window.text : window.subtext0)
-                                font.family: "Iosevka Nerd Font"
-                                font.pixelSize: window.s(11)
-                            }
-
-                            Text {
-                                text: window.copyMode ? "Copy" : "Type"
-                                color: window.copyMode ? window.primary : (modeMouse.containsMouse ? window.text : window.subtext0)
-                                font.family: "SF Compact Display"
-                                font.pixelSize: window.s(10)
-                                font.weight: Font.DemiBold
-                            }
-                        }
-
-                        MouseArea {
-                            id: modeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: window.copyMode = !window.copyMode
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: window.s(24)
-                        Layout.preferredHeight: window.s(24)
-                        radius: window.s(6)
-                        color: closeMouse.containsMouse ? Qt.alpha(window.text, 0.12) : Qt.alpha(window.surface0, 0.45)
-                        border.color: closeMouse.containsMouse ? Qt.alpha(window.text, 0.16) : Qt.alpha(window.text, 0.08)
-                        border.width: 1
-
-                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    RowLayout {
+                        id: modeRow
+                        anchors.centerIn: parent
+                        spacing: window.s(5)
 
                         Text {
-                            anchors.centerIn: parent
-                            text: "󰅖"
-                            color: closeMouse.containsMouse ? window.text : window.subtext0
+                            text: window.copyMode ? "󰆏" : "󰌌"
+                            color: window.copyMode ? window.primary : (modeMouse.containsMouse ? window.text : window.subtext0)
                             font.family: "Iosevka Nerd Font"
                             font.pixelSize: window.s(12)
                         }
 
-                        MouseArea {
-                            id: closeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: window.closeWindow()
+                        Text {
+                            text: window.copyMode ? "Copy" : "Type"
+                            color: window.copyMode ? window.primary : (modeMouse.containsMouse ? window.text : window.subtext0)
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(11)
+                            font.weight: Font.DemiBold
                         }
+                    }
+
+                    MouseArea {
+                        id: modeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.copyMode = !window.copyMode
                     }
                 }
-            }
 
-            // Search bar well
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: window.s(38)
-                color: Qt.alpha(window.crust, 0.55)
-                radius: window.s(8)
-                border.color: (window.searchFocused || searchField.activeFocus) ? Qt.alpha(window.primary, 0.40) : Qt.alpha(window.text, 0.08)
-                border.width: 1
+                Rectangle {
+                    visible: window.standaloneWindow
+                    Layout.preferredWidth: window.s(32)
+                    Layout.fillHeight: true
+                    radius: window.s(8)
+                    color: closeMouse.containsMouse ? Qt.alpha(window.text, 0.12) : Qt.alpha(window.surface0, 0.45)
+                    border.color: closeMouse.containsMouse ? Qt.alpha(window.text, 0.16) : Qt.alpha(window.text, 0.08)
+                    border.width: 1
 
-                Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: window.s(12)
-                    anchors.rightMargin: window.s(10)
-                    spacing: window.s(8)
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
                     Text {
-                        text: "󰞅"
-                        color: (window.searchFocused || searchField.activeFocus) ? window.primary : window.subtext0
+                        anchors.centerIn: parent
+                        text: "󰅖"
+                        color: closeMouse.containsMouse ? window.text : window.subtext0
                         font.family: "Iosevka Nerd Font"
-                        font.pixelSize: window.s(16)
-
-                        Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        font.pixelSize: window.s(13)
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        TextInput {
-                            id: searchField
-                            anchors.fill: parent
-                            verticalAlignment: TextInput.AlignVCenter
-                            color: window.text
-                            font.family: "SF Compact Text"
-                            font.pixelSize: window.s(13)
-                            clip: true
-                            selectByMouse: true
-
-                            Text {
-                                anchors.fill: parent
-                                text: "Search emojis..."
-                                color: window.subtext0
-                                font: parent.font
-                                visible: !parent.text && !parent.activeFocus
-                                verticalAlignment: Text.AlignVCenter
-                            }
-
-                            onTextChanged: window.refreshGrid()
-                            Keys.onPressed: function(event) {
-                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                    if (window.filteredEmojis.length > 0 && window.selectedIndex >= 0 && window.selectedIndex < window.filteredEmojis.length) {
-                                        window.activateEmoji(window.filteredEmojis[window.selectedIndex].emoji)
-                                    }
-                                    event.accepted = true
-                                } else if (event.modifiers & Qt.ControlModifier) {
-                                    if (event.key === Qt.Key_H) {
-                                        window.moveSelection(-1)
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_J) {
-                                        window.moveSelection(8)
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_K) {
-                                        window.moveSelection(-8)
-                                        event.accepted = true
-                                    } else if (event.key === Qt.Key_L) {
-                                        window.moveSelection(1)
-                                        event.accepted = true
-                                    }
-                                }
-                            }
-                            Keys.onDownPressed: window.moveSelection(8)
-                            Keys.onUpPressed: window.moveSelection(-8)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !window.searchFocused
-                            cursorShape: Qt.IBeamCursor
-                            onClicked: {
-                                window.requestSearchFocus(true)
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: window.s(24)
-                        Layout.preferredHeight: window.s(24)
-                        radius: window.s(6)
-                        visible: searchField.text.length > 0
-                        color: clearMouse.containsMouse ? Qt.alpha(window.text, 0.08) : "transparent"
-                        border.color: clearMouse.containsMouse ? Qt.alpha(window.text, 0.10) : "transparent"
-                        border.width: 1
-
-                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰅖"
-                            color: clearMouse.containsMouse ? window.text : window.subtext0
-                            font.family: "Iosevka Nerd Font"
-                            font.pixelSize: window.s(13)
-                        }
-
-                        MouseArea {
-                            id: clearMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                searchField.text = ""
-                                window.requestSearchFocus(true)
-                            }
-                        }
+                    MouseArea {
+                        id: closeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: window.closeWindow()
                     }
                 }
             }

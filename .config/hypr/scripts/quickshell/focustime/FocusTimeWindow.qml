@@ -21,9 +21,15 @@ PanelWindow {
     property bool hasCustomPos: false
 
     readonly property real cardW: scaler.s(640)
-    readonly property real cardH: scaler.s(582)
-    property real cardX: -1
-    property real cardY: -1
+    readonly property real cardH: scaler.s(540)
+    readonly property real stageW: (focusWin.visible && focusWin.width >= cardW)
+        ? focusWin.width
+        : (focusWin.screen && focusWin.screen.width > 0 ? focusWin.screen.width : Screen.width)
+    readonly property real stageH: (focusWin.visible && focusWin.height >= cardH)
+        ? focusWin.height
+        : (focusWin.screen && focusWin.screen.height > 0 ? focusWin.screen.height : Screen.height)
+    property real cardX: Math.round(Math.max(0, stageW - cardW) / 2)
+    property real cardY: Math.round(Math.max(0, stageH - cardH) / 2)
 
     focusable: true
     color: "transparent"
@@ -44,9 +50,9 @@ PanelWindow {
     }
 
     function clampPosition() {
-        if (focusWin.width <= 0 || focusWin.height <= 0) return
-        var maxX = Math.max(0, focusWin.width - focusWin.cardW)
-        var maxY = Math.max(0, focusWin.height - focusWin.cardH)
+        if (stageW <= 0 || stageH <= 0) return
+        let maxX = Math.max(0, stageW - cardW)
+        let maxY = Math.max(0, stageH - cardH)
         if (!hasCustomPos || cardX < 0 || cardY < 0) {
             cardX = Math.round(maxX / 2)
             cardY = Math.round(maxY / 2)
@@ -56,38 +62,8 @@ PanelWindow {
         }
     }
 
-    onWidthChanged: clampPosition()
-    onHeightChanged: clampPosition()
-
-    function savePosition() {
-        var payload = JSON.stringify({ x: Math.round(cardX), y: Math.round(cardY) })
-        Quickshell.execDetached([
-            "bash", "-c",
-            "mkdir -p ~/.cache/quickshell && printf '%s' \"$1\" > ~/.cache/quickshell/focustime_pos.json",
-            "_", payload
-        ])
-    }
-
-    Process {
-        id: posLoader
-        command: ["bash", "-c", "cat ~/.cache/quickshell/focustime_pos.json 2>/dev/null || echo '{}'"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var parsed = JSON.parse(this.text || "{}")
-                    if (typeof parsed.x === "number" && typeof parsed.y === "number") {
-                        focusWin.cardX = parsed.x
-                        focusWin.cardY = parsed.y
-                        focusWin.hasCustomPos = true
-                        focusWin.clampPosition()
-                    }
-                } catch (e) {
-                    // Ignore malformed position cache
-                }
-            }
-        }
-    }
+    onStageWChanged: clampPosition()
+    onStageHChanged: clampPosition()
 
     onVisibleChanged: {
         if (visible) {
@@ -142,16 +118,13 @@ PanelWindow {
                         })
                         item.dragMoved.connect(function(dx, dy) {
                             focusWin.hasCustomPos = true
-                            var maxX = Math.max(0, focusWin.width - focusWin.cardW)
-                            var maxY = Math.max(0, focusWin.height - focusWin.cardH)
+                            let maxX = Math.max(0, focusWin.stageW - focusWin.cardW)
+                            let maxY = Math.max(0, focusWin.stageH - focusWin.cardH)
                             focusWin.cardX = Math.max(0, Math.min(focusWin.cardX + dx, maxX))
                             focusWin.cardY = Math.max(0, Math.min(focusWin.cardY + dy, maxY))
                         })
                         item.dragEnded.connect(function() {
                             focusWin.isDragging = false
-                            if (focusWin.hasCustomPos) {
-                                focusWin.savePosition()
-                            }
                         })
                         item.forceActiveFocus()
                     }

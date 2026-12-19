@@ -363,188 +363,44 @@ Item {
             z: 50
         }
 
-        ColumnLayout {
+        MouseArea {
+            id: nbaDragArea
             anchors.fill: parent
-            anchors.leftMargin: root.s(12)
-            anchors.rightMargin: root.s(12)
-            anchors.bottomMargin: root.s(12)
-            anchors.topMargin: root.s(6)
-            spacing: root.s(6)
+            enabled: root.standaloneWindow
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.ArrowCursor
 
-            // =================================================================
-            // 0. DRAGGABLE HEADER BAR (Tear-off Detach Handle)
-            // =================================================================
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.s(20)
-                visible: root.standaloneWindow
-                radius: root.s(6)
-                color: nbaDragArea.pressed
-                    ? Qt.alpha(root.peach, 0.16)
-                    : (nbaDragArea.containsMouse ? Qt.alpha(root.text, 0.05) : "transparent")
-                border.color: nbaDragArea.pressed
-                    ? Qt.alpha(root.peach, 0.34)
-                    : (nbaDragArea.containsMouse ? Qt.alpha(root.text, 0.08) : "transparent")
-                border.width: 1
+            property real lastStageX: 0
+            property real lastStageY: 0
 
-                Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-
-                MouseArea {
-                    id: nbaDragArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-
-                    property real lastStageX: 0
-                    property real lastStageY: 0
-
-                    onPressed: function(mouse) {
-                        if (root.dragContainer) {
-                            let pt = nbaDragArea.mapToItem(root.dragContainer, mouse.x, mouse.y)
-                            lastStageX = pt.x
-                            lastStageY = pt.y
-                        }
-                        root.dragStarted()
-                    }
-
-                    onPositionChanged: function(mouse) {
-                        if (!pressed || !root.dragContainer) return
-                        let pt = nbaDragArea.mapToItem(root.dragContainer, mouse.x, mouse.y)
-                        let dx = pt.x - lastStageX
-                        let dy = pt.y - lastStageY
-                        lastStageX = pt.x
-                        lastStageY = pt.y
-                        if (dx !== 0 || dy !== 0) {
-                            root.dragMoved(dx, dy)
-                        }
-                    }
-
-                    onReleased: root.dragEnded()
-                    onCanceled: root.dragEnded()
+            onPressed: function(mouse) {
+                if (root.dragContainer) {
+                    let pt = nbaDragArea.mapToItem(root.dragContainer, mouse.x, mouse.y)
+                    lastStageX = pt.x
+                    lastStageY = pt.y
                 }
+                root.dragStarted()
+            }
 
-                // Left title badge + detached indicator
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.leftMargin: root.s(4)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: root.s(5)
-
-                    Text {
-                        text: "󰠆"
-                        color: root.peach
-                        font.family: "Iosevka Nerd Font"
-                        font.pixelSize: root.s(11)
-                    }
-
-                    Text {
-                        text: "NBA"
-                        color: root.subtext0
-                        font.family: "SF Compact Display"
-                        font.pixelSize: root.s(10)
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                // Center tactile 6-dot drag grip
-                Grid {
-                    anchors.centerIn: parent
-                    columns: 3
-                    rowSpacing: root.s(2)
-                    columnSpacing: root.s(4)
-
-                    Repeater {
-                        model: 6
-                        delegate: Rectangle {
-                            width: root.s(2.5)
-                            height: root.s(2.5)
-                            radius: width / 2
-                            color: nbaDragArea.pressed
-                                ? root.peach
-                                : (nbaDragArea.containsMouse ? Qt.alpha(root.text, 0.65) : Qt.alpha(root.text, 0.25))
-
-                            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                        }
-                    }
-                }
-
-                // Right controls: Re-dock (when detached) + Close
-                RowLayout {
-                    anchors.right: parent.right
-                    anchors.rightMargin: root.s(3)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: root.s(4)
-
-                    Rectangle {
-                        visible: root.isDetached
-                        Layout.preferredWidth: nbaRedockRow.implicitWidth + root.s(8)
-                        Layout.preferredHeight: root.s(16)
-                        radius: root.s(4)
-                        color: nbaRedockMouse.containsMouse ? Qt.alpha(root.peach, 0.22) : Qt.alpha(root.surface0, 0.45)
-                        border.color: nbaRedockMouse.containsMouse ? Qt.alpha(root.peach, 0.40) : Qt.alpha(root.text, 0.08)
-                        border.width: 1
-
-                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-
-                        RowLayout {
-                            id: nbaRedockRow
-                            anchors.centerIn: parent
-                            spacing: root.s(3)
-
-                            Text {
-                                text: "󰁝"
-                                color: nbaRedockMouse.containsMouse ? root.peach : root.subtext0
-                                font.family: "Iosevka Nerd Font"
-                                font.pixelSize: root.s(9)
-                            }
-
-                            Text {
-                                text: "Dock"
-                                color: nbaRedockMouse.containsMouse ? root.peach : root.subtext0
-                                font.family: "SF Compact Display"
-                                font.pixelSize: root.s(9)
-                                font.weight: Font.DemiBold
-                            }
-                        }
-
-                        MouseArea {
-                            id: nbaRedockMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.requestRedock()
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: root.s(16)
-                        Layout.preferredHeight: root.s(16)
-                        radius: root.s(4)
-                        color: nbaCloseMouse.containsMouse ? Qt.alpha(root.text, 0.12) : Qt.alpha(root.surface0, 0.45)
-                        border.color: nbaCloseMouse.containsMouse ? Qt.alpha(root.text, 0.16) : Qt.alpha(root.text, 0.08)
-                        border.width: 1
-
-                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "󰅖"
-                            color: nbaCloseMouse.containsMouse ? root.text : root.subtext0
-                            font.family: "Iosevka Nerd Font"
-                            font.pixelSize: root.s(9)
-                        }
-
-                        MouseArea {
-                            id: nbaCloseMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.requestClose()
-                        }
-                    }
+            onPositionChanged: function(mouse) {
+                if (!pressed || !root.dragContainer) return
+                let pt = nbaDragArea.mapToItem(root.dragContainer, mouse.x, mouse.y)
+                let dx = pt.x - lastStageX
+                let dy = pt.y - lastStageY
+                lastStageX = pt.x
+                lastStageY = pt.y
+                if (dx !== 0 || dy !== 0) {
+                    root.dragMoved(dx, dy)
                 }
             }
+
+            onReleased: root.dragEnded()
+            onCanceled: root.dragEnded()
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: root.s(12)
+            spacing: root.s(10)
 
             // =================================================================
             // HEADER BAR

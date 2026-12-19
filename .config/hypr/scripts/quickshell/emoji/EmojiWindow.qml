@@ -22,9 +22,15 @@ PanelWindow {
     property bool hasCustomPos: false
 
     readonly property real cardW: scaler.s(500)
-    readonly property real cardH: scaler.s(490)
-    property real cardX: -1
-    property real cardY: -1
+    readonly property real cardH: scaler.s(454)
+    readonly property real stageW: (emojiWin.visible && emojiWin.width >= cardW)
+        ? emojiWin.width
+        : (emojiWin.screen && emojiWin.screen.width > 0 ? emojiWin.screen.width : Screen.width)
+    readonly property real stageH: (emojiWin.visible && emojiWin.height >= cardH)
+        ? emojiWin.height
+        : (emojiWin.screen && emojiWin.screen.height > 0 ? emojiWin.screen.height : Screen.height)
+    property real cardX: Math.max(0, stageW - cardW - scaler.s(18))
+    property real cardY: Math.max(0, stageH - cardH - scaler.s(18))
 
     focusable: searchFocused
     color: "transparent"
@@ -45,9 +51,9 @@ PanelWindow {
     }
 
     function clampPosition() {
-        if (emojiWin.width <= 0 || emojiWin.height <= 0) return
-        var maxX = Math.max(0, emojiWin.width - emojiWin.cardW)
-        var maxY = Math.max(0, emojiWin.height - emojiWin.cardH)
+        if (stageW <= 0 || stageH <= 0) return
+        let maxX = Math.max(0, stageW - cardW)
+        let maxY = Math.max(0, stageH - cardH)
         if (!hasCustomPos || cardX < 0 || cardY < 0) {
             cardX = Math.max(0, maxX - scaler.s(18))
             cardY = Math.max(0, maxY - scaler.s(18))
@@ -57,8 +63,8 @@ PanelWindow {
         }
     }
 
-    onWidthChanged: clampPosition()
-    onHeightChanged: clampPosition()
+    onStageWChanged: clampPosition()
+    onStageHChanged: clampPosition()
 
     function savePosition() {
         var payload = JSON.stringify({ x: Math.round(cardX), y: Math.round(cardY) })
@@ -76,12 +82,14 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    var parsed = JSON.parse(this.text || "{}")
+                    let parsed = JSON.parse(this.text || "{}")
                     if (typeof parsed.x === "number" && typeof parsed.y === "number") {
                         emojiWin.cardX = parsed.x
                         emojiWin.cardY = parsed.y
                         emojiWin.hasCustomPos = true
-                        emojiWin.clampPosition()
+                        if (emojiWin.visible) {
+                            emojiWin.clampPosition()
+                        }
                     }
                 } catch (e) {
                     // Ignore malformed position cache
