@@ -42,7 +42,7 @@ if [[ "$ACTION" == "action_latest" || "$ACTION" == "activate_latest" ]]; then
 fi
 
 if [[ "$ACTION" == "close" ]]; then
-    if [[ "$TARGET" == "emoji" || "$TARGET" == "monitors" || "$TARGET" == "focustime" ]]; then
+    if [[ "$TARGET" == "emoji" || "$TARGET" == "monitors" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call "$TARGET" close >/dev/null 2>&1
         exit 0
     fi
@@ -52,6 +52,9 @@ if [[ "$ACTION" == "close" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call emoji close >/dev/null 2>&1 &
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call monitors close >/dev/null 2>&1 &
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call focustime close >/dev/null 2>&1 &
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call calendar close >/dev/null 2>&1 &
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call music close >/dev/null 2>&1 &
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call nba close >/dev/null 2>&1 &
     fi
     
     if [[ "$TARGET" == "network" || "$TARGET" == "all" || -z "$TARGET" ]]; then
@@ -75,7 +78,7 @@ if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
         exit 0
     fi
 
-    if [[ "$TARGET" == "monitors" || "$TARGET" == "emoji" || "$TARGET" == "focustime" ]]; then
+    if [[ "$TARGET" == "monitors" || "$TARGET" == "emoji" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar handleRightPanel "close" "" >/dev/null 2>&1
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call "$TARGET" "$ACTION" >/dev/null 2>&1

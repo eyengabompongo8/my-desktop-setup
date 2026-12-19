@@ -244,7 +244,11 @@ Variants {
                 interval: 160
                 repeat: false
                 onTriggered: {
-                    if (barWindow.pendingCenterHover !== "") {
+                    if (barWindow.pendingCenterHover === "calendar" || barWindow.pendingCenterHover === "music") {
+                        let targetName = barWindow.pendingCenterHover;
+                        barWindow.pendingCenterHover = "";
+                        Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", targetName, "hoverEnter"]);
+                    } else if (barWindow.pendingCenterHover !== "") {
                         barWindow.activeCenterHoverWidget = barWindow.pendingCenterHover;
                         Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "main", "handleCommand", "open", barWindow.pendingCenterHover, ""]);
                     }
@@ -264,6 +268,19 @@ Variants {
             }
 
             function handleCenterHover(wName, isHovered) {
+                if (wName === "calendar" || wName === "music") {
+                    if (isHovered) {
+                        pendingCenterHover = wName;
+                        centerHoverOpenTimer.restart();
+                    } else {
+                        if (pendingCenterHover === wName) {
+                            pendingCenterHover = "";
+                            centerHoverOpenTimer.stop();
+                        }
+                        Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", wName, "hoverExit"]);
+                    }
+                    return;
+                }
                 if (isHovered) {
                     centerHoverCloseTimer.stop();
                     if (barWindow.activeCenterHoverWidget !== wName) {

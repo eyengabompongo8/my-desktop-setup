@@ -4,6 +4,9 @@ import Quickshell
 import "monitors"
 import "emoji"
 import "focustime"
+import "calendar"
+import "music"
+import "nba"
 
 ShellRoot {
     Connections {
@@ -20,5 +23,8 @@ ShellRoot {
     MonitorWindow {}
     EmojiWindow {}
     FocusTimeWindow {}
+    CalendarWindow {}
+    MusicWindow {}
+    NbaWindow {}
 }
 

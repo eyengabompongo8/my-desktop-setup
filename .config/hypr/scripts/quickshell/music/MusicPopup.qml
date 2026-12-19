@@ -11,6 +11,16 @@ import "../"
 Item {
     id: root
 
+    property bool standaloneWindow: false
+    property bool isDetached: false
+    property real pulseGlow: 0
+    property var dragContainer: null
+    signal requestClose()
+    signal requestRedock()
+    signal dragStarted()
+    signal dragMoved(real dx, real dy)
+    signal dragEnded()
+
     // --- Responsive Scaling Logic ---
     Scaler {
         id: scaler
@@ -608,15 +618,209 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: root.s(18)
-            color: root.base
-            border.color: root.hairline
-            border.width: 1
+            color: Qt.alpha(root.base, 0.90)
+            border.color: root.pulseGlow > 0.01
+                ? Qt.rgba(
+                    root.mauve.r,
+                    root.mauve.g,
+                    root.mauve.b,
+                    0.25 + 0.75 * root.pulseGlow
+                  )
+                : (root.isDetached ? Qt.alpha(root.mauve, 0.28) : root.hairline)
+            border.width: root.pulseGlow > 0.01 ? 2 : 1
             clip: true
+
+            // Pulse highlight sheen overlay
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: Qt.alpha(root.mauve, 0.14 * root.pulseGlow)
+                visible: root.pulseGlow > 0.005
+                z: 50
+            }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: root.s(14)
-                spacing: root.s(10)
+                anchors.leftMargin: root.s(14)
+                anchors.rightMargin: root.s(14)
+                anchors.bottomMargin: root.s(14)
+                anchors.topMargin: root.s(6)
+                spacing: root.s(6)
+
+                // =============================================================
+                // 0. DRAGGABLE HEADER BAR (Tear-off Detach Handle)
+                // =============================================================
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: root.s(20)
+                    visible: root.standaloneWindow
+                    radius: root.s(6)
+                    color: musicDragArea.pressed
+                        ? Qt.alpha(root.mauve, 0.16)
+                        : (musicDragArea.containsMouse ? Qt.alpha(root.text, 0.05) : "transparent")
+                    border.color: musicDragArea.pressed
+                        ? Qt.alpha(root.mauve, 0.34)
+                        : (musicDragArea.containsMouse ? Qt.alpha(root.text, 0.08) : "transparent")
+                    border.width: 1
+
+                    Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+                    MouseArea {
+                        id: musicDragArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                        property real lastStageX: 0
+                        property real lastStageY: 0
+
+                        onPressed: function(mouse) {
+                            if (root.dragContainer) {
+                                var pt = musicDragArea.mapToItem(root.dragContainer, mouse.x, mouse.y)
+                                lastStageX = pt.x
+                                lastStageY = pt.y
+                            }
+                            root.dragStarted()
+                        }
+
+                        onPositionChanged: function(mouse) {
+                            if (!pressed || !root.dragContainer) return
+                            var pt = musicDragArea.mapToItem(root.dragContainer, mouse.x, mouse.y)
+                            var dx = pt.x - lastStageX
+                            var dy = pt.y - lastStageY
+                            lastStageX = pt.x
+                            lastStageY = pt.y
+                            if (dx !== 0 || dy !== 0) {
+                                root.dragMoved(dx, dy)
+                            }
+                        }
+
+                        onReleased: root.dragEnded()
+                        onCanceled: root.dragEnded()
+                    }
+
+                    // Left title badge + detached indicator
+                    RowLayout {
+                        anchors.left: parent.left
+                        anchors.leftMargin: root.s(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: root.s(5)
+
+                        Text {
+                            text: "󰎆"
+                            color: root.mauve
+                            font.family: "Iosevka Nerd Font"
+                            font.pixelSize: root.s(11)
+                        }
+
+                        Text {
+                            text: "Audio"
+                            color: root.subtext0
+                            font.family: "SF Compact Display"
+                            font.pixelSize: root.s(10)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    // Center tactile 6-dot drag grip
+                    Grid {
+                        anchors.centerIn: parent
+                        columns: 3
+                        rowSpacing: root.s(2)
+                        columnSpacing: root.s(4)
+
+                        Repeater {
+                            model: 6
+                            delegate: Rectangle {
+                                width: root.s(2.5)
+                                height: root.s(2.5)
+                                radius: width / 2
+                                color: musicDragArea.pressed
+                                    ? root.mauve
+                                    : (musicDragArea.containsMouse ? Qt.alpha(root.text, 0.65) : Qt.alpha(root.text, 0.25))
+
+                                Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            }
+                        }
+                    }
+
+                    // Right controls: Re-dock (when detached) + Close
+                    RowLayout {
+                        anchors.right: parent.right
+                        anchors.rightMargin: root.s(3)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: root.s(4)
+
+                        Rectangle {
+                            visible: root.isDetached
+                            Layout.preferredWidth: musicRedockRow.implicitWidth + root.s(8)
+                            Layout.preferredHeight: root.s(16)
+                            radius: root.s(4)
+                            color: musicRedockMouse.containsMouse ? Qt.alpha(root.mauve, 0.22) : Qt.alpha(root.surface0, 0.45)
+                            border.color: musicRedockMouse.containsMouse ? Qt.alpha(root.mauve, 0.40) : Qt.alpha(root.text, 0.08)
+                            border.width: 1
+
+                            Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                            RowLayout {
+                                id: musicRedockRow
+                                anchors.centerIn: parent
+                                spacing: root.s(3)
+
+                                Text {
+                                    text: "󰁝"
+                                    color: musicRedockMouse.containsMouse ? root.mauve : root.subtext0
+                                    font.family: "Iosevka Nerd Font"
+                                    font.pixelSize: root.s(9)
+                                }
+
+                                Text {
+                                    text: "Dock"
+                                    color: musicRedockMouse.containsMouse ? root.mauve : root.subtext0
+                                    font.family: "SF Compact Display"
+                                    font.pixelSize: root.s(9)
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+
+                            MouseArea {
+                                id: musicRedockMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.requestRedock()
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: root.s(16)
+                            Layout.preferredHeight: root.s(16)
+                            radius: root.s(4)
+                            color: musicCloseMouse.containsMouse ? Qt.alpha(root.text, 0.12) : Qt.alpha(root.surface0, 0.45)
+                            border.color: musicCloseMouse.containsMouse ? Qt.alpha(root.text, 0.16) : Qt.alpha(root.text, 0.08)
+                            border.width: 1
+
+                            Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰅖"
+                                color: musicCloseMouse.containsMouse ? root.text : root.subtext0
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: root.s(9)
+                            }
+
+                            MouseArea {
+                                id: musicCloseMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.requestClose()
+                            }
+                        }
+                    }
+                }
 
                 // =============================================================
                 // 1. MEDIA PLAYER SECTION (SINGLE HERO OR MULTI-PLAYER LIST)

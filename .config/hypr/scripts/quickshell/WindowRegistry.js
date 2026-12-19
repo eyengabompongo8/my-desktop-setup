@@ -44,17 +44,12 @@ function getLayout(name, mx, my, mw, mh, userScale) {
 
         // --- Extralarge / Custom Centered ---
         "guide":     { w: s(1200, scale), h: s(750, scale), rx: Math.floor((mw/2)-(s(1200, scale)/2)), ry: Math.floor((mh/2)-(s(750, scale)/2)), comp: "guide/GuidePopup.qml" },
-        "calendar":  { w: s(940, scale), h: s(440, scale), rx: Math.floor((mw/2)-(s(940, scale)/2)), ry: s(60, scale), comp: "calendar/CalendarPopup.qml" },
         "overview":  { w: s(1400, scale), h: s(505, scale), rx: Math.floor((mw/2)-(s(1400, scale)/2)), ry: Math.floor((mh/2)-(s(505, scale)/2)), comp: "overview/OverviewPopup.qml" },
         "windowswitcher": { w: s(480, scale), h: s(108, scale), rx: Math.floor((mw/2)-(s(480, scale)/2)), ry: Math.floor((mh/2)-(s(108, scale)/2)), comp: "windowswitcher/WindowSwitcherPopup.qml" },
         "windowpicker": { w: s(640, scale), h: s(520, scale), rx: Math.floor((mw/2)-(s(640, scale)/2)), ry: Math.floor((mh/2)-(s(520, scale)/2)), comp: "windowpicker/WindowPicker.qml" },
 
         "wallpaper": { w: mw, h: s(650, scale), rx: 0, ry: Math.floor((mh/2)-(s(650, scale)/2)), comp: "wallpaper/WallpaperPicker.qml" },
-        
-        // --- Top Center ---
-        "music":     { w: s(580, scale), h: s(490, scale), rx: Math.floor((mw/2)-(s(580, scale)/2)), ry: s(60, scale), comp: "music/MusicPopup.qml" },
-        "nba":       { w: s(740, scale), h: s(500, scale), rx: Math.floor((mw/2)-(s(740, scale)/2)), ry: s(60, scale), comp: "nba/NbaPopup.qml" },
-        
+
         // --- Screen Spanning Panels ---
         "settings":  { w: s(450, scale), h: mh - s(0, scale), rx: s(0, scale), ry: s(0, scale), comp: "settings/SettingsPopup.qml" },
         

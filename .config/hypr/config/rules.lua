@@ -19,6 +19,9 @@ hl.layer_rule({ match = { namespace = "^(qs-topbar)$" }, blur = true, ignore_alp
 hl.layer_rule({ match = { namespace = "^(qs-emoji)$" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "^(qs-monitors)$" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "^(qs-focustime)$" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "^(qs-calendar)$" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "^(qs-music)$" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "^(qs-nba)$" }, blur = true, ignore_alpha = 0.2 })
 
 -- Window rules
 hl.window_rule({

@@ -521,6 +521,9 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
+        onEntered: {
+            Quickshell.execDetached(["quickshell", "-p", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/Shell.qml", "ipc", "call", "nba", "pulseIfDetached"]);
+        }
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
                 NbaService.refreshNow();
