@@ -44,8 +44,8 @@ Item {
     // -------------------------------------------------------------------------
     // DYNAMIC MASTER WINDOW SCALING
     // -------------------------------------------------------------------------
-    property real targetMasterHeight: window.scheduleModuleExists ? window.s(620) : window.s(440)
-    property real targetMasterWidth: window.s(940)
+    property real targetMasterHeight: window.scheduleModuleExists ? window.s(448) : window.s(308)
+    property real targetMasterWidth: window.s(720)
 
     onTargetMasterHeightChanged: {
         if (typeof masterWindow !== "undefined") {
@@ -512,9 +512,9 @@ Item {
 
         Layout.fillWidth: true
         Layout.fillHeight: false
-        Layout.preferredHeight: window.s(72)
-        Layout.maximumHeight: window.s(72)
-        radius: window.s(11)
+        Layout.preferredHeight: window.s(54)
+        Layout.maximumHeight: window.s(54)
+        radius: window.s(9)
         color: wTileMa.containsMouse ? window.cardBgHover : window.cardBg
         border.width: 1
         border.color: wTileMa.containsMouse ? Qt.alpha(wTile.accent, 0.45) : window.hairline
@@ -523,11 +523,11 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: window.s(12)
-            anchors.rightMargin: window.s(12)
-            anchors.topMargin: window.s(9)
-            anchors.bottomMargin: window.s(9)
-            spacing: window.s(5)
+            anchors.leftMargin: window.s(9)
+            anchors.rightMargin: window.s(9)
+            anchors.topMargin: window.s(6)
+            anchors.bottomMargin: window.s(6)
+            spacing: window.s(3)
 
             RowLayout {
                 Layout.fillWidth: true
@@ -537,8 +537,8 @@ Item {
                     text: wTile.label
                     font.family: "SF Pro Text"
                     font.weight: Font.DemiBold
-                    font.pixelSize: window.s(9)
-                    font.letterSpacing: window.s(0.8)
+                    font.pixelSize: window.s(8)
+                    font.letterSpacing: window.s(0.6)
                     color: window.subtext0
                     Layout.fillWidth: true
                 }
@@ -546,7 +546,7 @@ Item {
                 Text {
                     text: wTile.icon
                     font.family: "SF Pro "
-                    font.pixelSize: window.s(12)
+                    font.pixelSize: window.s(10)
                     color: wTile.accent
                 }
             }
@@ -555,7 +555,7 @@ Item {
                 text: wTile.valueText
                 font.family: "SF Pro Display"
                 font.weight: Font.Bold
-                font.pixelSize: window.s(18)
+                font.pixelSize: window.s(14)
                 color: window.text
                 Layout.fillWidth: true
                 elide: Text.ElideRight
@@ -564,8 +564,8 @@ Item {
             // Recessed Meter Bar
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: window.s(5)
-                radius: window.s(2.5)
+                Layout.preferredHeight: window.s(4)
+                radius: window.s(2)
                 color: Qt.alpha(window.crust, 0.55)
                 border.width: 1
                 border.color: Qt.alpha(window.text, 0.08)
@@ -604,7 +604,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: window.s(18)
+            radius: window.s(15)
             color: Qt.alpha(window.base, 0.90)
             border.color: window.pulseGlow > 0.01
                 ? Qt.rgba(
@@ -662,8 +662,8 @@ Item {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: window.s(16)
-                spacing: window.s(12)
+                anchors.margins: window.s(10)
+                spacing: window.s(8)
 
                 // =============================================================
                 // TOP WORKSPACE: CALENDAR (LEFT) + CLOCK & WEATHER (RIGHT)
@@ -671,16 +671,16 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: window.s(12)
+                    spacing: window.s(8)
 
                     // ---------------------------------------------------------
                     // LEFT COLUMN: PRECISION CALENDAR CARD
                     // ---------------------------------------------------------
                     Rectangle {
                         id: calendarRect
-                        Layout.preferredWidth: window.s(316)
+                        Layout.preferredWidth: window.s(244)
                         Layout.fillHeight: true
-                        radius: window.s(13)
+                        radius: window.s(11)
                         color: window.cardBg
                         border.width: 1
                         border.color: window.hairline
@@ -709,21 +709,21 @@ Item {
 
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: window.s(14)
-                            spacing: window.s(10)
+                            anchors.margins: window.s(9)
+                            spacing: window.s(5)
 
                             // Month Header Row
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: false
-                                Layout.preferredHeight: window.s(30)
-                                spacing: window.s(4)
+                                Layout.preferredHeight: window.s(24)
+                                spacing: window.s(3)
 
                                 // Return to Today Button
                                 Rectangle {
-                                    Layout.preferredWidth: window.s(28)
-                                    Layout.preferredHeight: window.s(28)
-                                    radius: window.s(7)
+                                    Layout.preferredWidth: window.s(22)
+                                    Layout.preferredHeight: window.s(22)
+                                    radius: window.s(6)
                                     color: homeMa.containsMouse ? window.cardBgHover : Qt.alpha(window.timeAccent, 0.15)
                                     border.width: 1
                                     border.color: Qt.alpha(window.timeAccent, 0.4)
@@ -733,7 +733,7 @@ Item {
                                         anchors.centerIn: parent
                                         text: "󰃭"
                                         font.family: "SF Pro "
-                                        font.pixelSize: window.s(13)
+                                        font.pixelSize: window.s(11)
                                         color: window.timeAccent
                                     }
 
@@ -748,9 +748,9 @@ Item {
 
                                 // Prev Month
                                 Rectangle {
-                                    Layout.preferredWidth: window.s(28)
-                                    Layout.preferredHeight: window.s(28)
-                                    radius: window.s(7)
+                                    Layout.preferredWidth: window.s(22)
+                                    Layout.preferredHeight: window.s(22)
+                                    radius: window.s(6)
                                     color: prevMa.containsMouse ? window.cardBgHover : "transparent"
                                     border.width: prevMa.containsMouse ? 1 : 0
                                     border.color: window.hairline
@@ -759,7 +759,7 @@ Item {
                                         anchors.centerIn: parent
                                         text: ""
                                         font.family: "SF Pro "
-                                        font.pixelSize: window.s(13)
+                                        font.pixelSize: window.s(11)
                                         color: prevMa.containsMouse ? window.text : window.subtext0
                                     }
 
@@ -778,7 +778,7 @@ Item {
                                     text: window.targetMonthName
                                     font.family: "SF Pro Display"
                                     font.weight: Font.Bold
-                                    font.pixelSize: window.s(14)
+                                    font.pixelSize: window.s(13)
                                     color: window.text
                                     horizontalAlignment: Text.AlignHCenter
                                     elide: Text.ElideRight
@@ -788,9 +788,9 @@ Item {
 
                                 // Next Month
                                 Rectangle {
-                                    Layout.preferredWidth: window.s(28)
-                                    Layout.preferredHeight: window.s(28)
-                                    radius: window.s(7)
+                                    Layout.preferredWidth: window.s(22)
+                                    Layout.preferredHeight: window.s(22)
+                                    radius: window.s(6)
                                     color: nextMa.containsMouse ? window.cardBgHover : "transparent"
                                     border.width: nextMa.containsMouse ? 1 : 0
                                     border.color: window.hairline
@@ -799,7 +799,7 @@ Item {
                                         anchors.centerIn: parent
                                         text: ""
                                         font.family: "SF Pro "
-                                        font.pixelSize: window.s(13)
+                                        font.pixelSize: window.s(11)
                                         color: nextMa.containsMouse ? window.text : window.subtext0
                                     }
 
@@ -817,7 +817,7 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: false
-                                spacing: window.s(4)
+                                spacing: window.s(3)
 
                                 Repeater {
                                     model: ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
@@ -826,8 +826,8 @@ Item {
                                         text: modelData
                                         font.family: "SF Pro Text"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(9)
-                                        font.letterSpacing: window.s(0.6)
+                                        font.pixelSize: window.s(8)
+                                        font.letterSpacing: window.s(0.5)
                                         color: window.overlay1
                                         horizontalAlignment: Text.AlignHCenter
                                     }
@@ -846,8 +846,8 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 columns: 7
-                                rowSpacing: window.s(4)
-                                columnSpacing: window.s(4)
+                                rowSpacing: window.s(3)
+                                columnSpacing: window.s(3)
                                 opacity: window.calendarContentOpacity
                                 transform: Translate { x: window.calendarContentOffset }
 
@@ -860,7 +860,7 @@ Item {
 
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
-                                        radius: window.s(8)
+                                        radius: window.s(6)
                                         color: {
                                             if (model.isToday) return window.timeAccent;
                                             if (dayCell.isSelected) return Qt.alpha(window.timeAccent, 0.22);
@@ -881,7 +881,7 @@ Item {
                                             text: model.dayNum
                                             font.family: "SF Mono"
                                             font.weight: (model.isToday || dayCell.isSelected) ? Font.Bold : Font.Medium
-                                            font.pixelSize: window.s(12)
+                                            font.pixelSize: window.s(11)
                                             color: {
                                                 if (model.isToday) return window.crust;
                                                 if (dayCell.isSelected) return window.text;
@@ -904,17 +904,17 @@ Item {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: false
-                                Layout.preferredHeight: window.s(26)
-                                radius: window.s(7)
+                                Layout.preferredHeight: window.s(22)
+                                radius: window.s(6)
                                 color: Qt.alpha(window.crust, 0.35)
                                 border.width: 1
                                 border.color: window.hairline
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: window.s(10)
-                                    anchors.rightMargin: window.s(10)
-                                    spacing: window.s(6)
+                                    anchors.leftMargin: window.s(8)
+                                    anchors.rightMargin: window.s(8)
+                                    spacing: window.s(4)
 
                                     Text {
                                         Layout.fillWidth: true
@@ -922,7 +922,7 @@ Item {
                                         text: window.selectedDateSummary
                                         font.family: "SF Pro Text"
                                         font.weight: Font.Medium
-                                        font.pixelSize: window.s(10)
+                                        font.pixelSize: window.s(9)
                                         color: window.subtext0
                                     }
 
@@ -931,7 +931,7 @@ Item {
                                         text: "Today"
                                         font.family: "SF Pro Text"
                                         font.weight: Font.Bold
-                                        font.pixelSize: window.s(10)
+                                        font.pixelSize: window.s(9)
                                         color: resetLinkMa.containsMouse ? window.text : window.timeAccent
 
                                         MouseArea {
@@ -953,15 +953,15 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: window.s(10)
+                        spacing: window.s(8)
 
                         // 1. COMBINED CLOCK & WEATHER HERO CARD
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: false
-                            Layout.preferredHeight: window.s(134)
-                            Layout.maximumHeight: window.s(134)
-                            radius: window.s(13)
+                            Layout.preferredHeight: window.s(100)
+                            Layout.maximumHeight: window.s(100)
+                            radius: window.s(11)
                             color: window.cardBg
                             border.width: 1
                             border.color: window.hairline
@@ -988,23 +988,23 @@ Item {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.margins: window.s(16)
-                                spacing: window.s(16)
+                                anchors.margins: window.s(10)
+                                spacing: window.s(10)
 
                                 // Left Half: Digital Clock
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignVCenter
-                                    spacing: window.s(4)
+                                    spacing: window.s(2)
 
                                     RowLayout {
-                                        spacing: window.s(3)
+                                        spacing: window.s(2)
 
                                         Text {
                                             text: Qt.formatTime(window.currentTime, "HH:mm")
                                             font.family: "SF Pro Display"
                                             font.weight: Font.Bold
-                                            font.pixelSize: window.s(46)
+                                            font.pixelSize: window.s(34)
                                             color: window.text
                                             lineHeight: 0.95
                                         }
@@ -1013,10 +1013,10 @@ Item {
                                             text: Qt.formatTime(window.currentTime, ":ss")
                                             font.family: "SF Mono"
                                             font.weight: Font.Bold
-                                            font.pixelSize: window.s(18)
+                                            font.pixelSize: window.s(14)
                                             color: window.timeAccent
                                             Layout.alignment: Qt.AlignBottom
-                                            Layout.bottomMargin: window.s(6)
+                                            Layout.bottomMargin: window.s(4)
                                         }
                                     }
 
@@ -1024,7 +1024,7 @@ Item {
                                         text: Qt.formatDateTime(window.currentTime, "dddd, MMMM dd")
                                         font.family: "SF Pro Text"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(12)
+                                        font.pixelSize: window.s(11)
                                         color: window.subtext0
                                     }
                                 }
@@ -1033,8 +1033,8 @@ Item {
                                 Rectangle {
                                     Layout.preferredWidth: 1
                                     Layout.fillHeight: true
-                                    Layout.topMargin: window.s(4)
-                                    Layout.bottomMargin: window.s(4)
+                                    Layout.topMargin: window.s(2)
+                                    Layout.bottomMargin: window.s(2)
                                     color: window.hairlineStrong
                                 }
 
@@ -1042,17 +1042,17 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    spacing: window.s(6)
+                                    spacing: window.s(4)
 
                                     // Day Switcher Row
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: window.s(6)
+                                        spacing: window.s(4)
 
                                         Rectangle {
-                                            Layout.preferredWidth: window.s(24)
-                                            Layout.preferredHeight: window.s(24)
-                                            radius: window.s(6)
+                                            Layout.preferredWidth: window.s(20)
+                                            Layout.preferredHeight: window.s(20)
+                                            radius: window.s(5)
                                             color: wPrevMa.containsMouse ? window.cardBgHover : Qt.alpha(window.text, 0.05)
                                             opacity: window.targetWeatherView > 0 ? 1.0 : 0.35
 
@@ -1060,7 +1060,7 @@ Item {
                                                 anchors.centerIn: parent
                                                 text: ""
                                                 font.family: "SF Pro "
-                                                font.pixelSize: window.s(11)
+                                                font.pixelSize: window.s(10)
                                                 color: wPrevMa.containsMouse ? window.text : window.subtext0
                                             }
 
@@ -1080,15 +1080,15 @@ Item {
                                             text: window.currentForecast ? window.currentForecast.day_full.toUpperCase() : "LOADING..."
                                             font.family: "SF Pro Text"
                                             font.weight: Font.Bold
-                                            font.pixelSize: window.s(10)
-                                            font.letterSpacing: window.s(0.8)
+                                            font.pixelSize: window.s(9)
+                                            font.letterSpacing: window.s(0.7)
                                             color: window.subtext0
                                         }
 
                                         Rectangle {
-                                            Layout.preferredWidth: window.s(24)
-                                            Layout.preferredHeight: window.s(24)
-                                            radius: window.s(6)
+                                            Layout.preferredWidth: window.s(20)
+                                            Layout.preferredHeight: window.s(20)
+                                            radius: window.s(5)
                                             color: wNextMa.containsMouse ? window.cardBgHover : Qt.alpha(window.text, 0.05)
                                             opacity: window.targetWeatherView < 4 ? 1.0 : 0.35
 
@@ -1096,7 +1096,7 @@ Item {
                                                 anchors.centerIn: parent
                                                 text: ""
                                                 font.family: "SF Pro "
-                                                font.pixelSize: window.s(11)
+                                                font.pixelSize: window.s(10)
                                                 color: wNextMa.containsMouse ? window.text : window.subtext0
                                             }
 
@@ -1114,7 +1114,7 @@ Item {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
-                                        spacing: window.s(12)
+                                        spacing: window.s(8)
                                         opacity: window.weatherContentOpacity
                                         transform: Translate { x: window.weatherContentOffset }
 
@@ -1126,20 +1126,20 @@ Item {
                                                 return "";
                                             }
                                             font.family: "SF Pro "
-                                            font.pixelSize: window.s(36)
+                                            font.pixelSize: window.s(26)
                                             color: window.activeWeatherHex
                                             Behavior on color { ColorAnimation { duration: 300 } }
                                         }
 
                                         ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: window.s(1)
+                                            spacing: window.s(0)
 
                                             Text {
                                                 text: window.weatherData ? (Math.round(window.displayedTemp) + "°") : "--°"
                                                 font.family: "SF Pro Display"
                                                 font.weight: Font.Bold
-                                                font.pixelSize: window.s(34)
+                                                font.pixelSize: window.s(24)
                                                 color: window.text
                                                 lineHeight: 0.95
                                             }
@@ -1150,7 +1150,7 @@ Item {
                                                 text: window.currentForecast ? (window.currentForecast.desc || "") : ""
                                                 font.family: "SF Pro Text"
                                                 font.weight: Font.Medium
-                                                font.pixelSize: window.s(11)
+                                                font.pixelSize: window.s(10)
                                                 color: window.subtext0
                                             }
                                         }
@@ -1159,15 +1159,15 @@ Item {
                                     // 5-Day Indicator Dots (clickable)
                                     RowLayout {
                                         Layout.alignment: Qt.AlignHCenter
-                                        spacing: window.s(5)
+                                        spacing: window.s(4)
 
                                         Repeater {
                                             model: 5
                                             Rectangle {
                                                 required property int index
-                                                Layout.preferredWidth: index === window.targetWeatherView ? window.s(16) : window.s(5)
-                                                Layout.preferredHeight: window.s(4)
-                                                radius: window.s(2)
+                                                Layout.preferredWidth: index === window.targetWeatherView ? window.s(13) : window.s(4)
+                                                Layout.preferredHeight: window.s(3)
+                                                radius: window.s(1.5)
                                                 color: index === window.targetWeatherView ? window.activeWeatherHex : Qt.alpha(window.text, 0.16)
                                                 Behavior on Layout.preferredWidth { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                                                 Behavior on color { ColorAnimation { duration: 180 } }
@@ -1189,9 +1189,9 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: false
-                            Layout.preferredHeight: window.s(72)
-                            Layout.maximumHeight: window.s(72)
-                            spacing: window.s(8)
+                            Layout.preferredHeight: window.s(54)
+                            Layout.maximumHeight: window.s(54)
+                            spacing: window.s(6)
 
                             readonly property var fc: window.weatherData && window.weatherData.forecast && window.weatherData.forecast[window.targetWeatherView]
                                 ? window.weatherData.forecast[window.targetWeatherView] : null
@@ -1233,15 +1233,15 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: window.s(13)
+                            radius: window.s(11)
                             color: window.cardBg
                             border.width: 1
                             border.color: window.hairline
 
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: window.s(12)
-                                spacing: window.s(8)
+                                anchors.margins: window.s(8)
+                                spacing: window.s(6)
 
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1252,8 +1252,8 @@ Item {
                                         text: "HOURLY FORECAST"
                                         font.family: "SF Pro Text"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(9)
-                                        font.letterSpacing: window.s(0.9)
+                                        font.pixelSize: window.s(8)
+                                        font.letterSpacing: window.s(0.8)
                                         color: window.subtext0
                                     }
 
@@ -1264,7 +1264,7 @@ Item {
                                         text: window.currentForecast ? ("L " + window.currentForecast.min + "°  ·  H " + window.currentForecast.max + "°") : ""
                                         font.family: "SF Mono"
                                         font.weight: Font.DemiBold
-                                        font.pixelSize: window.s(10)
+                                        font.pixelSize: window.s(9)
                                         color: window.overlay1
                                     }
                                 }
@@ -1272,7 +1272,7 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    spacing: window.s(6)
+                                    spacing: window.s(4)
                                     opacity: window.weatherContentOpacity
                                     transform: Translate { x: window.weatherContentOffset }
 
@@ -1286,7 +1286,7 @@ Item {
 
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
-                                            radius: window.s(9)
+                                            radius: window.s(7)
                                             color: isHighlighted
                                                 ? Qt.alpha(window.timeAccent, 0.18)
                                                 : (hrMa.containsMouse ? window.cardBgHover : Qt.alpha(window.crust, 0.32))
@@ -1299,14 +1299,14 @@ Item {
 
                                             ColumnLayout {
                                                 anchors.centerIn: parent
-                                                spacing: window.s(5)
+                                                spacing: window.s(4)
 
                                                 Text {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     text: modelData.time || ""
                                                     font.family: "SF Mono"
                                                     font.weight: isHighlighted ? Font.Bold : Font.Medium
-                                                    font.pixelSize: window.s(10)
+                                                    font.pixelSize: window.s(9)
                                                     color: isHighlighted ? window.timeAccent : window.subtext0
                                                 }
 
@@ -1314,7 +1314,7 @@ Item {
                                                     Layout.alignment: Qt.AlignHCenter
                                                     text: modelData.icon || (window.currentForecast ? window.currentForecast.icon : "")
                                                     font.family: "SF Pro "
-                                                    font.pixelSize: window.s(18)
+                                                    font.pixelSize: window.s(15)
                                                     color: isHighlighted ? window.text : (modelData.hex || window.text)
                                                 }
 
@@ -1323,7 +1323,7 @@ Item {
                                                     text: modelData.temp + "°"
                                                     font.family: "SF Pro Display"
                                                     font.weight: Font.Bold
-                                                    font.pixelSize: window.s(13)
+                                                    font.pixelSize: window.s(11)
                                                     color: window.text
                                                 }
                                             }
@@ -1350,17 +1350,17 @@ Item {
                     visible: window.scheduleModuleExists
                     Layout.fillWidth: true
                     Layout.fillHeight: false
-                    Layout.preferredHeight: window.s(164)
-                    Layout.maximumHeight: window.s(164)
-                    radius: window.s(13)
+                    Layout.preferredHeight: window.s(132)
+                    Layout.maximumHeight: window.s(132)
+                    radius: window.s(11)
                     color: window.cardBg
                     border.width: 1
                     border.color: window.hairline
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: window.s(14)
-                        spacing: window.s(10)
+                        anchors.margins: window.s(10)
+                        spacing: window.s(6)
 
                         // Schedule Header
                         RowLayout {

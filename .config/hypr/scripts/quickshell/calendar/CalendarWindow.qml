@@ -41,8 +41,8 @@ PanelWindow {
         }
     }
 
-    readonly property real cardW: scaler.s(940)
-    readonly property real cardH: calendarLoader.item ? calendarLoader.item.targetMasterHeight : scaler.s(440)
+    readonly property real cardW: calendarLoader.item ? calendarLoader.item.targetMasterWidth : scaler.s(720)
+    readonly property real cardH: calendarLoader.item ? calendarLoader.item.targetMasterHeight : scaler.s(308)
     readonly property real dockedX: Math.round(Math.max(0, (calWin.width - calWin.cardW) / 2))
     readonly property real dockedY: scaler.s(60)
 
@@ -92,6 +92,7 @@ PanelWindow {
 
     onWidthChanged: syncPosition()
     onHeightChanged: syncPosition()
+    onCardWChanged: syncPosition()
     onCardHChanged: syncPosition()
 
     function openDocked() {
