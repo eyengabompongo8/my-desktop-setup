@@ -76,7 +76,6 @@ Item {
                 window.pendingWifiSsid = "";
                 return;
             }
-            window.playSfx("switch.wav");
             let modes = [];
             if (window.ethPresent) modes.push("eth");
             if (window.wifiPresent) modes.push("wifi");
@@ -187,16 +186,6 @@ Item {
         if (window.activeMode === "wifi") savedNetworksFetcher.running = true;
     }
 
-    function playSfx(filename) {
-        try {
-            let rawUrl = Qt.resolvedUrl("sounds/" + filename).toString();
-            let cleanPath = rawUrl;
-            if (cleanPath.indexOf("file://") === 0) cleanPath = cleanPath.substring(7);
-            let cmd = "pw-play '" + cleanPath + "' 2>/dev/null || paplay '" + cleanPath + "' 2>/dev/null";
-            Quickshell.execDetached(["sh", "-c", cmd]);
-        } catch (e) {}
-    }
-
     // -------------------------------------------------------------------------
     // COLORS (Dynamic Matugen Palette)
     // -------------------------------------------------------------------------
@@ -281,7 +270,6 @@ Item {
             if (code !== 0) {
                 window.failedId = targetId;
                 failClearTimer.restart();
-                window.playSfx("error.wav");
 
                 if (window.activeMode === "wifi" && targetSsid !== "") {
                     Quickshell.execDetached(["bash", "-c", "nmcli connection delete '" + targetSsid + "' 2>/dev/null"]);
@@ -328,7 +316,6 @@ Item {
 
     function disconnectDevice(mode, id) {
         if (window.disconnectingDevices[id]) return;
-        window.playSfx("disconnect.wav");
         let dd = window.disconnectingDevices;
         dd[id] = true;
         window.disconnectingDevices = Object.assign({}, dd);
@@ -355,7 +342,6 @@ Item {
             if (window.ethPowerPending) return;
             window.expectedEthPower = window.ethPower === "on" ? "off" : "on";
             window.ethPowerPending = true;
-            window.playSfx(window.expectedEthPower === "on" ? "power_on.wav" : "power_off.wav");
             ethPendingReset.restart();
             window.ethPower = window.expectedEthPower;
             let targetDev = window.ethDeviceName !== "" ? window.ethDeviceName : (window.ethConnected ? window.ethConnected.id : "");
@@ -368,7 +354,6 @@ Item {
             if (window.wifiPowerPending) return;
             window.expectedWifiPower = window.wifiPower === "on" ? "off" : "on";
             window.wifiPowerPending = true;
-            window.playSfx(window.expectedWifiPower === "on" ? "power_on.wav" : "power_off.wav");
             wifiPendingReset.restart();
             window.wifiPower = window.expectedWifiPower;
             Quickshell.execDetached(["nmcli", "radio", "wifi", window.wifiPower]);
@@ -377,7 +362,6 @@ Item {
             if (window.btPowerPending) return;
             window.expectedBtPower = window.btPower === "on" ? "off" : "on";
             window.btPowerPending = true;
-            window.playSfx(window.expectedBtPower === "on" ? "power_on.wav" : "power_off.wav");
             btPendingReset.restart();
             window.btPower = window.expectedBtPower;
             Quickshell.execDetached(["bash", window.scriptsDir + "/bluetooth_panel_logic.sh", "--toggle"]);
@@ -387,7 +371,6 @@ Item {
 
     function copyIpAddress(ipStr) {
         if (!ipStr || ipStr === "No IP" || ipStr === "Unknown") return;
-        window.playSfx("switch.wav");
         let safeIp = ipStr.replace(/'/g, "'\\''");
         Quickshell.execDetached(["bash", "-c", "printf '%s' '" + safeIp + "' | wl-copy"]);
         window.ipCopiedFeedback = true;
@@ -519,7 +502,6 @@ Item {
 
             let newConnected = data.connected;
             if (JSON.stringify(window.ethConnected) !== JSON.stringify(newConnected)) {
-                if (!window.isEthConn && newConnected && window.activeMode === "eth") window.playSfx("connect.wav");
                 window.ethConnected = newConnected;
             }
         } catch (e) {}
@@ -597,7 +579,6 @@ Item {
                 if (isNowWifiConn && newConnected && bt[newConnected.ssid]) {
                     delete bt[newConnected.ssid];
                     window.connectingId = "";
-                    window.playSfx("connect.wav");
                     window.busyTasks = Object.assign({}, bt);
                     if (Object.keys(window.busyTasks).length === 0 && Object.keys(window.disconnectingDevices).length === 0) busyTimeout.stop();
                 }
@@ -675,7 +656,6 @@ Item {
                     }
                 }
                 if (newlyConnected) {
-                    window.playSfx("connect.wav");
                     window.busyTasks = Object.assign({}, bt);
                     if (Object.keys(window.busyTasks).length === 0 && Object.keys(window.disconnectingDevices).length === 0) busyTimeout.stop();
                 }
@@ -892,9 +872,13 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                onEntered: {
+                                    if (window.activeMode !== "eth") {
+                                        window.activeMode = "eth";
+                                    }
+                                }
                                 onClicked: {
                                     if (window.activeMode !== "eth") {
-                                        window.playSfx("switch.wav");
                                         window.activeMode = "eth";
                                     }
                                 }
@@ -930,9 +914,13 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                onEntered: {
+                                    if (window.activeMode !== "wifi") {
+                                        window.activeMode = "wifi";
+                                    }
+                                }
                                 onClicked: {
                                     if (window.activeMode !== "wifi") {
-                                        window.playSfx("switch.wav");
                                         window.activeMode = "wifi";
                                     }
                                 }
@@ -968,9 +956,13 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                onEntered: {
+                                    if (window.activeMode !== "bt") {
+                                        window.activeMode = "bt";
+                                    }
+                                }
                                 onClicked: {
                                     if (window.activeMode !== "bt") {
-                                        window.playSfx("switch.wav");
                                         window.activeMode = "bt";
                                     }
                                 }

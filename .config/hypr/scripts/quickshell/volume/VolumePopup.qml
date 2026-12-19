@@ -587,6 +587,11 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                onEntered: {
+                                    if (window.activeTab !== tabId) {
+                                        window.activeTab = tabId;
+                                    }
+                                }
                                 onClicked: window.activeTab = tabId
                             }
                         }
