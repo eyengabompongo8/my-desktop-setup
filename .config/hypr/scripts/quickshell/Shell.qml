@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import "monitors"
+import "emoji"
 
 ShellRoot {
     Connections {
@@ -16,5 +17,6 @@ ShellRoot {
     ScreenCorners {}
     Osd {}
     MonitorWindow {}
+    EmojiWindow {}
 }
 

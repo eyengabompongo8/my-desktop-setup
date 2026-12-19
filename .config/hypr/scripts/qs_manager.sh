@@ -42,8 +42,15 @@ if [[ "$ACTION" == "action_latest" || "$ACTION" == "activate_latest" ]]; then
 fi
 
 if [[ "$ACTION" == "close" ]]; then
+    if [[ "$TARGET" == "emoji" ]]; then
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call emoji close >/dev/null 2>&1
+        exit 0
+    fi
     quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
     timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar handleRightPanel "close" "" >/dev/null 2>&1 &
+    if [[ "$TARGET" == "all" ]]; then
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call emoji close >/dev/null 2>&1 &
+    fi
     
     if [[ "$TARGET" == "network" || "$TARGET" == "all" || -z "$TARGET" ]]; then
         (
@@ -70,6 +77,13 @@ if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar handleRightPanel "close" "" >/dev/null 2>&1
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call monitors "$ACTION" >/dev/null 2>&1
+        exit 0
+    fi
+
+    if [[ "$TARGET" == "emoji" ]]; then
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar handleRightPanel "close" "" >/dev/null 2>&1
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call emoji "$ACTION" >/dev/null 2>&1
         exit 0
     fi
 
