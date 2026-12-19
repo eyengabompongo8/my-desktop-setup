@@ -17,6 +17,8 @@ hl.layer_rule({ match = { namespace = "^(qs-floating-overlay)$" }, blur = true, 
 hl.layer_rule({ match = { namespace = "^(qs-screenshot-overlay)$" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "^(qs-topbar)$" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "^(qs-emoji)$" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "^(qs-monitors)$" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "^(qs-focustime)$" }, blur = true, ignore_alpha = 0.2 })
 
 -- Window rules
 hl.window_rule({
@@ -25,12 +27,6 @@ hl.window_rule({
 	center = true,
 	size = { 1200, 600 },
 	animation = "slide",
-})
-hl.window_rule({
-	match = { title = "^(Display Settings)$" },
-	float = true,
-	center = true,
-	size = { 900, 490 },
 })
 hl.window_rule({ match = { title = "^(qs-master)$" }, float = true, no_shadow = true, no_initial_focus = true })
 hl.window_rule({ match = { workspace = "special:spotify_discord" }, opacity = 0.75 })

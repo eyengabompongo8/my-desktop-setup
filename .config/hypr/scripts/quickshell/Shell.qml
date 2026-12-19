@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import "monitors"
 import "emoji"
+import "focustime"
 
 ShellRoot {
     Connections {
@@ -18,5 +19,6 @@ ShellRoot {
     Osd {}
     MonitorWindow {}
     EmojiWindow {}
+    FocusTimeWindow {}
 }
 

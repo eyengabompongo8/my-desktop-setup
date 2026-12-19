@@ -42,9 +42,6 @@ function getLayout(name, mx, my, mw, mh, userScale) {
         "applauncher": { w: s(640, scale), h: s(560, scale), rx: Math.floor((mw/2)-(s(640, scale)/2)), ry: Math.floor((mh/2)-(s(560, scale)/2)), comp: "applauncher/appLauncher.qml" },
         "clipboard": { w: s(800, scale), h: s(700, scale), rx: Math.floor((mw/2)-(s(800, scale)/2)), ry: Math.floor((mh/2)-(s(700, scale)/2)), comp: "clipboard/ClipboardManager.qml" },
 
-        // --- Central Large Tools ---
-        "focustime": { w: s(640, scale), h: s(540, scale), rx: Math.floor((mw/2)-(s(640, scale)/2)), ry: Math.floor((mh/2)-(s(540, scale)/2)), comp: "focustime/FocusTimePopup.qml" },
-
         // --- Extralarge / Custom Centered ---
         "guide":     { w: s(1200, scale), h: s(750, scale), rx: Math.floor((mw/2)-(s(1200, scale)/2)), ry: Math.floor((mh/2)-(s(750, scale)/2)), comp: "guide/GuidePopup.qml" },
         "calendar":  { w: s(940, scale), h: s(440, scale), rx: Math.floor((mw/2)-(s(940, scale)/2)), ry: s(60, scale), comp: "calendar/CalendarPopup.qml" },

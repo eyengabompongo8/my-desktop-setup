@@ -11,7 +11,11 @@ Item {
     focus: true
 
     property bool standaloneWindow: false
+    property var dragContainer: null
     signal requestClose()
+    signal dragStarted()
+    signal dragMoved(real dx, real dy)
+    signal dragEnded()
 
     Caching { id: paths }
 
@@ -870,10 +874,10 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: window.standaloneWindow ? 0 : window.s(14)
-            color: window.base
+            radius: window.s(14)
+            color: Qt.alpha(window.base, 0.90)
             border.color: window.hairlineStrong
-            border.width: window.standaloneWindow ? 0 : 1
+            border.width: 1
             clip: true
 
             // Inset Top Accent Hairline
@@ -882,8 +886,8 @@ Item {
                 anchors.topMargin: 1
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: window.standaloneWindow ? window.s(14) : parent.radius
-                anchors.rightMargin: window.standaloneWindow ? window.s(14) : parent.radius
+                anchors.leftMargin: parent.radius
+                anchors.rightMargin: parent.radius
                 height: window.s(2)
                 radius: height / 2
                 opacity: 0.85
@@ -902,8 +906,151 @@ Item {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: window.s(14)
+                anchors.leftMargin: window.s(14)
+                anchors.rightMargin: window.s(14)
+                anchors.bottomMargin: window.s(14)
+                anchors.topMargin: window.s(10)
                 spacing: window.s(10)
+
+                // =============================================================
+                // 0. DRAGGABLE HEADER BAR (Standalone PanelWindow)
+                // =============================================================
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: window.s(32)
+                    visible: window.standaloneWindow
+                    radius: window.s(8)
+                    color: monDragArea.pressed
+                        ? Qt.alpha(window.activeAccent, 0.14)
+                        : (monDragArea.containsMouse ? Qt.alpha(window.text, 0.05) : "transparent")
+                    border.color: monDragArea.pressed
+                        ? Qt.alpha(window.activeAccent, 0.30)
+                        : (monDragArea.containsMouse ? Qt.alpha(window.text, 0.08) : "transparent")
+                    border.width: 1
+
+                    Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+                    MouseArea {
+                        id: monDragArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                        property real lastStageX: 0
+                        property real lastStageY: 0
+
+                        onPressed: function(mouse) {
+                            if (window.dragContainer) {
+                                var pt = monDragArea.mapToItem(window.dragContainer, mouse.x, mouse.y)
+                                lastStageX = pt.x
+                                lastStageY = pt.y
+                            }
+                            window.dragStarted()
+                        }
+
+                        onPositionChanged: function(mouse) {
+                            if (!pressed || !window.dragContainer) return
+                            var pt = monDragArea.mapToItem(window.dragContainer, mouse.x, mouse.y)
+                            var dx = pt.x - lastStageX
+                            var dy = pt.y - lastStageY
+                            lastStageX = pt.x
+                            lastStageY = pt.y
+                            if (dx !== 0 || dy !== 0) {
+                                window.dragMoved(dx, dy)
+                            }
+                        }
+
+                        onReleased: window.dragEnded()
+                        onCanceled: window.dragEnded()
+                    }
+
+                    // Left title badge
+                    RowLayout {
+                        anchors.left: parent.left
+                        anchors.leftMargin: window.s(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: window.s(7)
+
+                        Rectangle {
+                            Layout.preferredWidth: window.s(22)
+                            Layout.preferredHeight: window.s(22)
+                            radius: window.s(6)
+                            color: Qt.alpha(window.activeAccent, 0.16)
+                            border.color: Qt.alpha(window.activeAccent, 0.28)
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰍹"
+                                color: window.activeAccent
+                                font.family: "Iosevka Nerd Font"
+                                font.pixelSize: window.s(13)
+                            }
+                        }
+
+                        Text {
+                            text: "Display Settings"
+                            color: window.text
+                            font.family: "SF Compact Display"
+                            font.pixelSize: window.s(12)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    // Center tactile 6-dot drag grip
+                    Grid {
+                        anchors.centerIn: parent
+                        columns: 3
+                        rowSpacing: window.s(3)
+                        columnSpacing: window.s(4)
+
+                        Repeater {
+                            model: 6
+                            delegate: Rectangle {
+                                width: window.s(3)
+                                height: window.s(3)
+                                radius: width / 2
+                                color: monDragArea.pressed
+                                    ? window.activeAccent
+                                    : (monDragArea.containsMouse ? Qt.alpha(window.text, 0.65) : Qt.alpha(window.text, 0.25))
+
+                                Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                            }
+                        }
+                    }
+
+                    // Right close button
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.rightMargin: window.s(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: window.s(24)
+                        height: window.s(24)
+                        radius: window.s(6)
+                        color: monCloseMouse.containsMouse ? Qt.alpha(window.text, 0.12) : Qt.alpha(window.surface0, 0.45)
+                        border.color: monCloseMouse.containsMouse ? Qt.alpha(window.text, 0.16) : Qt.alpha(window.text, 0.08)
+                        border.width: 1
+
+                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰅖"
+                            color: monCloseMouse.containsMouse ? window.text : window.subtext0
+                            font.family: "Iosevka Nerd Font"
+                            font.pixelSize: window.s(12)
+                        }
+
+                        MouseArea {
+                            id: monCloseMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.requestClose()
+                        }
+                    }
+                }
 
                 // =============================================================
                 // 1. COMPACT HEADER BAR
