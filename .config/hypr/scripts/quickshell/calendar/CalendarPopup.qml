@@ -11,8 +11,15 @@ Item {
 
     property bool standaloneWindow: false
     property bool isDetached: false
+    property bool hostActive: true
     property real pulseGlow: 0
     property var dragContainer: null
+
+    onHostActiveChanged: {
+        if (hostActive) {
+            window.currentTime = new Date();
+        }
+    }
     signal requestClose()
     signal requestRedock()
     signal dragStarted()
@@ -161,7 +168,7 @@ Item {
 
     Timer {
         interval: 1000
-        running: true
+        running: window.hostActive
         repeat: true
         onTriggered: {
             window.currentTime = new Date();
@@ -945,34 +952,6 @@ Item {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: window.setMonthOffset(window.targetMonthOffset + 1)
-                                    }
-                                }
-
-                                // Diary Shortcut Button
-                                Rectangle {
-                                    Layout.preferredWidth: window.s(28)
-                                    Layout.preferredHeight: window.s(28)
-                                    radius: window.s(7)
-                                    color: diaryMa.containsMouse ? Qt.alpha(window.mauve, 0.2) : Qt.alpha(window.text, 0.06)
-                                    border.width: 1
-                                    border.color: diaryMa.containsMouse ? Qt.alpha(window.mauve, 0.5) : window.hairline
-                                    Behavior on color { ColorAnimation { duration: 140 } }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "+"
-                                        font.family: "SF Pro Display"
-                                        font.weight: Font.Bold
-                                        font.pixelSize: window.s(16)
-                                        color: diaryMa.containsMouse ? window.mauve : window.text
-                                    }
-
-                                    MouseArea {
-                                        id: diaryMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: Quickshell.execDetached(["bash", window.scriptsDir + "/diary_manager.sh"])
                                     }
                                 }
                             }
