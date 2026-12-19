@@ -20,6 +20,7 @@ PanelWindow {
     property bool isDetached: false
     property bool isDragging: false
     property bool animateSnap: false
+    property bool heightAnimReady: false
     property bool pillHovered: false
     property bool cardHovered: false
     property real dragDistance: 0
@@ -27,12 +28,18 @@ PanelWindow {
     property real pulseScale: 1.0
 
     readonly property real cardW: scaler.s(580)
-    readonly property real cardH: (musicLoader.item ? musicLoader.item.targetMasterHeight : scaler.s(490)) + scaler.s(14)
+    readonly property real targetCardH: (musicLoader.item ? musicLoader.item.targetMasterHeight : scaler.s(490)) + scaler.s(14)
+    property real cardH: targetCardH
     readonly property real dockedX: Math.round(Math.max(0, (musicWin.width - musicWin.cardW) / 2))
     readonly property real dockedY: scaler.s(60)
 
     property real cardX: -1
     property real cardY: -1
+
+    Behavior on cardH {
+        enabled: musicWin.visible && musicWin.heightAnimReady
+        NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+    }
 
     Behavior on cardX {
         enabled: musicWin.animateSnap && !musicWin.isDragging
@@ -141,6 +148,13 @@ PanelWindow {
         onTriggered: musicWin.animateSnap = false
     }
 
+    Timer {
+        id: heightAnimReadyTimer
+        interval: 80
+        repeat: false
+        onTriggered: musicWin.heightAnimReady = true
+    }
+
     ParallelAnimation {
         id: pulseAnim
 
@@ -157,8 +171,11 @@ PanelWindow {
 
     onVisibleChanged: {
         if (visible) {
+            heightAnimReady = false
             syncPosition()
         } else {
+            heightAnimReady = false
+            heightAnimReadyTimer.stop()
             isDragging = false
             isDetached = false
             animateSnap = false
@@ -269,6 +286,7 @@ PanelWindow {
                                 musicWin.maybeScheduleAutoHide()
                             }
                         })
+                        heightAnimReadyTimer.restart()
                     }
                 }
             }

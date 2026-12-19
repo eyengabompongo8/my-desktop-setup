@@ -829,6 +829,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: false
                     spacing: root.s(6)
+                    z: 5
 
                     // Multi-Player Header Bar
                     RowLayout {
@@ -926,17 +927,18 @@ Item {
                         Layout.fillHeight: false
                         Layout.preferredHeight: root.isMultiPlayer ? (root.mediaSectionHeight - root.s(24)) : root.s(158)
                         Layout.maximumHeight: Layout.preferredHeight
-                        clip: true
+                        readonly property bool needsScroll: mediaListView.contentHeight > mediaListView.height
+                        clip: needsScroll
 
                         ListView {
                             id: mediaListView
                             anchors.fill: parent
-                            clip: true
+                            clip: parent.needsScroll
                             boundsBehavior: Flickable.StopAtBounds
                             spacing: root.s(8)
                             model: playersModel
 
-                            displaced: Transition {
+                            moveDisplaced: Transition {
                                 NumberAnimation { property: "y"; duration: 180; easing.type: Easing.OutCubic }
                             }
 
@@ -988,7 +990,14 @@ Item {
                                 readonly property bool isPlaying: model.status === "Playing"
                                 readonly property bool hasRealArt: model.artUrl && !String(model.artUrl).endsWith("placeholder_blank.png")
                                 property bool isBeingDragged: false
+                                property real desiredListY: 0
                                 z: isBeingDragged ? 10 : 0
+
+                                onYChanged: {
+                                    if (isBeingDragged) {
+                                        compactCard.y = desiredListY - y;
+                                    }
+                                }
 
                                 // ---------------------------------------------
                                 // MODE 1: SINGLE PLAYER HERO CARD
@@ -1281,7 +1290,7 @@ Item {
                                     y: 0
                                     visible: cardRoot.isCompact
                                     radius: root.s(11)
-                                    scale: cardRoot.isBeingDragged ? 1.015 : 1.0
+                                    scale: (cardRoot.isBeingDragged && mediaListView.contentHeight <= mediaListView.height) ? 1.015 : 1.0
                                     color: cardRoot.isBeingDragged
                                         ? Qt.alpha(root.mauve, 0.16)
                                         : (cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.10) : root.cardBg)
@@ -1350,24 +1359,23 @@ Item {
                                                 onPressed: (mouse) => {
                                                     let ptInCard = dragMa.mapToItem(cardRoot, mouse.x, mouse.y);
                                                     pressOffsetInCard = ptInCard.y;
+                                                    cardRoot.desiredListY = cardRoot.y;
                                                     cardRoot.isBeingDragged = true;
                                                 }
 
                                                 onPositionChanged: (mouse) => {
                                                     if (!pressed) return;
                                                     let ptInList = dragMa.mapToItem(mediaListView.contentItem, mouse.x, mouse.y);
-                                                    let newY = ptInList.y - cardRoot.y - pressOffsetInCard;
-                                                    let minY = -cardRoot.y;
-                                                    let maxY = Math.max(0, mediaListView.contentHeight - cardRoot.height) - cardRoot.y;
-                                                    compactCard.y = Math.max(minY, Math.min(maxY, newY));
+                                                    let maxListY = Math.max(0, mediaListView.contentHeight - cardRoot.height);
+                                                    let clampedListY = Math.max(0, Math.min(maxListY, ptInList.y - pressOffsetInCard));
+                                                    cardRoot.desiredListY = clampedListY;
+                                                    compactCard.y = clampedListY - cardRoot.y;
 
                                                     let step = cardRoot.height + mediaListView.spacing;
-                                                    let centerInList = cardRoot.y + compactCard.y + cardRoot.height / 2;
+                                                    let centerInList = clampedListY + cardRoot.height / 2;
                                                     let targetIdx = Math.max(0, Math.min(playersModel.count - 1, Math.floor(centerInList / step)));
                                                     if (targetIdx !== index) {
                                                         root.movePlayer(index, targetIdx);
-                                                        let updatedY = ptInList.y - cardRoot.y - pressOffsetInCard;
-                                                        compactCard.y = Math.max(-cardRoot.y, Math.min(Math.max(0, mediaListView.contentHeight - cardRoot.height) - cardRoot.y, updatedY));
                                                     }
                                                 }
 
