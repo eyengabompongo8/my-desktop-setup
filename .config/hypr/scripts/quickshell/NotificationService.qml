@@ -528,8 +528,8 @@ Item {
             // Always add to history (grouped by application)
             root.addHistory(notifData);
 
-            // If past startup, route to toastModel if widget is closed, or notify open widget in-place
-            if (!root.isStartup) {
+            // Ignore notifications replayed from the previous generation on reload (or during initial startup)
+            if (!n.lastGeneration && !root.isStartup) {
                 SoundService.playNotification();
                 if (!root.isNotifWidgetOpen) {
                     let timeoutMs = notifData.urgency === 2 ? 0 : 5000;
