@@ -16,15 +16,37 @@ ShellRoot {
     }
 
     Main {}
-    TopBar {}
+    TopBar {
+        calendarWindow: calWindow
+        musicWindow: musWindow
+        nbaWindow: nbaWinRef
+    }
     Floating {}
     ScreenCorners {}
     Osd {}
     MonitorWindow {}
     EmojiWindow {}
     FocusTimeWindow {}
-    CalendarWindow {}
-    MusicWindow {}
-    NbaWindow {}
+    CalendarWindow {
+        id: calWindow
+        onDockedOpened: {
+            musWindow.closeIfDocked()
+            nbaWinRef.closeIfDocked()
+        }
+    }
+    MusicWindow {
+        id: musWindow
+        onDockedOpened: {
+            calWindow.closeIfDocked()
+            nbaWinRef.closeIfDocked()
+        }
+    }
+    NbaWindow {
+        id: nbaWinRef
+        onDockedOpened: {
+            calWindow.closeIfDocked()
+            musWindow.closeIfDocked()
+        }
+    }
 }
 

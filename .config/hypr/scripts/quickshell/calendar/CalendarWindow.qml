@@ -18,6 +18,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     exclusionMode: ExclusionMode.Ignore
 
+    signal dockedOpened()
+
+    property bool isOpen: false
+    property bool hasOpened: false
+    property bool instantHide: false
     property bool isDetached: false
     property bool isDragging: false
     property bool animateSnap: false
@@ -27,8 +32,17 @@ PanelWindow {
     property real pulseGlow: 0
     property real pulseScale: 1.0
 
+    property real revealProgress: isOpen ? 1.0 : 0.0
+    Behavior on revealProgress {
+        enabled: !calWin.instantHide
+        NumberAnimation {
+            duration: calWin.isOpen ? 160 : 120
+            easing.type: calWin.isOpen ? Easing.OutCubic : Easing.InCubic
+        }
+    }
+
     readonly property real cardW: scaler.s(940)
-    readonly property real cardH: (calendarLoader.item ? calendarLoader.item.targetMasterHeight : scaler.s(440)) + scaler.s(26)
+    readonly property real cardH: calendarLoader.item ? calendarLoader.item.targetMasterHeight : scaler.s(440)
     readonly property real dockedX: Math.round(Math.max(0, (calWin.width - calWin.cardW) / 2))
     readonly property real dockedY: scaler.s(60)
 
@@ -47,7 +61,7 @@ PanelWindow {
 
     focusable: false
     color: "transparent"
-    visible: false
+    visible: isOpen || revealProgress > 0.01
 
     anchors {
         top: true
@@ -57,10 +71,10 @@ PanelWindow {
     }
 
     mask: Region {
-        x: calWin.isDragging ? 0 : Math.round(calWin.cardX)
-        y: calWin.isDragging ? 0 : Math.round(calWin.cardY)
-        width: calWin.isDragging ? calWin.width : Math.round(calWin.cardW)
-        height: calWin.isDragging ? calWin.height : Math.round(calWin.cardH)
+        x: !calWin.isOpen ? 0 : (calWin.isDragging ? 0 : Math.round(calWin.cardX))
+        y: !calWin.isOpen ? 0 : (calWin.isDragging ? 0 : Math.round(calWin.cardY))
+        width: !calWin.isOpen ? 0 : (calWin.isDragging ? calWin.width : Math.round(calWin.cardW))
+        height: !calWin.isOpen ? 0 : (calWin.isDragging ? calWin.height : Math.round(calWin.cardH))
     }
 
     function syncPosition() {
@@ -85,11 +99,14 @@ PanelWindow {
         snapResetTimer.stop()
         animateSnap = false
         isDetached = false
+        instantHide = false
+        hasOpened = true
         if (calWin.width > 0 && calWin.height > 0) {
             cardX = dockedX
             cardY = dockedY
         }
-        visible = true
+        isOpen = true
+        dockedOpened()
     }
 
     function redock() {
@@ -99,6 +116,7 @@ PanelWindow {
         cardX = dockedX
         cardY = dockedY
         snapResetTimer.restart()
+        dockedOpened()
     }
 
     function closeCalendar() {
@@ -106,10 +124,61 @@ PanelWindow {
         snapResetTimer.stop()
         animateSnap = false
         isDragging = false
+        pillHovered = false
+        cardHovered = false
+        isOpen = false
+    }
+
+    function closeImmediate() {
+        autoHideTimer.stop()
+        snapResetTimer.stop()
+        animateSnap = false
+        isDragging = false
         isDetached = false
         pillHovered = false
         cardHovered = false
-        visible = false
+        instantHide = true
+        isOpen = false
+        instantHide = false
+    }
+
+    function closeIfDocked() {
+        if ((isOpen || visible) && !isDetached) {
+            closeImmediate()
+        }
+    }
+
+    function hoverEnter() {
+        pillHovered = true
+        autoHideTimer.stop()
+        if (isOpen && isDetached) {
+            triggerPulse()
+        } else if (!isOpen) {
+            openDocked()
+        }
+    }
+
+    function hoverExit() {
+        pillHovered = false
+        maybeScheduleAutoHide()
+    }
+
+    function toggle() {
+        if (isOpen && isDetached) {
+            redock()
+        } else if (isOpen) {
+            closeCalendar()
+        } else {
+            openDocked()
+        }
+    }
+
+    function open() {
+        if (isOpen && isDetached) {
+            triggerPulse()
+        } else {
+            openDocked()
+        }
     }
 
     function triggerPulse() {
@@ -117,7 +186,7 @@ PanelWindow {
     }
 
     function maybeScheduleAutoHide() {
-        if (visible && !isDetached && !isDragging && !pillHovered && !cardHovered) {
+        if (isOpen && !isDetached && !isDragging && !pillHovered && !cardHovered) {
             autoHideTimer.restart()
         } else {
             autoHideTimer.stop()
@@ -170,42 +239,11 @@ PanelWindow {
     IpcHandler {
         target: "calendar"
 
-        function hoverEnter() {
-            calWin.pillHovered = true
-            autoHideTimer.stop()
-            if (calWin.visible && calWin.isDetached) {
-                calWin.triggerPulse()
-            } else if (!calWin.visible) {
-                calWin.openDocked()
-            }
-        }
-
-        function hoverExit() {
-            calWin.pillHovered = false
-            calWin.maybeScheduleAutoHide()
-        }
-
-        function toggle() {
-            if (calWin.visible && calWin.isDetached) {
-                calWin.redock()
-            } else if (calWin.visible) {
-                calWin.closeCalendar()
-            } else {
-                calWin.openDocked()
-            }
-        }
-
-        function open() {
-            if (calWin.visible && calWin.isDetached) {
-                calWin.triggerPulse()
-            } else {
-                calWin.openDocked()
-            }
-        }
-
-        function close() {
-            calWin.closeCalendar()
-        }
+        function hoverEnter() { calWin.hoverEnter() }
+        function hoverExit() { calWin.hoverExit() }
+        function toggle() { calWin.toggle() }
+        function open() { calWin.open() }
+        function close() { calWin.closeCalendar() }
     }
 
     Item {
@@ -215,11 +253,12 @@ PanelWindow {
         Item {
             id: cardContainer
             x: calWin.cardX
-            y: calWin.cardY
+            y: calWin.cardY - (calWin.isDetached ? 0 : (1.0 - calWin.revealProgress) * scaler.s(8))
             width: calWin.cardW
             height: calWin.cardH
-            scale: calWin.pulseScale
-            transformOrigin: Item.Center
+            opacity: calWin.revealProgress
+            scale: (0.96 + 0.04 * calWin.revealProgress) * calWin.pulseScale
+            transformOrigin: calWin.isDetached ? Item.Center : Item.Top
 
             HoverHandler {
                 id: cardHoverHandler
@@ -232,7 +271,7 @@ PanelWindow {
             Loader {
                 id: calendarLoader
                 anchors.fill: parent
-                active: calWin.visible
+                active: calWin.hasOpened
                 source: "CalendarPopup.qml"
 
                 onLoaded: {
@@ -240,6 +279,7 @@ PanelWindow {
                         item.standaloneWindow = true
                         item.dragContainer = dragStage
                         item.isDetached = Qt.binding(function() { return calWin.isDetached })
+                        item.hostActive = Qt.binding(function() { return calWin.isOpen })
                         item.pulseGlow = Qt.binding(function() { return calWin.pulseGlow })
                         item.requestClose.connect(function() {
                             calWin.closeCalendar()

@@ -18,6 +18,9 @@ Scope {
     property bool isBarHidden: false
     property bool forceUpdateShow: false
     property bool pendingReload: false
+    property var calendarWindow: null
+    property var musicWindow: null
+    property var nbaWindow: null
 
     signal rightPanelCommand(string cmd, string widget)
     signal cancelCenterCloseRequested()
@@ -228,6 +231,41 @@ Variants {
             property string activeCenterHoverWidget: ""
 
             readonly property bool isCenterPillHovered: typeof centerBox !== "undefined" && centerBox && centerBox.isPillHovered
+            readonly property bool isCalendarOpen: Boolean(topBarScope.calendarWindow && topBarScope.calendarWindow.isOpen)
+            readonly property bool isMusicOpen: Boolean(topBarScope.musicWindow && topBarScope.musicWindow.isOpen)
+            readonly property bool isNbaOpen: Boolean(topBarScope.nbaWindow && topBarScope.nbaWindow.isOpen)
+
+            function floatingWindowFor(wName) {
+                if (wName === "calendar") return topBarScope.calendarWindow;
+                if (wName === "music") return topBarScope.musicWindow;
+                if (wName === "nba") return topBarScope.nbaWindow;
+                return null;
+            }
+
+            function isAnyDockedCenterOpen() {
+                let cal = topBarScope.calendarWindow;
+                let mus = topBarScope.musicWindow;
+                return Boolean((cal && cal.isOpen && !cal.isDetached) || (mus && mus.isOpen && !mus.isDetached));
+            }
+
+            function pulseNbaIfDetached() {
+                if (topBarScope.nbaWindow) {
+                    topBarScope.nbaWindow.pulseIfDetached();
+                }
+            }
+
+            function handleCenterClick(wName) {
+                let targetWin = floatingWindowFor(wName);
+                if (targetWin) {
+                    if (pendingCenterHover === wName) {
+                        pendingCenterHover = "";
+                        centerHoverOpenTimer.stop();
+                    }
+                    targetWin.toggle();
+                } else {
+                    Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle " + wName]);
+                }
+            }
 
             onIsCenterPillHoveredChanged: {
                 if (!isCenterPillHovered) {
@@ -241,13 +279,15 @@ Variants {
 
             Timer {
                 id: centerHoverOpenTimer
-                interval: 160
+                interval: barWindow.isAnyDockedCenterOpen() ? 45 : 150
                 repeat: false
                 onTriggered: {
                     if (barWindow.pendingCenterHover === "calendar" || barWindow.pendingCenterHover === "music") {
-                        let targetName = barWindow.pendingCenterHover;
+                        let targetWin = barWindow.floatingWindowFor(barWindow.pendingCenterHover);
                         barWindow.pendingCenterHover = "";
-                        Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", targetName, "hoverEnter"]);
+                        if (targetWin) {
+                            targetWin.hoverEnter();
+                        }
                     } else if (barWindow.pendingCenterHover !== "") {
                         barWindow.activeCenterHoverWidget = barWindow.pendingCenterHover;
                         Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", "main", "handleCommand", "open", barWindow.pendingCenterHover, ""]);
@@ -269,15 +309,25 @@ Variants {
 
             function handleCenterHover(wName, isHovered) {
                 if (wName === "calendar" || wName === "music") {
+                    let targetWin = floatingWindowFor(wName);
                     if (isHovered) {
-                        pendingCenterHover = wName;
-                        centerHoverOpenTimer.restart();
+                        if (targetWin && targetWin.isOpen && !targetWin.isDetached) {
+                            // Already open docked: immediately keep alive & cancel any pending switch
+                            pendingCenterHover = "";
+                            centerHoverOpenTimer.stop();
+                            targetWin.hoverEnter();
+                        } else {
+                            pendingCenterHover = wName;
+                            centerHoverOpenTimer.restart();
+                        }
                     } else {
                         if (pendingCenterHover === wName) {
                             pendingCenterHover = "";
                             centerHoverOpenTimer.stop();
                         }
-                        Quickshell.execDetached(["quickshell", "-p", paths.shellQmlPath, "ipc", "call", wName, "hoverExit"]);
+                        if (targetWin) {
+                            targetWin.hoverExit();
+                        }
                     }
                     return;
                 }

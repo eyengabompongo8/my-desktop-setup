@@ -17,6 +17,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     exclusionMode: ExclusionMode.Ignore
 
+    signal dockedOpened()
+
+    property bool isOpen: false
+    property bool hasOpened: false
+    property bool instantHide: false
     property bool isDetached: false
     property bool isDragging: false
     property bool animateSnap: false
@@ -27,8 +32,17 @@ PanelWindow {
     property real pulseGlow: 0
     property real pulseScale: 1.0
 
+    property real revealProgress: isOpen ? 1.0 : 0.0
+    Behavior on revealProgress {
+        enabled: !musicWin.instantHide
+        NumberAnimation {
+            duration: musicWin.isOpen ? 160 : 120
+            easing.type: musicWin.isOpen ? Easing.OutCubic : Easing.InCubic
+        }
+    }
+
     readonly property real cardW: scaler.s(580)
-    readonly property real targetCardH: (musicLoader.item ? musicLoader.item.targetMasterHeight : scaler.s(490)) + scaler.s(14)
+    readonly property real targetCardH: musicLoader.item ? musicLoader.item.targetMasterHeight : scaler.s(490)
     property real cardH: targetCardH
     readonly property real dockedX: Math.round(Math.max(0, (musicWin.width - musicWin.cardW) / 2))
     readonly property real dockedY: scaler.s(60)
@@ -37,7 +51,7 @@ PanelWindow {
     property real cardY: -1
 
     Behavior on cardH {
-        enabled: musicWin.visible && musicWin.heightAnimReady
+        enabled: musicWin.isOpen && musicWin.heightAnimReady
         NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
     }
 
@@ -53,7 +67,7 @@ PanelWindow {
 
     focusable: false
     color: "transparent"
-    visible: false
+    visible: isOpen || revealProgress > 0.01
 
     anchors {
         top: true
@@ -63,10 +77,10 @@ PanelWindow {
     }
 
     mask: Region {
-        x: musicWin.isDragging ? 0 : Math.round(musicWin.cardX)
-        y: musicWin.isDragging ? 0 : Math.round(musicWin.cardY)
-        width: musicWin.isDragging ? musicWin.width : Math.round(musicWin.cardW)
-        height: musicWin.isDragging ? musicWin.height : Math.round(musicWin.cardH)
+        x: !musicWin.isOpen ? 0 : (musicWin.isDragging ? 0 : Math.round(musicWin.cardX))
+        y: !musicWin.isOpen ? 0 : (musicWin.isDragging ? 0 : Math.round(musicWin.cardY))
+        width: !musicWin.isOpen ? 0 : (musicWin.isDragging ? musicWin.width : Math.round(musicWin.cardW))
+        height: !musicWin.isOpen ? 0 : (musicWin.isDragging ? musicWin.height : Math.round(musicWin.cardH))
     }
 
     function syncPosition() {
@@ -91,11 +105,16 @@ PanelWindow {
         snapResetTimer.stop()
         animateSnap = false
         isDetached = false
+        instantHide = false
+        hasOpened = true
+        heightAnimReady = false
         if (musicWin.width > 0 && musicWin.height > 0) {
             cardX = dockedX
             cardY = dockedY
         }
-        visible = true
+        isOpen = true
+        heightAnimReadyTimer.restart()
+        dockedOpened()
     }
 
     function redock() {
@@ -105,6 +124,7 @@ PanelWindow {
         cardX = dockedX
         cardY = dockedY
         snapResetTimer.restart()
+        dockedOpened()
     }
 
     function closeMusic() {
@@ -112,10 +132,61 @@ PanelWindow {
         snapResetTimer.stop()
         animateSnap = false
         isDragging = false
+        pillHovered = false
+        cardHovered = false
+        isOpen = false
+    }
+
+    function closeImmediate() {
+        autoHideTimer.stop()
+        snapResetTimer.stop()
+        animateSnap = false
+        isDragging = false
         isDetached = false
         pillHovered = false
         cardHovered = false
-        visible = false
+        instantHide = true
+        isOpen = false
+        instantHide = false
+    }
+
+    function closeIfDocked() {
+        if ((isOpen || visible) && !isDetached) {
+            closeImmediate()
+        }
+    }
+
+    function hoverEnter() {
+        pillHovered = true
+        autoHideTimer.stop()
+        if (isOpen && isDetached) {
+            triggerPulse()
+        } else if (!isOpen) {
+            openDocked()
+        }
+    }
+
+    function hoverExit() {
+        pillHovered = false
+        maybeScheduleAutoHide()
+    }
+
+    function toggle() {
+        if (isOpen && isDetached) {
+            redock()
+        } else if (isOpen) {
+            closeMusic()
+        } else {
+            openDocked()
+        }
+    }
+
+    function open() {
+        if (isOpen && isDetached) {
+            triggerPulse()
+        } else {
+            openDocked()
+        }
     }
 
     function triggerPulse() {
@@ -123,7 +194,7 @@ PanelWindow {
     }
 
     function maybeScheduleAutoHide() {
-        if (visible && !isDetached && !isDragging && !pillHovered && !cardHovered) {
+        if (isOpen && !isDetached && !isDragging && !pillHovered && !cardHovered) {
             autoHideTimer.restart()
         } else {
             autoHideTimer.stop()
@@ -186,42 +257,11 @@ PanelWindow {
     IpcHandler {
         target: "music"
 
-        function hoverEnter() {
-            musicWin.pillHovered = true
-            autoHideTimer.stop()
-            if (musicWin.visible && musicWin.isDetached) {
-                musicWin.triggerPulse()
-            } else if (!musicWin.visible) {
-                musicWin.openDocked()
-            }
-        }
-
-        function hoverExit() {
-            musicWin.pillHovered = false
-            musicWin.maybeScheduleAutoHide()
-        }
-
-        function toggle() {
-            if (musicWin.visible && musicWin.isDetached) {
-                musicWin.redock()
-            } else if (musicWin.visible) {
-                musicWin.closeMusic()
-            } else {
-                musicWin.openDocked()
-            }
-        }
-
-        function open() {
-            if (musicWin.visible && musicWin.isDetached) {
-                musicWin.triggerPulse()
-            } else {
-                musicWin.openDocked()
-            }
-        }
-
-        function close() {
-            musicWin.closeMusic()
-        }
+        function hoverEnter() { musicWin.hoverEnter() }
+        function hoverExit() { musicWin.hoverExit() }
+        function toggle() { musicWin.toggle() }
+        function open() { musicWin.open() }
+        function close() { musicWin.closeMusic() }
     }
 
     Item {
@@ -231,11 +271,12 @@ PanelWindow {
         Item {
             id: cardContainer
             x: musicWin.cardX
-            y: musicWin.cardY
+            y: musicWin.cardY - (musicWin.isDetached ? 0 : (1.0 - musicWin.revealProgress) * scaler.s(8))
             width: musicWin.cardW
             height: musicWin.cardH
-            scale: musicWin.pulseScale
-            transformOrigin: Item.Center
+            opacity: musicWin.revealProgress
+            scale: (0.96 + 0.04 * musicWin.revealProgress) * musicWin.pulseScale
+            transformOrigin: musicWin.isDetached ? Item.Center : Item.Top
 
             HoverHandler {
                 id: cardHoverHandler
@@ -248,7 +289,7 @@ PanelWindow {
             Loader {
                 id: musicLoader
                 anchors.fill: parent
-                active: musicWin.visible
+                active: musicWin.hasOpened
                 source: "MusicPopup.qml"
 
                 onLoaded: {
@@ -256,6 +297,7 @@ PanelWindow {
                         item.standaloneWindow = true
                         item.dragContainer = dragStage
                         item.isDetached = Qt.binding(function() { return musicWin.isDetached })
+                        item.hostActive = Qt.binding(function() { return musicWin.isOpen })
                         item.pulseGlow = Qt.binding(function() { return musicWin.pulseGlow })
                         item.requestClose.connect(function() {
                             musicWin.closeMusic()

@@ -18,6 +18,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     exclusionMode: ExclusionMode.Ignore
 
+    signal dockedOpened()
+
+    property bool isOpen: false
+    property bool hasOpened: false
+    property bool instantHide: false
     property bool isDetached: false
     property bool isDragging: false
     property bool animateSnap: false
@@ -27,8 +32,17 @@ PanelWindow {
     property real pulseGlow: 0
     property real pulseScale: 1.0
 
+    property real revealProgress: isOpen ? 1.0 : 0.0
+    Behavior on revealProgress {
+        enabled: !nbaWin.instantHide
+        NumberAnimation {
+            duration: nbaWin.isOpen ? 160 : 120
+            easing.type: nbaWin.isOpen ? Easing.OutCubic : Easing.InCubic
+        }
+    }
+
     readonly property real cardW: scaler.s(740)
-    readonly property real cardH: scaler.s(526)
+    readonly property real cardH: scaler.s(500)
     readonly property real dockedX: Math.round(Math.max(0, (nbaWin.width - nbaWin.cardW) / 2))
     readonly property real dockedY: scaler.s(60)
 
@@ -47,7 +61,7 @@ PanelWindow {
 
     focusable: false
     color: "transparent"
-    visible: false
+    visible: isOpen || revealProgress > 0.01
 
     anchors {
         top: true
@@ -57,10 +71,10 @@ PanelWindow {
     }
 
     mask: Region {
-        x: nbaWin.isDragging ? 0 : Math.round(nbaWin.cardX)
-        y: nbaWin.isDragging ? 0 : Math.round(nbaWin.cardY)
-        width: nbaWin.isDragging ? nbaWin.width : Math.round(nbaWin.cardW)
-        height: nbaWin.isDragging ? nbaWin.height : Math.round(nbaWin.cardH)
+        x: !nbaWin.isOpen ? 0 : (nbaWin.isDragging ? 0 : Math.round(nbaWin.cardX))
+        y: !nbaWin.isOpen ? 0 : (nbaWin.isDragging ? 0 : Math.round(nbaWin.cardY))
+        width: !nbaWin.isOpen ? 0 : (nbaWin.isDragging ? nbaWin.width : Math.round(nbaWin.cardW))
+        height: !nbaWin.isOpen ? 0 : (nbaWin.isDragging ? nbaWin.height : Math.round(nbaWin.cardH))
     }
 
     function syncPosition() {
@@ -84,11 +98,14 @@ PanelWindow {
         snapResetTimer.stop()
         animateSnap = false
         isDetached = false
+        instantHide = false
+        hasOpened = true
         if (nbaWin.width > 0 && nbaWin.height > 0) {
             cardX = dockedX
             cardY = dockedY
         }
-        visible = true
+        isOpen = true
+        dockedOpened()
     }
 
     function redock() {
@@ -98,6 +115,7 @@ PanelWindow {
         cardX = dockedX
         cardY = dockedY
         snapResetTimer.restart()
+        dockedOpened()
     }
 
     function closeNba() {
@@ -105,10 +123,67 @@ PanelWindow {
         snapResetTimer.stop()
         animateSnap = false
         isDragging = false
+        pillHovered = false
+        cardHovered = false
+        isOpen = false
+    }
+
+    function closeImmediate() {
+        autoHideTimer.stop()
+        snapResetTimer.stop()
+        animateSnap = false
+        isDragging = false
         isDetached = false
         pillHovered = false
         cardHovered = false
-        visible = false
+        instantHide = true
+        isOpen = false
+        instantHide = false
+    }
+
+    function closeIfDocked() {
+        if ((isOpen || visible) && !isDetached) {
+            closeImmediate()
+        }
+    }
+
+    function pulseIfDetached() {
+        if (isOpen && isDetached) {
+            triggerPulse()
+        }
+    }
+
+    function hoverEnter() {
+        pillHovered = true
+        autoHideTimer.stop()
+        if (isOpen && isDetached) {
+            triggerPulse()
+        } else if (!isOpen) {
+            openDocked()
+        }
+    }
+
+    function hoverExit() {
+        pillHovered = false
+        maybeScheduleAutoHide()
+    }
+
+    function toggle() {
+        if (isOpen && isDetached) {
+            redock()
+        } else if (isOpen) {
+            closeNba()
+        } else {
+            openDocked()
+        }
+    }
+
+    function open() {
+        if (isOpen && isDetached) {
+            triggerPulse()
+        } else {
+            openDocked()
+        }
     }
 
     function triggerPulse() {
@@ -116,7 +191,7 @@ PanelWindow {
     }
 
     function maybeScheduleAutoHide() {
-        if (visible && !isDetached && !isDragging && !pillHovered && !cardHovered) {
+        if (isOpen && !isDetached && !isDragging && !pillHovered && !cardHovered) {
             autoHideTimer.restart()
         } else {
             autoHideTimer.stop()
@@ -169,48 +244,12 @@ PanelWindow {
     IpcHandler {
         target: "nba"
 
-        function pulseIfDetached() {
-            if (nbaWin.visible && nbaWin.isDetached) {
-                nbaWin.triggerPulse()
-            }
-        }
-
-        function hoverEnter() {
-            nbaWin.pillHovered = true
-            autoHideTimer.stop()
-            if (nbaWin.visible && nbaWin.isDetached) {
-                nbaWin.triggerPulse()
-            } else if (!nbaWin.visible) {
-                nbaWin.openDocked()
-            }
-        }
-
-        function hoverExit() {
-            nbaWin.pillHovered = false
-            nbaWin.maybeScheduleAutoHide()
-        }
-
-        function toggle() {
-            if (nbaWin.visible && nbaWin.isDetached) {
-                nbaWin.redock()
-            } else if (nbaWin.visible) {
-                nbaWin.closeNba()
-            } else {
-                nbaWin.openDocked()
-            }
-        }
-
-        function open() {
-            if (nbaWin.visible && nbaWin.isDetached) {
-                nbaWin.triggerPulse()
-            } else {
-                nbaWin.openDocked()
-            }
-        }
-
-        function close() {
-            nbaWin.closeNba()
-        }
+        function pulseIfDetached() { nbaWin.pulseIfDetached() }
+        function hoverEnter() { nbaWin.hoverEnter() }
+        function hoverExit() { nbaWin.hoverExit() }
+        function toggle() { nbaWin.toggle() }
+        function open() { nbaWin.open() }
+        function close() { nbaWin.closeNba() }
     }
 
     Item {
@@ -220,11 +259,12 @@ PanelWindow {
         Item {
             id: cardContainer
             x: nbaWin.cardX
-            y: nbaWin.cardY
+            y: nbaWin.cardY - (nbaWin.isDetached ? 0 : (1.0 - nbaWin.revealProgress) * scaler.s(8))
             width: nbaWin.cardW
             height: nbaWin.cardH
-            scale: nbaWin.pulseScale
-            transformOrigin: Item.Center
+            opacity: nbaWin.revealProgress
+            scale: (0.96 + 0.04 * nbaWin.revealProgress) * nbaWin.pulseScale
+            transformOrigin: nbaWin.isDetached ? Item.Center : Item.Top
 
             HoverHandler {
                 id: cardHoverHandler
@@ -237,7 +277,7 @@ PanelWindow {
             Loader {
                 id: nbaLoader
                 anchors.fill: parent
-                active: nbaWin.visible
+                active: nbaWin.hasOpened
                 source: "NbaPopup.qml"
 
                 onLoaded: {

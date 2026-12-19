@@ -281,7 +281,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onEntered: centerBox.barWindow.handleCenterHover("music", true)
                         onExited: centerBox.barWindow.handleCenterHover("music", false)
-                        onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle music"])
+                        onClicked: centerBox.barWindow.handleCenterClick("music")
                     }
                 }
 
@@ -406,7 +406,7 @@ Item {
                 height: centerBox.barWindow.s(30)
                 anchors.verticalCenter: parent.verticalCenter
                 radius: centerBox.pillRadius
-                readonly property bool isCalendarOpen: Boolean(centerBox.state && centerBox.state.activeWidget === "calendar")
+                readonly property bool isCalendarOpen: Boolean(centerBox.barWindow && centerBox.barWindow.isCalendarOpen)
 
                 color: isCalendarOpen
                     ? Qt.alpha(mocha.blue, 0.16)
@@ -425,7 +425,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onEntered: centerBox.barWindow.handleCenterHover("calendar", true)
                     onExited: centerBox.barWindow.handleCenterHover("calendar", false)
-                    onClicked: Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle calendar"])
+                    onClicked: centerBox.barWindow.handleCenterClick("calendar")
                 }
 
                 RowLayout {

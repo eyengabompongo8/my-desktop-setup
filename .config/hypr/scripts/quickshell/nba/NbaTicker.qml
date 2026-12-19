@@ -522,7 +522,9 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onEntered: {
-            Quickshell.execDetached(["quickshell", "-p", Quickshell.env("HOME") + "/.config/hypr/scripts/quickshell/Shell.qml", "ipc", "call", "nba", "pulseIfDetached"]);
+            if (root.barWindow && typeof root.barWindow.pulseNbaIfDetached === "function") {
+                root.barWindow.pulseNbaIfDetached();
+            }
         }
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
@@ -540,9 +542,13 @@ Item {
                     }
                 }
                 NbaService.requestedTab = targetTab;
-                let alreadyOpen = Boolean(root.barWindow && root.barWindow.activeWidget === "nba");
+                let alreadyOpen = Boolean(root.barWindow && root.barWindow.isNbaOpen);
                 if (!alreadyOpen || NbaService.currentPopupTab === targetTab) {
-                    Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle nba"]);
+                    if (root.barWindow && typeof root.barWindow.handleCenterClick === "function") {
+                        root.barWindow.handleCenterClick("nba");
+                    } else {
+                        Quickshell.execDetached(["bash", "-c", "~/.config/hypr/scripts/qs_manager.sh toggle nba"]);
+                    }
                 }
             }
         }
