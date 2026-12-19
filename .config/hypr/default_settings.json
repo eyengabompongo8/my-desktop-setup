@@ -643,6 +643,13 @@
     },
     {
       "type": "bind",
+      "mods": "$mainMod",
+      "key": "G",
+      "dispatcher": "exec",
+      "command": "bash ~/.config/hypr/scripts/qs_manager.sh toggle floating"
+    },
+    {
+      "type": "bind",
       "mods": "$mainMod SHIFT",
       "key": "V",
       "dispatcher": "exec",

@@ -1,681 +1,518 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "floating"
 import "floating/FloatingGeometry.js" as Geom
 
-Variants {
-    model: Quickshell.screens
+Scope {
+    id: floatingScope
 
-    delegate: Component {
-        PanelWindow {
-            id: floatingWidget
-            required property var modelData
-            screen: modelData
+    property bool isOpen: false
+    property string targetScreenName: ""
+    property real anchorX: -1
+    property real anchorY: -1
+    property int activeIndex: 0
+    property int openRevision: 0
 
-            WlrLayershell.namespace: "qs-floating-overlay"
-            WlrLayershell.layer: WlrLayer.Overlay
-            exclusionMode: ExclusionMode.Ignore 
-            color: "transparent"
-            
-            focusable: isSidebarVisible && (!isPinned || (typeof mainHoverTracker !== "undefined" && mainHoverTracker.hovered))
+    readonly property int tabCount: 3
 
-            // =========================================================
-            // --- FULL SCREEN LAYOUT & TOPBAR CLEARANCE
-            // =========================================================
-            anchors {
-                top: false; bottom: true; left: true; right: true
-            }
-            implicitHeight: floatingWidget.screen.height - 60
-
-            // =========================================================
-            // --- FOCUS TRACKING (FALLBACK CLOSER)
-            // =========================================================
-            Item {
-                id: focusTracker
-                focus: true
-                onActiveFocusChanged: {
-                    if (!activeFocus && !floatingWidget.isPinned) {
-                        floatingWidget.isExpanded = false;
-                        hideTimer.restart(); 
-                    }
+    readonly property var resolvedScreen: {
+        if (targetScreenName !== "") {
+            for (let i = 0; i < Quickshell.screens.length; i++) {
+                if (Quickshell.screens[i].name === targetScreenName) {
+                    return Quickshell.screens[i];
                 }
             }
-
-            // =========================================================
-            // --- STATE LOGIC
-            // =========================================================
-            property bool isPinned: false 
-            property bool useGraceTimer: false // Tracks if the 3s drag grace period is active
-            property real edgeCharge: 0.0      // 0..1 visual dwell progress while holding an edge
-            
-            onIsPinnedChanged: {
-                if (!isPinned) kickTimer();
-            }
-
-            property int hoveredBars: 0
-
-            // =========================================================
-            // --- MODULE CONFIGURATION
-            // =========================================================
-            property var tabModules: [
-                "quickactions/DrawAction.qml",
-                "quickactions/SystemUsage.qml",
-                "quickactions/Timer.qml"
-            ]
-
-            property var tabMeta: [
-                { icon: "\uF1FC", label: "Draw" },
-                { icon: "\uF2DB", label: "System" },
-                { icon: "\uF017", label: "Timer" }
-            ]
-
-            property int tabCount: Math.max(1, tabModules.length)
-
-            property alias peekHideTimer: edgeTriggers.peekHideTimer
-            property alias peekMouse: peekBar.peekMouse
-            property alias moduleRepeater: moduleHost.moduleRepeater
-            property alias gridMouseArea: moduleHost.gridMouseArea
-            property alias pinMouse: tabStrip.pinMouse
-            property alias expandMouse: tabStrip.expandMouse
-
-            // =========================================================
-            // --- IPC CONTROLS
-            // =========================================================
-            IpcHandler {
-                target: "floating"
-
-                function setIndex(idx: string) {
-                    let newIdx = parseInt(idx);
-                    if (!isNaN(newIdx) && newIdx >= 0 && newIdx < floatingWidget.tabCount) {
-                        floatingWidget.activeIndex = newIdx;
-                    }
-                }
-
-                function toggle() {
-                    if (floatingWidget.isSidebarVisible) {
-                        floatingWidget.isSidebarVisible = false;
-                        floatingWidget.isExpanded = false;
-                    } else {
-                        floatingWidget.showSidebar(floatingWidget.activeEdge, floatingWidget.screen.height / 2);
-                        floatingWidget.isExpanded = true;
-                        floatingWidget.isPinned = true;
-                    }
-                }
-
-                function open(edge: string) {
-                    let targetEdge = (edge === "right" || edge === "bottom") ? edge : "left";
-                    let pos = targetEdge === "bottom" ? (floatingWidget.screen.width / 2) : (floatingWidget.screen.height / 2);
-                    floatingWidget.showSidebar(targetEdge, pos);
-                    floatingWidget.isExpanded = true;
-                }
-
-                function peek(edge: string) {
-                    let targetEdge = (edge === "right" || edge === "bottom") ? edge : "left";
-                    let pos = targetEdge === "bottom" ? (floatingWidget.screen.width / 2) : (floatingWidget.screen.height / 2);
-                    floatingWidget.showSidebar(targetEdge, pos);
-                }
-
-                function close() {
-                    floatingWidget.isSidebarVisible = false;
-                    floatingWidget.isExpanded = false;
-                    floatingWidget.isPinned = false;
-                    floatingWidget.isPeekVisible = false;
-                }
-
-                function forceReload() {
-                    Quickshell.reload(true) 
+        }
+        if (typeof Hyprland !== "undefined" && Hyprland.focusedMonitor) {
+            for (let j = 0; j < Quickshell.screens.length; j++) {
+                if (Quickshell.screens[j].name === Hyprland.focusedMonitor.name) {
+                    return Quickshell.screens[j];
                 }
             }
+        }
+        return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null;
+    }
 
-            // =========================================================
-            // --- UNIVERSAL SHORTCUT ROUTER
-            // =========================================================
-            function childIntercepts(sequenceStr) {
-                if (!isExpanded) return false; 
+    // =========================================================
+    // --- IPC CONTROLS (SINGLETON ACROSS ALL SCREENS)
+    // =========================================================
+    IpcHandler {
+        target: "floating"
 
-                if (typeof moduleRepeater !== "undefined" && activeIndex >= 0 && activeIndex < moduleRepeater.count) {
-                    let loader = moduleRepeater.itemAt(activeIndex);
-                    
-                    if (loader && loader.status === Loader.Ready && loader.item) {
-                        if (loader.item.interceptedShortcuts !== undefined) {
-                            return loader.item.interceptedShortcuts.includes(sequenceStr);
-                        }
-                    }
-                }
-                return false;
+        function setIndex(idx: string) {
+            let newIdx = parseInt(idx);
+            if (!isNaN(newIdx) && newIdx >= 0 && newIdx < floatingScope.tabCount) {
+                floatingScope.activeIndex = newIdx;
             }
+        }
 
-            // =========================================================
-            // --- KEYBOARD SHORTCUTS & ACTIVITY TRACKER
-            // =========================================================
-            function kickTimer() {
-                if (!isPinned) {
-                    if ((typeof mainHoverTracker !== "undefined" && mainHoverTracker.hovered) ||
-                        (typeof sidebarDragArea !== "undefined" && (sidebarDragArea.containsMouse || sidebarDragArea.pressed)) ||
-                        (typeof gridMouseArea !== "undefined" && (gridMouseArea.containsMouse || gridMouseArea.pressed)) ||
-                        (typeof peekMouse !== "undefined" && (peekMouse.containsMouse || peekMouse.pressed)) ||
-                        (typeof pinMouse !== "undefined" && pinMouse.containsMouse) ||
-                        (typeof expandMouse !== "undefined" && expandMouse.containsMouse) ||
-                        floatingWidget.hoveredBars > 0) {
-                        return;
-                    }
-                    hideTimer.restart();
-                }
+        function toggleAt(screenName: string, cx: string, cy: string) {
+            if (floatingScope.isOpen) {
+                floatingScope.isOpen = false;
+            } else {
+                let px = parseFloat(cx);
+                let py = parseFloat(cy);
+                floatingScope.targetScreenName = screenName || "";
+                floatingScope.anchorX = isNaN(px) ? -1 : px;
+                floatingScope.anchorY = isNaN(py) ? -1 : py;
+                floatingScope.openRevision++;
+                floatingScope.isOpen = true;
             }
+        }
 
-            Shortcut { enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Tab"); sequence: "Tab"; onActivated: { floatingWidget.activeIndex = (floatingWidget.activeIndex + 1) % floatingWidget.tabCount; floatingWidget.kickTimer(); } }
-            Shortcut { enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Shift+Tab"); sequence: "Shift+Tab"; onActivated: { floatingWidget.activeIndex = (floatingWidget.activeIndex + (floatingWidget.tabCount - 1)) % floatingWidget.tabCount; floatingWidget.kickTimer(); } }
-            Shortcut { enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Return"); sequence: "Return"; onActivated: { floatingWidget.isExpanded = !floatingWidget.isExpanded; floatingWidget.kickTimer(); } }
-            Shortcut { enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Enter"); sequence: "Enter"; onActivated: { floatingWidget.isExpanded = !floatingWidget.isExpanded; floatingWidget.kickTimer(); } }
-            
-            Shortcut { 
-                enabled: floatingWidget.isSidebarVisible && floatingWidget.activeEdge === "bottom" && !floatingWidget.childIntercepts("Left")
-                sequence: "Left"
-                onActivated: { floatingWidget.activeIndex = Math.max(0, floatingWidget.activeIndex - 1); floatingWidget.kickTimer(); } 
+        function openAt(screenName: string, cx: string, cy: string) {
+            let px = parseFloat(cx);
+            let py = parseFloat(cy);
+            floatingScope.targetScreenName = screenName || "";
+            floatingScope.anchorX = isNaN(px) ? -1 : px;
+            floatingScope.anchorY = isNaN(py) ? -1 : py;
+            floatingScope.openRevision++;
+            floatingScope.isOpen = true;
+        }
+
+        function toggle() {
+            if (floatingScope.isOpen) {
+                floatingScope.isOpen = false;
+            } else {
+                floatingScope.targetScreenName = "";
+                floatingScope.anchorX = -1;
+                floatingScope.anchorY = -1;
+                floatingScope.openRevision++;
+                floatingScope.isOpen = true;
             }
-            Shortcut { 
-                enabled: floatingWidget.isSidebarVisible && floatingWidget.activeEdge === "bottom" && !floatingWidget.childIntercepts("Right")
-                sequence: "Right"
-                onActivated: { floatingWidget.activeIndex = Math.min(floatingWidget.tabCount - 1, floatingWidget.activeIndex + 1); floatingWidget.kickTimer(); } 
+        }
+
+        function open(edge: string) {
+            floatingScope.targetScreenName = "";
+            floatingScope.anchorX = -1;
+            floatingScope.anchorY = -1;
+            floatingScope.openRevision++;
+            floatingScope.isOpen = true;
+        }
+
+        function close() {
+            floatingScope.isOpen = false;
+        }
+
+        function forceReload() {
+            Quickshell.reload(true);
+        }
+    }
+
+    PanelWindow {
+        id: floatingWidget
+        screen: floatingScope.resolvedScreen
+
+        WlrLayershell.namespace: "qs-floating-overlay"
+        WlrLayershell.layer: WlrLayer.Overlay
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+
+        visible: isSidebarVisible || animSidebarW > 1 || currentExtraWidth > 1
+        focusable: isSidebarVisible
+
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
+
+        Item {
+            id: rootStage
+            anchors.fill: parent
+        }
+
+        Item {
+            id: focusTracker
+            focus: true
+        }
+
+        // =========================================================
+        // --- STATE LOGIC
+        // =========================================================
+        property bool isSidebarVisible: false
+        property bool isExpanded: false
+        property bool isDragging: false
+        property bool disableAnim: false
+        property int hoveredBars: 0
+        property string activeEdge: "left"
+
+        property int activeIndex: floatingScope.activeIndex
+        onActiveIndexChanged: {
+            if (floatingScope.activeIndex !== activeIndex) {
+                floatingScope.activeIndex = activeIndex;
             }
-            Shortcut { 
-                enabled: floatingWidget.isSidebarVisible && (floatingWidget.activeEdge === "left" || floatingWidget.activeEdge === "right") && !floatingWidget.childIntercepts("Up")
-                sequence: "Up"
-                onActivated: { 
-                    let step = floatingWidget.activeEdge === "right" ? 1 : -1;
-                    floatingWidget.activeIndex = Math.max(0, Math.min(floatingWidget.tabCount - 1, floatingWidget.activeIndex + step)); 
-                    floatingWidget.kickTimer(); 
-                } 
-            }
-            Shortcut { 
-                enabled: floatingWidget.isSidebarVisible && (floatingWidget.activeEdge === "left" || floatingWidget.activeEdge === "right") && !floatingWidget.childIntercepts("Down")
-                sequence: "Down"
-                onActivated: { 
-                    let step = floatingWidget.activeEdge === "right" ? -1 : 1;
-                    floatingWidget.activeIndex = Math.max(0, Math.min(floatingWidget.tabCount - 1, floatingWidget.activeIndex + step)); 
-                    floatingWidget.kickTimer(); 
-                } 
-            }
+        }
 
-            Shortcut { 
-                enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Escape")
-                sequence: "Escape"
-                onActivated: {
-                    if (floatingWidget.isExpanded) {
-                        floatingWidget.isExpanded = false;
-                        floatingWidget.kickTimer();
-                    } else if (!floatingWidget.isPinned) {
-                        floatingWidget.isSidebarVisible = false;
-                    }
-                }
-            }
-
-            // =========================================================
-            // --- SCALER & THEMING
-            // =========================================================
-            Scaler {
-                id: scaler
-                currentWidth: floatingWidget.screen.width
-                currentHeight: floatingWidget.screen.height
-            }
-
-            property real baseScale: scaler.baseScale
-            function s(val) { 
-                let res = scaler.s(val); 
-                return isNaN(res) ? val : res; 
-            }
-
-            MatugenColors { id: mocha }
-
-            // =========================================================
-            // --- DYNAMIC LAYOUT LOGIC
-            // =========================================================
-            property int activeIndex: 0 
-            property bool isExpanded: false 
-
-            property var currentLayoutTemplate: [{x: 0, y: 0, w: 1, h: 1}]
-
-            function evaluateDrag(gpStartX, gpStartY, gpMouseX, gpMouseY) {
-                let delta = 0;
-                if (activeEdge === "left") delta = gpMouseX - gpStartX;
-                else if (activeEdge === "right") delta = gpStartX - gpMouseX;
-                else if (activeEdge === "bottom") delta = gpStartY - gpMouseY;
-
-                if (delta > s(30) && !isExpanded) {
-                    isExpanded = true;
-                } else if (delta < -s(30) && (isExpanded || isSidebarVisible)) {
-                    isExpanded = false;
-                    if (!isPinned) {
-                        isSidebarVisible = false;
-                    }
-                }
-            }
-            
-            property real h_in: s(32)
-            property real h_ac: s(32)
-            property real itemSpacing: s(8)
-
-            property real buttonSize: s(28)
-            property real controlAreaHeight: buttonSize * 2 + s(8)
-
-            property real barOffsetY: activeEdge === "left" ? (controlAreaHeight + s(14)) : 0
-
-            function getTargetY(idx, activeIdx) {
-                return Geom.getTargetY(idx, activeIdx, h_ac, h_in, itemSpacing);
-            }
-
-            // =========================================================
-            // --- SYNCHRONIZED MORPH PROGRESS
-            // =========================================================
-            property real baseExpandedWidth: s(378)
-            property real baseExpandedExtraLength: s(224)
-            property real expandedPadding: s(15)
-            
-            property real targetExpandedExtraLength: baseExpandedExtraLength
-
-            property real expandedWidth: baseExpandedWidth
-            property real expandedExtraLength: baseExpandedExtraLength
-
-            Behavior on expandedWidth {
-                enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-            }
-            Behavior on expandedExtraLength {
-                enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-            }
-
-            property real expandProgress: isExpanded ? 1.0 : 0.0
-            Behavior on expandProgress { 
-                enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-            }
-
-            property real animSidebarW: isSidebarVisible ? sidebarW : 0
-            Behavior on animSidebarW {
-                enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-
-            property real animSidebarH: isSidebarVisible ? baseSidebarH : 0
-            Behavior on animSidebarH {
-                enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-
-            property real visibleProgress: isSidebarVisible ? 1.0 : 0.0
-            Behavior on visibleProgress { 
-                enabled: !floatingWidget.disableAnim
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-
-            property real currentExtraWidth: Math.max(0, (expandedWidth + expandedPadding) * expandProgress)
-            property real currentExtraLength: Math.max(0, expandedExtraLength * expandProgress)
-            
-            property real totalSidebarWidth: animSidebarW + currentExtraWidth
-
-            // =========================================================
-            // --- PRECISE MATHEMATICAL WAYLAND INPUT MASK
-            // =========================================================
-            property var activeMaskAABB: Geom.computeActiveMaskAABB(
-                floatingWidget.isSidebarVisible,
-                sidebarContainer.x, sidebarContainer.y, sidebarContainer.width, sidebarContainer.height,
-                floatingWidget.sidebarW, floatingWidget.currentExtraWidth,
-                floatingWidget.baseSidebarH, floatingWidget.currentExtraLength,
-                floatingWidget.s(18), floatingWidget.targetRotation
-            )
-
-            property var peekMaskAABB: Geom.computePeekMaskAABB(
-                floatingWidget.isPeekVisible,
-                peekBar.x, peekBar.y, peekBar.width, peekBar.height,
-                floatingWidget.s(18), peekBar.rotation
-            )
-
-            mask: Region {
-                Region { x: 0; y: 0; width: 1; height: floatingWidget.height }
-                Region { x: floatingWidget.width - 1; y: 0; width: 1; height: floatingWidget.height }
-                Region { x: 0; y: floatingWidget.height - 1; width: floatingWidget.width; height: 1 }
-
-                Region {
-                    x: floatingWidget.isPeekVisible ? floatingWidget.peekMaskAABB.x : 0
-                    y: floatingWidget.isPeekVisible ? floatingWidget.peekMaskAABB.y : 0
-                    width: floatingWidget.isPeekVisible ? floatingWidget.peekMaskAABB.width : 0
-                    height: floatingWidget.isPeekVisible ? floatingWidget.peekMaskAABB.height : 0
-                }
-
-                Region {
-                    x: floatingWidget.isSidebarVisible ? floatingWidget.activeMaskAABB.x : 0
-                    y: floatingWidget.isSidebarVisible ? floatingWidget.activeMaskAABB.y : 0
-                    width: floatingWidget.isSidebarVisible ? floatingWidget.activeMaskAABB.width : 0
-                    height: floatingWidget.isSidebarVisible ? floatingWidget.activeMaskAABB.height : 0
+        Connections {
+            target: floatingScope
+            function onActiveIndexChanged() {
+                if (floatingWidget.activeIndex !== floatingScope.activeIndex) {
+                    floatingWidget.activeIndex = floatingScope.activeIndex;
                 }
             }
-
-            // =========================================================
-            // --- CLAMPED CENTERING LOGIC
-            // =========================================================
-            function safeClamp(pos, size, margin) {
-                return Geom.safeClamp(pos, size, margin);
-            }
-
-            property real targetEdgeMargin: {
-                let length = baseSidebarH;
-                if (isExpanded) {
-                    length += targetExpandedExtraLength;
-                }
-                return (length / 2) + s(18);
-            }
-
-            property real clampedCenterX: safeClamp(currentPos, floatingWidget.width, targetEdgeMargin)
-            property real clampedCenterY: safeClamp(currentPos, floatingWidget.height, targetEdgeMargin)
-
-            // =========================================================
-            // --- EDGE TRANSITION STATE MACHINE
-            // =========================================================
-            property string pendingEdge: ""
-            property real pendingPos: 0
-            property bool pendingWasExpanded: false
-            property string pendingMode: "" 
-
-            Timer {
-                id: edgeTransitionTimer
-                interval: 350
-                onTriggered: {
-                    floatingWidget.disableAnim = true;
-                    floatingWidget.activeEdge = floatingWidget.pendingEdge;
-                    floatingWidget.currentPos = floatingWidget.pendingPos;
-                    teleportTimer.restart();
-                }
-            }
-
-            Timer {
-                id: teleportTimer
-                interval: 32 
-                onTriggered: {
-                    floatingWidget.disableAnim = false;
-                    if (floatingWidget.pendingMode === "sidebar") {
-                        floatingWidget.isSidebarVisible = true;
-                        floatingWidget.isExpanded = floatingWidget.pendingWasExpanded;
-                        floatingWidget.isPeekVisible = false;
-                        hideTimer.restart();
-                    } else if (floatingWidget.pendingMode === "peek") {
-                        floatingWidget.isPeekVisible = true;
-                        floatingWidget.isSidebarVisible = false;
-                        floatingWidget.isExpanded = false;
-                    }
-                    floatingWidget.pendingMode = "";
-                }
-            }
-
-            // =========================================================
-            // --- SLIDE-IN POPUP LOGIC & DYNAMIC HEIGHT SCALING
-            // =========================================================
-            property bool isSidebarVisible: false
-            property bool isPeekVisible: false
-            property bool disableAnim: false
-            
-            property string activeEdge: "left"
-            property real currentPos: 0
-
-            property real baseSidebarH: {
-                let count = floatingWidget.tabCount;
-                let tabsH = count * floatingWidget.h_in;
-                let tabsSpacing = Math.max(0, count - 1) * floatingWidget.itemSpacing;
-                
-                let controlSpacing = count > 0 ? floatingWidget.s(14) : 0;
-                let margins = floatingWidget.s(18); 
-                
-                return floatingWidget.controlAreaHeight + controlSpacing + tabsH + tabsSpacing + margins;
-            }
-
-            property real sidebarW: s(50)
-            
-            property real sidebarTargetX: {
-                if (activeEdge === "left") return 0;
-                if (activeEdge === "right") return floatingWidget.width - sidebarW;
-                if (activeEdge === "bottom") return clampedCenterX - sidebarW / 2;
-                return 0;
-            }
-
-            property real sidebarTargetY: {
-                if (activeEdge === "left" || activeEdge === "right") return clampedCenterY - baseSidebarH / 2;
-                if (activeEdge === "bottom") return floatingWidget.height - sidebarW / 2 - baseSidebarH / 2; 
-                return 0;
-            }
-
-            property real targetRotation: {
-                if (activeEdge === "left") return 0;
-                if (activeEdge === "right") return 180;
-                if (activeEdge === "bottom") return -90;
-                return 0;
-            }
-
-            function showPeek(edge, pos) {
-                if (isPinned || isSidebarVisible || pendingMode === "sidebar") return;
-
-                if (activeEdge !== edge) {
-                    if (isPeekVisible || edgeTransitionTimer.running) {
-                        pendingEdge = edge;
-                        pendingPos = pos;
-                        pendingMode = "peek";
-                        
-                        if (!edgeTransitionTimer.running) {
-                            isPeekVisible = false;
-                            edgeTransitionTimer.restart();
-                        }
-                    } else {
-                        disableAnim = true;
-                        activeEdge = edge;
-                        currentPos = pos;
-                        pendingMode = "peek";
-                        teleportTimer.restart();
-                    }
-                    return;
+            function onIsOpenChanged() {
+                if (floatingScope.isOpen) {
+                    floatingWidget.openAtAnchor(floatingScope.anchorX, floatingScope.anchorY);
                 } else {
-                    if (edgeTransitionTimer.running) {
-                        edgeTransitionTimer.stop();
-                        pendingMode = "";
-                    }
-                }
-
-                currentPos = pos;
-                isPeekVisible = true;
-                peekHideTimer.stop();
-            }
-
-            function showSidebar(edge, pos) {
-                if (isPinned) return;
-
-                if (activeEdge !== edge) {
-                    if (isSidebarVisible || isExpanded || edgeTransitionTimer.running) {
-                        pendingEdge = edge;
-                        pendingPos = pos;
-                        pendingMode = "sidebar";
-                        
-                        if (!edgeTransitionTimer.running) {
-                            pendingWasExpanded = isExpanded;
-                            isExpanded = false;
-                            isSidebarVisible = false;
-                            isPeekVisible = false;
-                            edgeTransitionTimer.restart();
-                        }
-                    } else {
-                        disableAnim = true;
-                        activeEdge = edge;
-                        currentPos = pos;
-                        pendingMode = "sidebar";
-                        pendingWasExpanded = false;
-                        teleportTimer.restart(); 
-                    }
-                    return; 
-                } else {
-                    if (edgeTransitionTimer.running) {
-                        edgeTransitionTimer.stop();
-                        if (pendingMode === "sidebar") {
-                            isExpanded = pendingWasExpanded;
-                        }
-                        pendingMode = "";
-                    }
-                }
-
-                currentPos = pos;
-                isSidebarVisible = true;
-                isPeekVisible = false;
-                hideTimer.restart();
-            }
-
-            Timer {
-                id: hideTimer
-                interval: floatingWidget.useGraceTimer ? 3000 : 800
-                onTriggered: {
-                    if (floatingWidget.isPinned) return;
-
-                    if ((typeof sidebarDragArea !== "undefined" && sidebarDragArea.pressed) || 
-                        (typeof peekMouse !== "undefined" && peekMouse.pressed) ||
-                        (typeof gridMouseArea !== "undefined" && gridMouseArea.pressed)) {
-                        hideTimer.restart();
-                        return;
-                    }
-
+                    floatingWidget.isDragging = false;
                     floatingWidget.isExpanded = false;
                     floatingWidget.isSidebarVisible = false;
-                    floatingWidget.useGraceTimer = false;
                 }
             }
+            function onOpenRevisionChanged() {
+                if (floatingScope.isOpen) {
+                    floatingWidget.openAtAnchor(floatingScope.anchorX, floatingScope.anchorY);
+                }
+            }
+        }
 
-            // =========================================================
-            // --- EDGE TRIGGERS
-            // =========================================================
-            FloatingEdgeTriggers {
-                id: edgeTriggers
-                floatingWidget: floatingWidget
+        // =========================================================
+        // --- MODULE CONFIGURATION
+        // =========================================================
+        property var tabModules: [
+            "quickactions/DrawAction.qml",
+            "quickactions/SystemUsage.qml",
+            "quickactions/Timer.qml"
+        ]
+
+        property var tabMeta: [
+            { icon: "\uF1FC", label: "Draw" },
+            { icon: "\uF2DB", label: "System" },
+            { icon: "\uF017", label: "Watch" }
+        ]
+
+        property int tabCount: Math.max(1, tabModules.length)
+
+        property alias moduleRepeater: moduleHost.moduleRepeater
+        property alias gridMouseArea: moduleHost.gridMouseArea
+
+        Timer {
+            id: hideTimer
+            interval: 800
+        }
+
+        function kickTimer() {}
+
+        function closePanel() {
+            floatingScope.isOpen = false;
+        }
+
+        // =========================================================
+        // --- UNIVERSAL SHORTCUT ROUTER
+        // =========================================================
+        function childIntercepts(sequenceStr) {
+            if (!isExpanded) return false;
+            if (typeof moduleRepeater !== "undefined" && activeIndex >= 0 && activeIndex < moduleRepeater.count) {
+                let loader = moduleRepeater.itemAt(activeIndex);
+                if (loader && loader.status === Loader.Ready && loader.item) {
+                    if (loader.item.interceptedShortcuts !== undefined) {
+                        return loader.item.interceptedShortcuts.includes(sequenceStr);
+                    }
+                }
+            }
+            return false;
+        }
+
+        // =========================================================
+        // --- KEYBOARD SHORTCUTS
+        // =========================================================
+        Shortcut {
+            enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Tab")
+            sequence: "Tab"
+            onActivated: floatingWidget.activeIndex = (floatingWidget.activeIndex + 1) % floatingWidget.tabCount
+        }
+        Shortcut {
+            enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Shift+Tab")
+            sequence: "Shift+Tab"
+            onActivated: floatingWidget.activeIndex = (floatingWidget.activeIndex + (floatingWidget.tabCount - 1)) % floatingWidget.tabCount
+        }
+        Shortcut {
+            enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Up")
+            sequence: "Up"
+            onActivated: floatingWidget.activeIndex = Math.max(0, floatingWidget.activeIndex - 1)
+        }
+        Shortcut {
+            enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Down")
+            sequence: "Down"
+            onActivated: floatingWidget.activeIndex = Math.min(floatingWidget.tabCount - 1, floatingWidget.activeIndex + 1)
+        }
+        Shortcut {
+            enabled: floatingWidget.isSidebarVisible && !floatingWidget.childIntercepts("Escape")
+            sequence: "Escape"
+            onActivated: floatingScope.isOpen = false
+        }
+
+        // =========================================================
+        // --- SCALER & THEMING
+        // =========================================================
+        Scaler {
+            id: scaler
+            currentWidth: floatingWidget.screen ? floatingWidget.screen.width : 1920
+            currentHeight: floatingWidget.screen ? floatingWidget.screen.height : 1080
+        }
+
+        property real baseScale: scaler.baseScale
+        function s(val) {
+            let res = scaler.s(val);
+            return isNaN(res) ? val : res;
+        }
+
+        MatugenColors { id: mocha }
+
+        // =========================================================
+        // --- DYNAMIC LAYOUT & DIMENSIONS
+        // =========================================================
+        property var currentLayoutTemplate: [{x: 0, y: 0, w: 1, h: 1}]
+
+        property real h_in: s(32)
+        property real h_ac: s(32)
+        property real itemSpacing: s(8)
+        property real buttonSize: s(28)
+        property real controlAreaHeight: buttonSize
+        property real barOffsetY: controlAreaHeight + s(14)
+
+        function getTargetY(idx, activeIdx) {
+            return Geom.getTargetY(idx, activeIdx, h_ac, h_in, itemSpacing);
+        }
+
+        property real baseSidebarH: {
+            let count = floatingWidget.tabCount;
+            let tabsH = count * floatingWidget.h_in;
+            let tabsSpacing = Math.max(0, count - 1) * floatingWidget.itemSpacing;
+            let controlSpacing = count > 0 ? floatingWidget.s(14) : 0;
+            let margins = floatingWidget.s(18);
+            return floatingWidget.controlAreaHeight + controlSpacing + tabsH + tabsSpacing + margins;
+        }
+
+        property real sidebarW: s(50)
+        property real baseExpandedWidth: s(378)
+        property real baseExpandedExtraLength: s(260)
+        property real expandedPadding: s(15)
+        property real targetExpandedExtraLength: baseExpandedExtraLength
+
+        property real expandedWidth: baseExpandedWidth
+        property real expandedExtraLength: baseExpandedExtraLength
+
+        Behavior on expandedWidth {
+            enabled: !floatingWidget.disableAnim
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
+        Behavior on expandedExtraLength {
+            enabled: !floatingWidget.disableAnim
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
+
+        property real expandProgress: isExpanded ? 1.0 : 0.0
+        Behavior on expandProgress {
+            enabled: !floatingWidget.disableAnim
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
+
+        property real animSidebarW: isSidebarVisible ? sidebarW : 0
+        Behavior on animSidebarW {
+            enabled: !floatingWidget.disableAnim
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
+
+        property real animSidebarH: isSidebarVisible ? baseSidebarH : 0
+        Behavior on animSidebarH {
+            enabled: !floatingWidget.disableAnim
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
+
+        property real currentExtraWidth: Math.max(0, (expandedWidth + expandedPadding) * expandProgress)
+        property real currentExtraLength: Math.max(0, expandedExtraLength * expandProgress)
+
+        readonly property real totalPanelW: Math.max(0, animSidebarW) + currentExtraWidth
+        readonly property real totalPanelH: Math.max(0, animSidebarH) + currentExtraLength
+        readonly property real targetPanelW: sidebarW + (isExpanded ? (expandedWidth + expandedPadding) : 0)
+        readonly property real targetPanelH: baseSidebarH + (isExpanded ? targetExpandedExtraLength : 0)
+
+        // =========================================================
+        // --- FREE-FLOATING POSITIONING & CLAMPING
+        // =========================================================
+        readonly property real topClearance: s(56)
+        readonly property real edgeMargin: s(14)
+
+        property real panelX: 100
+        property real panelY: 100
+        property real dragOriginPanelX: 0
+        property real dragOriginPanelY: 0
+
+        function clampPanelPosition(xVal, yVal, wVal, hVal) {
+            let screenW = floatingWidget.screen ? floatingWidget.screen.width : (floatingWidget.width > 0 ? floatingWidget.width : 1920);
+            let screenH = floatingWidget.screen ? floatingWidget.screen.height : (floatingWidget.height > 0 ? floatingWidget.height : 1080);
+
+            let minX = edgeMargin;
+            let maxX = Math.max(minX, screenW - wVal - edgeMargin);
+            let minY = topClearance;
+            let maxY = Math.max(minY, screenH - hVal - edgeMargin);
+
+            return {
+                x: Math.max(minX, Math.min(maxX, xVal)),
+                y: Math.max(minY, Math.min(maxY, yVal))
+            };
+        }
+
+        function clampCurrentPosition() {
+            if (!isSidebarVisible || isDragging) return;
+            let clamped = clampPanelPosition(panelX, panelY, targetPanelW, targetPanelH);
+            panelX = clamped.x;
+            panelY = clamped.y;
+        }
+
+        function openAtAnchor(cx, cy) {
+            let screenW = floatingWidget.screen ? floatingWidget.screen.width : (floatingWidget.width > 0 ? floatingWidget.width : 1920);
+            let screenH = floatingWidget.screen ? floatingWidget.screen.height : (floatingWidget.height > 0 ? floatingWidget.height : 1080);
+
+            let desiredW = sidebarW + expandedWidth + expandedPadding;
+            let desiredH = baseSidebarH + targetExpandedExtraLength;
+
+            let rawX = (cx >= 0) ? (cx - sidebarW / 2) : ((screenW - desiredW) / 2);
+            let rawY = (cy >= 0) ? (cy - desiredH / 2) : ((screenH - desiredH) / 2);
+            let clamped = clampPanelPosition(rawX, rawY, desiredW, desiredH);
+
+            disableAnim = true;
+            panelX = clamped.x;
+            panelY = clamped.y;
+            disableAnim = false;
+
+            isSidebarVisible = true;
+            isExpanded = true;
+        }
+
+        function beginDrag() {
+            dragOriginPanelX = panelX;
+            dragOriginPanelY = panelY;
+            isDragging = true;
+        }
+
+        function updateDrag(gpStartX, gpStartY, gpMouseX, gpMouseY) {
+            if (!isDragging) beginDrag();
+            let nextX = dragOriginPanelX + (gpMouseX - gpStartX);
+            let nextY = dragOriginPanelY + (gpMouseY - gpStartY);
+            let clamped = clampPanelPosition(nextX, nextY, totalPanelW, totalPanelH);
+            panelX = clamped.x;
+            panelY = clamped.y;
+        }
+
+        function endDrag() {
+            isDragging = false;
+        }
+
+        onTargetPanelWChanged: clampCurrentPosition()
+        onTargetPanelHChanged: clampCurrentPosition()
+        onWidthChanged: clampCurrentPosition()
+        onHeightChanged: clampCurrentPosition()
+
+        // =========================================================
+        // --- WAYLAND INPUT MASK (NO EDGE HITBOXES)
+        // =========================================================
+        mask: Region {
+            x: floatingWidget.isDragging ? 0 : (floatingWidget.isSidebarVisible ? Math.max(0, Math.floor(floatingWidget.panelX - floatingWidget.s(4))) : 0)
+            y: floatingWidget.isDragging ? 0 : (floatingWidget.isSidebarVisible ? Math.max(0, Math.floor(floatingWidget.panelY - floatingWidget.s(4))) : 0)
+            width: floatingWidget.isDragging ? floatingWidget.width : (floatingWidget.isSidebarVisible ? Math.ceil(floatingWidget.totalPanelW + floatingWidget.s(8)) : 0)
+            height: floatingWidget.isDragging ? floatingWidget.height : (floatingWidget.isSidebarVisible ? Math.ceil(floatingWidget.totalPanelH + floatingWidget.s(8)) : 0)
+        }
+
+        // =========================================================
+        // --- FLOATING PANEL CONTAINER
+        // =========================================================
+        Item {
+            id: panelContainer
+
+            x: floatingWidget.panelX
+            y: floatingWidget.panelY
+            width: floatingWidget.totalPanelW
+            height: floatingWidget.totalPanelH
+
+            Behavior on x {
+                enabled: !floatingWidget.disableAnim && !floatingWidget.isDragging && floatingWidget.isSidebarVisible
+                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+            }
+            Behavior on y {
+                enabled: !floatingWidget.disableAnim && !floatingWidget.isDragging && floatingWidget.isSidebarVisible
+                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
             }
 
-            // =========================================================
-            // --- FLOATING PEEK BAR (DRAG HANDLE / DYNAMIC ISLAND TAB)
-            // =========================================================
-            FloatingPeekBar {
-                id: peekBar
+            readonly property real revealProgress: Math.min(
+                floatingWidget.animSidebarW / floatingWidget.s(24),
+                floatingWidget.animSidebarH / floatingWidget.s(60)
+            )
+            opacity: Math.max(0, Math.min(1.0, revealProgress))
+            scale: 0.94 + 0.06 * opacity
+            transformOrigin: Item.Center
+            visible: (floatingWidget.animSidebarW > 1 && floatingWidget.animSidebarH > 1) || floatingWidget.currentExtraWidth > 1
+
+            HoverHandler {
+                id: mainHoverTracker
+            }
+
+            Rectangle {
+                id: panelBackground
+                anchors.fill: parent
+                radius: floatingWidget.s(14)
+                color: Qt.alpha(mocha.base, 0.88)
+                border.width: 1
+                border.color: Qt.alpha(mocha.text, floatingWidget.isExpanded ? 0.14 : 0.10)
+                z: -1
+
+                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on border.color { ColorAnimation { duration: 160 } }
+            }
+
+            MouseArea {
+                id: sidebarDragArea
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: floatingWidget.isSidebarVisible
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.ArrowCursor
+
+                property real startGlobalX: 0
+                property real startGlobalY: 0
+
+                onPressed: mouse => {
+                    let gp = mapToItem(rootStage, mouse.x, mouse.y);
+                    startGlobalX = gp.x;
+                    startGlobalY = gp.y;
+                    floatingWidget.beginDrag();
+                }
+                onPositionChanged: mouse => {
+                    if (!pressed) return;
+                    let gp = mapToItem(rootStage, mouse.x, mouse.y);
+                    floatingWidget.updateDrag(startGlobalX, startGlobalY, gp.x, gp.y);
+                }
+                onReleased: floatingWidget.endDrag()
+                onCanceled: floatingWidget.endDrag()
+            }
+
+            FloatingModuleHost {
+                id: moduleHost
                 floatingWidget: floatingWidget
                 mocha: mocha
-                mainHitArea: edgeTriggers
-                peekHideTimer: edgeTriggers.peekHideTimer
+                hideTimer: hideTimer
+                sidebarDragArea: sidebarDragArea
             }
 
-            // =========================================================
-            // --- SIDEBAR CONTAINER
-            // =========================================================
             Item {
-                id: sidebarContainer
-                
-                width: floatingWidget.sidebarW
-                height: floatingWidget.baseSidebarH
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, floatingWidget.animSidebarW)
+                height: Math.max(0, floatingWidget.animSidebarH)
+                clip: !floatingWidget.isSidebarVisible || floatingWidget.animSidebarW < floatingWidget.sidebarW - 1 || floatingWidget.animSidebarH < floatingWidget.baseSidebarH - 1
 
-                transformOrigin: Item.Center
-                rotation: floatingWidget.targetRotation
-                Behavior on rotation { enabled: !floatingWidget.disableAnim; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                x: floatingWidget.sidebarTargetX
-                y: floatingWidget.sidebarTargetY
-
-                Behavior on x { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on y { enabled: !floatingWidget.disableAnim && floatingWidget.isSidebarVisible; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                Item {
-                    id: morphOrigin
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    
-                    width: Math.max(0, floatingWidget.animSidebarW) + floatingWidget.currentExtraWidth
-                    height: Math.max(0, floatingWidget.animSidebarH) + floatingWidget.currentExtraLength
-
-                    readonly property real revealProgress: Math.min(
-                        floatingWidget.animSidebarW / floatingWidget.s(24),
-                        floatingWidget.animSidebarH / floatingWidget.s(60)
-                    )
-                    opacity: Math.max(0, Math.min(1.0, revealProgress))
-                    scale: 0.94 + 0.06 * opacity
-                    transformOrigin: Item.Left
-                    visible: (floatingWidget.animSidebarW > 1 && floatingWidget.animSidebarH > 1) || floatingWidget.currentExtraWidth > 1
-
-                    HoverHandler {
-                        id: mainHoverTracker
-                        onHoveredChanged: {
-                            if (hovered) {
-                                floatingWidget.useGraceTimer = false;
-                                hideTimer.stop();
-                            } else {
-                                floatingWidget.kickTimer();
-                            }
-                        }
-                    }
-
-                    SideIslandBackground {
-                        id: morphingBackground
-                        overshootExtension: floatingWidget.s(40)
-                        pillWidth: parent.width
-                        pillHeight: parent.height
-                        earRadius: floatingWidget.s(11)
-                        cornerRadius: floatingWidget.s(12)
-                        fillColor: Qt.alpha(mocha.base, 0.82)
-                        strokeColor: Qt.alpha(mocha.text, floatingWidget.isExpanded ? 0.14 : 0.10)
-                        strokeWidth: 1
-                        Behavior on fillColor { ColorAnimation { duration: 160 } }
-                        Behavior on strokeColor { ColorAnimation { duration: 160 } }
-                    }
-
-                    MouseArea {
-                        id: sidebarDragArea
-                        anchors.fill: parent
-                        anchors.margins: floatingWidget.isExpanded ? -floatingWidget.s(60) : -floatingWidget.s(15) 
-                        hoverEnabled: true
-                        enabled: floatingWidget.isSidebarVisible 
-                        
-                        property real startGlobalX: 0
-                        property real startGlobalY: 0
-
-                        onEntered: hideTimer.stop()
-                        onExited: { if (!pressed && !gridMouseArea.containsMouse) floatingWidget.kickTimer(); }
-                        onPressed: mouse => { 
-                            let gp = mapToItem(edgeTriggers, mouse.x, mouse.y);
-                            startGlobalX = gp.x; 
-                            startGlobalY = gp.y; 
-                            floatingWidget.useGraceTimer = true;
-                        }
-                        onPositionChanged: mouse => {
-                            if (!pressed) return;
-                            let gp = mapToItem(edgeTriggers, mouse.x, mouse.y);
-                            floatingWidget.evaluateDrag(startGlobalX, startGlobalY, gp.x, gp.y);
-                        }
-                        onReleased: { if (!containsMouse) floatingWidget.kickTimer(); }
-                    }
-
-                    FloatingModuleHost {
-                        id: moduleHost
-                        floatingWidget: floatingWidget
-                        mocha: mocha
-                        hideTimer: hideTimer
-                        sidebarDragArea: sidebarDragArea
-                    }
-
-                    Item {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(0, floatingWidget.animSidebarW)
-                        height: Math.max(0, floatingWidget.animSidebarH)
-                        clip: !floatingWidget.isSidebarVisible || floatingWidget.animSidebarW < floatingWidget.sidebarW - 1 || floatingWidget.animSidebarH < floatingWidget.baseSidebarH - 1
-
-                        FloatingTabStrip {
-                            id: tabStrip
-                            floatingWidget: floatingWidget
-                            mocha: mocha
-                            mainHitArea: edgeTriggers
-                            hideTimer: hideTimer
-                        }
-                    }
+                FloatingTabStrip {
+                    id: tabStrip
+                    floatingWidget: floatingWidget
+                    mocha: mocha
+                    mainHitArea: rootStage
+                    hideTimer: hideTimer
                 }
             }
         }

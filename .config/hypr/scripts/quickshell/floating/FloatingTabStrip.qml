@@ -9,9 +9,6 @@ Item {
     required property var mainHitArea
     required property var hideTimer
 
-    property alias expandMouse: expandMouse
-    property alias pinMouse: pinMouse
-
     readonly property real iconCounterRot: floatingWidget.activeEdge === "right" ? 180 : (floatingWidget.activeEdge === "bottom" ? 90 : 0)
 
     x: 0
@@ -28,7 +25,7 @@ Item {
         anchors.bottomMargin: floatingWidget.s(9)
 
         // ---------------------------------------------------------
-        // CONTROL AREA (Expand/Collapse + Pin icon buttons)
+        // CONTROL AREA (Close icon button)
         // ---------------------------------------------------------
         Item {
             id: controlArea
@@ -44,150 +41,45 @@ Item {
                 NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
             }
 
-            // EXPAND / COLLAPSE BUTTON
+            // CLOSE BUTTON
             Rectangle {
-                id: expandButton
+                id: closeButton
                 width: floatingWidget.buttonSize
                 height: floatingWidget.buttonSize
                 radius: floatingWidget.s(7)
                 x: (parent.width - width) / 2
-                y: floatingWidget.activeEdge === "left"
-                    ? 0
-                    : parent.height - height
+                y: 0
 
-                color: floatingWidget.isExpanded
-                    ? Qt.alpha(mocha.mauve, 0.18)
-                    : (expandMouse.containsMouse
-                        ? Qt.alpha(mocha.text, 0.08)
+                color: closeMouse.pressed
+                    ? Qt.alpha(mocha.red, 0.24)
+                    : (closeMouse.containsMouse
+                        ? Qt.alpha(mocha.red, 0.16)
                         : "transparent")
                 border.width: 1
-                border.color: floatingWidget.isExpanded
-                    ? Qt.alpha(mocha.mauve, 0.35)
-                    : (expandMouse.containsMouse ? Qt.alpha(mocha.text, 0.10) : "transparent")
+                border.color: closeMouse.containsMouse
+                    ? Qt.alpha(mocha.red, 0.40)
+                    : "transparent"
 
-                scale: expandMouse.pressed ? 0.96 : 1.0
+                scale: closeMouse.pressed ? 0.94 : 1.0
                 Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 Text {
                     anchors.centerIn: parent
-                    text: "\uF054"
+                    text: "\uF00D"
                     font.family: "Font Awesome 6 Free Solid"
                     font.pixelSize: floatingWidget.s(12)
-                    color: floatingWidget.isExpanded ? mocha.mauve : (expandMouse.containsMouse ? mocha.text : mocha.subtext0)
-                    rotation: floatingWidget.isExpanded ? 180 : 0
-                    Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    color: closeMouse.containsMouse ? mocha.red : mocha.subtext0
                     Behavior on color { ColorAnimation { duration: 150 } }
                 }
 
                 MouseArea {
-                    id: expandMouse
+                    id: closeMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-
-                    property real startGlobalX: 0
-                    property real startGlobalY: 0
-                    property bool isDragging: false
-
-                    onEntered: hideTimer.stop()
-                    onExited: floatingWidget.kickTimer()
-
-                    onPressed: mouse => {
-                        let gp = mapToItem(mainHitArea, mouse.x, mouse.y);
-                        startGlobalX = gp.x;
-                        startGlobalY = gp.y;
-                        isDragging = false;
-                    }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return;
-                        let gp = mapToItem(mainHitArea, mouse.x, mouse.y);
-                        let deltaX = Math.abs(gp.x - startGlobalX);
-                        let deltaY = Math.abs(gp.y - startGlobalY);
-                        if (deltaX > 5 || deltaY > 5) isDragging = true;
-                        floatingWidget.evaluateDrag(startGlobalX, startGlobalY, gp.x, gp.y);
-                    }
-                    onClicked: {
-                        if (!isDragging) {
-                            floatingWidget.isExpanded = !floatingWidget.isExpanded;
-                            floatingWidget.kickTimer();
-                        }
-                    }
-                }
-            }
-
-            // PIN BUTTON
-            Rectangle {
-                id: pinButton
-                width: floatingWidget.buttonSize
-                height: floatingWidget.buttonSize
-                radius: floatingWidget.s(7)
-                x: (parent.width - width) / 2
-                y: floatingWidget.activeEdge === "left"
-                    ? expandButton.y + expandButton.height + floatingWidget.s(8)
-                    : expandButton.y - height - floatingWidget.s(8)
-
-                color: floatingWidget.isPinned
-                    ? Qt.alpha(mocha.mauve, 0.22)
-                    : (pinMouse.pressed
-                        ? Qt.alpha(mocha.mauve, 0.16)
-                        : (pinMouse.containsMouse
-                            ? Qt.alpha(mocha.text, 0.08)
-                            : "transparent"))
-                border.width: 1
-                border.color: floatingWidget.isPinned
-                    ? Qt.alpha(mocha.mauve, 0.45)
-                    : (pinMouse.containsMouse ? Qt.alpha(mocha.text, 0.10) : "transparent")
-
-                scale: pinMouse.pressed ? 0.96 : 1.0
-                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: 150 } }
-                Behavior on border.color { ColorAnimation { duration: 150 } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "\uF08D"
-                    font.family: "Font Awesome 6 Free Solid"
-                    font.pixelSize: floatingWidget.s(12)
-                    rotation: staticContentWrapper.iconCounterRot + (floatingWidget.isPinned ? 0 : 35)
-                    color: floatingWidget.isPinned ? mocha.mauve : (pinMouse.containsMouse ? mocha.text : mocha.subtext0)
-                    Behavior on rotation { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                }
-
-                MouseArea {
-                    id: pinMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-
-                    property real startGlobalX: 0
-                    property real startGlobalY: 0
-                    property bool isDragging: false
-
-                    onEntered: hideTimer.stop()
-                    onExited: floatingWidget.kickTimer()
-
-                    onPressed: mouse => {
-                        let gp = mapToItem(mainHitArea, mouse.x, mouse.y);
-                        startGlobalX = gp.x;
-                        startGlobalY = gp.y;
-                        isDragging = false;
-                    }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return;
-                        let gp = mapToItem(mainHitArea, mouse.x, mouse.y);
-                        let deltaX = Math.abs(gp.x - startGlobalX);
-                        let deltaY = Math.abs(gp.y - startGlobalY);
-                        if (deltaX > 5 || deltaY > 5) isDragging = true;
-                        floatingWidget.evaluateDrag(startGlobalX, startGlobalY, gp.x, gp.y);
-                    }
-                    onClicked: {
-                        if (!isDragging) {
-                            floatingWidget.isPinned = !floatingWidget.isPinned;
-                        }
-                    }
+                    onClicked: floatingWidget.closePanel()
                 }
             }
         }
@@ -310,18 +202,24 @@ Item {
                         let gp = mapToItem(mainHitArea, mouse.x, mouse.y);
                         let deltaX = Math.abs(gp.x - startGlobalX);
                         let deltaY = Math.abs(gp.y - startGlobalY);
-                        if (deltaX > 5 || deltaY > 5) isDragging = true;
-                        floatingWidget.evaluateDrag(startGlobalX, startGlobalY, gp.x, gp.y);
+                        if (!isDragging && (deltaX > 5 || deltaY > 5)) {
+                            isDragging = true;
+                            floatingWidget.beginDrag();
+                        }
+                        if (isDragging) {
+                            floatingWidget.updateDrag(startGlobalX, startGlobalY, gp.x, gp.y);
+                        }
+                    }
+                    onReleased: {
+                        if (isDragging) floatingWidget.endDrag();
+                    }
+                    onCanceled: {
+                        if (isDragging) floatingWidget.endDrag();
                     }
                     onClicked: {
-                        if (!isDragging) {
-                            if (!barPill.isActive) {
-                                floatingWidget.activeIndex = index;
-                                floatingWidget.isExpanded = true;
-                            } else {
-                                floatingWidget.isExpanded = !floatingWidget.isExpanded;
-                            }
-                            floatingWidget.kickTimer();
+                        if (!isDragging && !barPill.isActive) {
+                            floatingWidget.activeIndex = index;
+                            floatingWidget.isExpanded = true;
                         }
                     }
                 }

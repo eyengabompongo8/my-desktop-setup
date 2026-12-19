@@ -566,6 +566,51 @@ Item {
                     }
                 }
             }
+
+            // --- CLEAR ALL PILL ---
+            Rectangle {
+                width: s(44)
+                height: s(44)
+                radius: s(12)
+                color: root.panelBgColor
+                border.width: 1
+                border.color: clearCanvasMouse.containsMouse
+                    ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.red) ? Qt.alpha(mochaColors.red, 0.45) : Qt.rgba(0.95, 0.55, 0.66, 0.45))
+                    : root.panelBorderColor
+
+                Rectangle {
+                    anchors.centerIn: parent; width: s(32); height: s(32); radius: s(8); z: -1
+                    color: clearCanvasMouse.containsMouse
+                        ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.red) ? Qt.alpha(mochaColors.red, 0.16) : Qt.rgba(0.95, 0.55, 0.66, 0.16))
+                        : "transparent"
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "\uF1F8"
+                    font.family: root.iconFont
+                    font.pixelSize: s(14)
+                    color: clearCanvasMouse.containsMouse
+                        ? ((typeof mochaColors !== "undefined" && mochaColors && mochaColors.red) ? mochaColors.red : "#f38ba8")
+                        : root.baseTextColor
+                    opacity: clearCanvasMouse.pressed ? 0.5 : 1.0
+                }
+
+                MouseArea {
+                    id: clearCanvasMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.commitAction({ type: "clear" });
+                        drawCanvas._queue = [];
+                        drawCanvas._clearPending = true;
+                        drawCanvas.requestPaint();
+                        root.showColorPicker = false;
+                        root.showSizeConfig = false;
+                    }
+                }
+            }
         }
 
         // =========================================================

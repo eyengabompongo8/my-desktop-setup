@@ -42,8 +42,10 @@ if [[ "$ACTION" == "action_latest" || "$ACTION" == "activate_latest" ]]; then
 fi
 
 if [[ "$ACTION" == "close" ]]; then
-    if [[ "$TARGET" == "emoji" || "$TARGET" == "monitors" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" ]]; then
-        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call "$TARGET" close >/dev/null 2>&1
+    if [[ "$TARGET" == "emoji" || "$TARGET" == "monitors" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" || "$TARGET" == "floating" || "$TARGET" == "quickactions" ]]; then
+        IPC_TARGET="$TARGET"
+        [[ "$TARGET" == "quickactions" ]] && IPC_TARGET="floating"
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call "$IPC_TARGET" close >/dev/null 2>&1
         exit 0
     fi
     quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
@@ -55,6 +57,7 @@ if [[ "$ACTION" == "close" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call calendar close >/dev/null 2>&1 &
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call music close >/dev/null 2>&1 &
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call nba close >/dev/null 2>&1 &
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call floating close >/dev/null 2>&1 &
     fi
     
     if [[ "$TARGET" == "network" || "$TARGET" == "all" || -z "$TARGET" ]]; then
@@ -75,6 +78,34 @@ if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
 
     if [[ "$TARGET" == "topbar" || "$TARGET" == "bar" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar toggleBar >/dev/null 2>&1
+        exit 0
+    fi
+
+    if [[ "$TARGET" == "floating" || "$TARGET" == "quickactions" ]]; then
+        CUR_JSON=$(hyprctl cursorpos -j 2>/dev/null || echo '{"x":-1,"y":-1}')
+        MONS_JSON=$(hyprctl monitors -j 2>/dev/null || echo '[]')
+        read -r MON_NAME LOCAL_X LOCAL_Y < <(
+            jq -rn --argjson cur "$CUR_JSON" --argjson mons "$MONS_JSON" '
+                def logical_size:
+                    if (.transform // 0) % 2 == 1 then
+                        { w: (.height / (.scale // 1)), h: (.width / (.scale // 1)) }
+                    else
+                        { w: (.width / (.scale // 1)), h: (.height / (.scale // 1)) }
+                    end;
+                ($mons | map(select(
+                    logical_size as $sz |
+                    ($cur.x >= .x and $cur.x < (.x + $sz.w) and $cur.y >= .y and $cur.y < (.y + $sz.h))
+                )) | .[0]) // ($mons | map(select(.focused)) | .[0]) // ($mons | .[0]) as $m |
+                if $m then
+                    "\($m.name) \((($cur.x - $m.x) | floor)) \((($cur.y - $m.y) | floor))"
+                else
+                    " -1 -1"
+                end
+            '
+        )
+        IPC_FN="toggleAt"
+        [[ "$ACTION" == "open" ]] && IPC_FN="openAt"
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call floating "$IPC_FN" "${MON_NAME:-}" "${LOCAL_X:--1}" "${LOCAL_Y:--1}" >/dev/null 2>&1
         exit 0
     fi
 
