@@ -46,8 +46,8 @@ elif [ -n "$node_desc" ]; then
     dev_name="$node_desc"
 fi
 
-# --- 3. DISCOVER ALL RUNNING PLAYERS (Stably Sorted) ---
-ALL_PLAYERS_RAW=$($PT -l 2>/dev/null | sort -u)
+# --- 3. DISCOVER ALL RUNNING PLAYERS (Preserve playerctld MRU Order) ---
+ALL_PLAYERS_RAW=$($PT -l 2>/dev/null | awk '!seen[$0]++')
 
 players_json_arr=()
 primary_idx=-1
@@ -89,7 +89,7 @@ if [ -n "$ALL_PLAYERS_RAW" ]; then
             p_len_sec=0
         fi
 
-        if [ "$p_status" = "Playing" ] && [ -n "$p_pos_micro" ] && [ "$p_pos_micro" -gt 0 ] 2>/dev/null; then
+        if [ "$p_status" != "Stopped" ] && [ -n "$p_pos_micro" ] && [ "$p_pos_micro" -gt 0 ] 2>/dev/null; then
             p_pos_sec=$((p_pos_micro / 1000000))
         else
             p_pos_sec=0

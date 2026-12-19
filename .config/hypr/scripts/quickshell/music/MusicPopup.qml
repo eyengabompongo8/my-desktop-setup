@@ -108,7 +108,9 @@ Item {
     // DATA STATE & STABLE LIST MODEL
     // -------------------------------------------------------------------------
     ListModel { id: playersModel }
+    property var playerOrder: []
     property var seekingPlayers: ({})
+    property var seekHoldUntil: ({})
 
     property var eqData: ({
         "b1": 0, "b2": 0, "b3": 0, "b4": 0, "b5": 0,
@@ -128,15 +130,55 @@ Item {
             }];
         }
 
+        // Assign stable IDs (handles duplicate playerNames cleanly) and keep order fixed while open
+        let nameCounts = {};
+        let keyed = [];
+        let presentIds = {};
+        for (let i = 0; i < arr.length; i++) {
+            let base = arr[i].playerName || arr[i].source || "player";
+            nameCounts[base] = (nameCounts[base] || 0) + 1;
+            let stableId = nameCounts[base] > 1 ? (base + "#" + nameCounts[base]) : base;
+            presentIds[stableId] = true;
+            keyed.push({ id: stableId, data: arr[i] });
+        }
+
+        // Preserve existing order while popup is open; prune gone players and append new ones
+        let nextOrder = [];
+        let inOrder = {};
+        for (let i = 0; i < root.playerOrder.length; i++) {
+            let oid = root.playerOrder[i];
+            if (presentIds[oid]) {
+                nextOrder.push(oid);
+                inOrder[oid] = true;
+            }
+        }
+        for (let i = 0; i < keyed.length; i++) {
+            let kid = keyed[i].id;
+            if (!inOrder[kid]) {
+                nextOrder.push(kid);
+                inOrder[kid] = true;
+            }
+        }
+        root.playerOrder = nextOrder;
+
+        let byId = {};
+        for (let i = 0; i < keyed.length; i++) {
+            byId[keyed[i].id] = keyed[i].data;
+        }
+        let orderedArr = [];
+        for (let i = 0; i < nextOrder.length; i++) {
+            orderedArr.push(byId[nextOrder[i]]);
+        }
+
         // Trim excess rows if player count shrank
-        while (playersModel.count > arr.length) {
+        while (playersModel.count > orderedArr.length) {
             playersModel.remove(playersModel.count - 1);
         }
 
-        // Insert or update each player slot by unique index key so duplicate playerNames (e.g. multiple browser instances) never collide
-        for (let i = 0; i < arr.length; i++) {
-            let d = arr[i];
-            let pKey = (d.playerName || d.source || "player") + "#" + i;
+        // Insert or update each player slot in fixed widget order
+        for (let i = 0; i < orderedArr.length; i++) {
+            let d = orderedArr[i];
+            let pKey = nextOrder[i];
             let obj = {
                 playerKey: pKey,
                 playerName: d.playerName || "",
@@ -154,12 +196,37 @@ Item {
                 artUrl: d.artUrl || ""
             };
 
+            // Preserve optimistic seek values across polls and MRU reordering
+            let held = root.seekHoldUntil[d.playerName];
+            if (held) {
+                if (Date.now() >= held.until || (held.title && d.title && held.title !== d.title)) {
+                    let sh = Object.assign({}, root.seekHoldUntil);
+                    delete sh[d.playerName];
+                    root.seekHoldUntil = sh;
+                    held = null;
+                } else {
+                    obj.percent = held.percent;
+                    if (held.positionStr) obj.positionStr = held.positionStr;
+                    if (held.timeStr) obj.timeStr = held.timeStr;
+                    if (obj.lengthSec <= 0 && held.lengthSec > 0) {
+                        obj.lengthSec = held.lengthSec;
+                        obj.lengthStr = held.lengthStr;
+                    }
+                }
+            }
+
             if (i >= playersModel.count) {
                 playersModel.append(obj);
             } else {
+                let prev = playersModel.get(i);
+                let isActivelyDragging = Boolean(root.seekingPlayers[d.playerName]);
+                let sameTrack = (prev.playerName === obj.playerName && prev.title === obj.title);
+                let transientEmptyDuration = (sameTrack && prev.lengthSec > 0 && obj.lengthSec <= 0);
+
                 for (let key in obj) {
-                    if (key === "percent" && root.seekingPlayers[pKey]) continue;
-                    if (playersModel.get(i)[key] !== obj[key]) {
+                    if (isActivelyDragging && (key === "percent" || key === "positionStr" || key === "timeStr")) continue;
+                    if (transientEmptyDuration && (key === "lengthSec" || key === "lengthStr" || key === "positionStr" || key === "timeStr" || key === "percent")) continue;
+                    if (prev[key] !== obj[key]) {
                         playersModel.setProperty(i, key, obj[key]);
                     }
                 }
@@ -182,6 +249,80 @@ Item {
     // --- UTILITIES & OPTIMISTIC UPDATES ---
     function execCmd(cmdStr) {
         Quickshell.execDetached(["bash", "-c", cmdStr]);
+    }
+
+    function formatSeconds(sec) {
+        let s = Math.max(0, Math.round(sec));
+        let m = Math.floor(s / 60);
+        let r = s % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+    }
+
+    function movePlayer(fromIdx, toIdx) {
+        if (fromIdx === toIdx) return;
+        if (fromIdx < 0 || toIdx < 0 || fromIdx >= playersModel.count || toIdx >= playersModel.count) return;
+        let nextOrder = root.playerOrder.slice();
+        if (fromIdx < nextOrder.length && toIdx < nextOrder.length) {
+            let moved = nextOrder.splice(fromIdx, 1)[0];
+            nextOrder.splice(toIdx, 0, moved);
+            root.playerOrder = nextOrder;
+        }
+        playersModel.move(fromIdx, toIdx, 1);
+    }
+
+    function beginSeek(playerName) {
+        let sp = Object.assign({}, root.seekingPlayers);
+        sp[playerName] = true;
+        root.seekingPlayers = sp;
+    }
+
+    function commitSeek(playerName, trackTitle, targetPercent, lengthSec) {
+        let clamped = Math.max(0, Math.min(100, Number(targetPercent) || 0));
+
+        // Resolve best known length & strings from model in case of transient zero
+        let effLen = Number(lengthSec) || 0;
+        let effLenStr = "";
+        let matchIdx = -1;
+        for (let i = 0; i < playersModel.count; i++) {
+            let item = playersModel.get(i);
+            if (item.playerName === playerName && (!trackTitle || item.title === trackTitle)) {
+                matchIdx = i;
+                if (effLen <= 0 && item.lengthSec > 0) effLen = item.lengthSec;
+                effLenStr = item.lengthStr || "";
+                break;
+            }
+        }
+
+        let posStr = effLen > 0 ? root.formatSeconds((effLen * clamped) / 100) : "";
+        let timeStr = (posStr && effLenStr) ? (posStr + " / " + effLenStr) : "";
+
+        // Hold polling overwrites (survives MRU reordering because keyed by playerName)
+        let sh = Object.assign({}, root.seekHoldUntil);
+        sh[playerName] = {
+            until: Date.now() + 1500,
+            title: trackTitle || "",
+            percent: clamped,
+            positionStr: posStr,
+            timeStr: timeStr,
+            lengthSec: effLen,
+            lengthStr: effLenStr
+        };
+        root.seekHoldUntil = sh;
+
+        let sp = Object.assign({}, root.seekingPlayers);
+        delete sp[playerName];
+        root.seekingPlayers = sp;
+
+        // Optimistically update the model so the slider and timestamp stay put
+        if (matchIdx >= 0) {
+            playersModel.setProperty(matchIdx, "percent", clamped);
+            if (posStr) playersModel.setProperty(matchIdx, "positionStr", posStr);
+            if (timeStr) playersModel.setProperty(matchIdx, "timeStr", timeStr);
+        }
+
+        if (effLen > 0) {
+            root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek " + clamped.toFixed(2) + " " + effLen + " \"" + playerName + "\"");
+        }
     }
 
     function setBandOptimistically(bandIdx, rawVal) {
@@ -277,6 +418,139 @@ Item {
                         try { root.eqData = JSON.parse(outStr); } catch (e) {}
                     }
                 }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // REUSABLE SEEK SLIDER (Animated on click & playback, 1:1 on drag)
+    // -------------------------------------------------------------------------
+    component SeekSlider: Item {
+        id: seekBar
+        property real modelPercent: 0
+        property real lengthSec: 0
+        property string playerName: ""
+        property string trackTitle: ""
+        property bool compact: false
+        property bool isPlaying: false
+
+        property bool isDragging: false
+        property real pressStartX: 0
+        property real targetPercent: modelPercent
+
+        onModelPercentChanged: {
+            if (!seekMouse.pressed) {
+                targetPercent = modelPercent;
+            }
+        }
+
+        property real displayPercent: targetPercent
+        Behavior on displayPercent {
+            enabled: !seekBar.isDragging
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
+
+        readonly property real visualRatio: Math.max(0, Math.min(1, displayPercent / 100))
+        readonly property real handleSize: compact
+            ? ((seekMouse.containsMouse || seekMouse.pressed) ? root.s(12) : root.s(10))
+            : ((seekMouse.containsMouse || seekMouse.pressed) ? root.s(14) : root.s(11))
+        readonly property real trackHeight: compact
+            ? root.s(5)
+            : ((seekMouse.containsMouse || seekMouse.pressed) ? root.s(8) : root.s(6))
+
+        function percentForX(mx) {
+            let usable = Math.max(1, width - handleSize);
+            let clampedX = Math.max(0, Math.min(usable, mx - handleSize / 2));
+            return (clampedX / usable) * 100;
+        }
+
+        // Recessed Track
+        Rectangle {
+            id: trackBg
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: seekBar.trackHeight
+            radius: height / 2
+            color: Qt.alpha(root.crust, 0.55)
+            border.width: 1
+            border.color: Qt.alpha(root.text, seekBar.compact ? 0.08 : 0.10)
+            Behavior on height { NumberAnimation { duration: 140 } }
+
+            // Single-player gradient fill
+            Rectangle {
+                visible: !seekBar.compact
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                height: parent.height
+                width: seekBar.visualRatio > 0.005 ? Math.max(height, parent.width * seekBar.visualRatio) : 0
+                radius: parent.radius
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: root.blue }
+                    GradientStop { position: 1.0; color: root.mauve }
+                }
+            }
+
+            // Compact solid fill
+            Rectangle {
+                visible: seekBar.compact
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                height: parent.height
+                width: seekBar.visualRatio > 0.005 ? Math.max(height, parent.width * seekBar.visualRatio) : 0
+                radius: parent.radius
+                color: seekBar.isPlaying ? root.mauve : root.overlay1
+            }
+        }
+
+        // Circular Handle
+        Rectangle {
+            id: thumb
+            width: seekBar.handleSize
+            height: width
+            radius: width / 2
+            x: seekBar.visualRatio * Math.max(0, seekBar.width - width)
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.text
+            border.width: seekBar.compact ? root.s(1.5) : root.s(2)
+            border.color: root.crust
+            Behavior on width { NumberAnimation { duration: 140 } }
+        }
+
+        MouseArea {
+            id: seekMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            preventStealing: true
+
+            onPressed: (mouse) => {
+                seekBar.isDragging = false;
+                seekBar.pressStartX = mouse.x;
+                root.beginSeek(seekBar.playerName);
+                seekBar.targetPercent = seekBar.percentForX(mouse.x);
+            }
+
+            onPositionChanged: (mouse) => {
+                if (!pressed) return;
+                if (!seekBar.isDragging && Math.abs(mouse.x - seekBar.pressStartX) > 4) {
+                    seekBar.isDragging = true;
+                }
+                seekBar.targetPercent = seekBar.percentForX(mouse.x);
+            }
+
+            onReleased: {
+                seekBar.isDragging = false;
+                root.commitSeek(seekBar.playerName, seekBar.trackTitle, seekBar.targetPercent, seekBar.lengthSec);
+            }
+
+            onCanceled: {
+                seekBar.isDragging = false;
+                let sp = Object.assign({}, root.seekingPlayers);
+                delete sp[seekBar.playerName];
+                root.seekingPlayers = sp;
+                seekBar.targetPercent = seekBar.modelPercent;
             }
         }
     }
@@ -458,6 +732,10 @@ Item {
                             spacing: root.s(8)
                             model: playersModel
 
+                            displaced: Transition {
+                                NumberAnimation { property: "y"; duration: 180; easing.type: Easing.OutCubic }
+                            }
+
                             WheelHandler {
                                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                                 onWheel: (event) => {
@@ -505,6 +783,8 @@ Item {
                                 height: isCompact ? root.s(88) : root.s(158)
                                 readonly property bool isPlaying: model.status === "Playing"
                                 readonly property bool hasRealArt: model.artUrl && !String(model.artUrl).endsWith("placeholder_blank.png")
+                                property bool isBeingDragged: false
+                                z: isBeingDragged ? 10 : 0
 
                                 // ---------------------------------------------
                                 // MODE 1: SINGLE PLAYER HERO CARD
@@ -711,68 +991,16 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: root.s(4)
 
-                                                Slider {
+                                                SeekSlider {
                                                     id: singleProgBar
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: root.s(18)
-                                                    from: 0; to: 100
-                                                    value: pressed ? value : model.percent
-
-                                                    Behavior on value {
-                                                        enabled: !singleProgBar.pressed
-                                                        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-                                                    }
-
-                                                    onPressedChanged: {
-                                                        let sp = Object.assign({}, root.seekingPlayers);
-                                                        if (pressed) {
-                                                            sp[model.playerKey] = true;
-                                                            root.seekingPlayers = sp;
-                                                        } else {
-                                                            delete sp[model.playerKey];
-                                                            root.seekingPlayers = sp;
-                                                            root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek " + value.toFixed(2) + " " + model.lengthSec + " \"" + model.playerName + "\"");
-                                                        }
-                                                    }
-
-                                                    background: Rectangle {
-                                                        x: singleProgBar.leftPadding
-                                                        y: singleProgBar.topPadding + (singleProgBar.availableHeight - height) / 2
-                                                        width: singleProgBar.availableWidth
-                                                        height: singleProgBar.hovered || singleProgBar.pressed ? root.s(8) : root.s(6)
-                                                        radius: height / 2
-                                                        color: Qt.alpha(root.crust, 0.55)
-                                                        border.width: 1
-                                                        border.color: Qt.alpha(root.text, 0.10)
-                                                        Behavior on height { NumberAnimation { duration: 140 } }
-
-                                                        Rectangle {
-                                                            anchors.left: parent.left
-                                                            anchors.verticalCenter: parent.verticalCenter
-                                                            height: parent.height
-                                                            width: singleProgBar.visualPosition > 0.005 ? Math.max(height, parent.width * singleProgBar.visualPosition) : 0
-                                                            radius: parent.radius
-                                                            gradient: Gradient {
-                                                                orientation: Gradient.Horizontal
-                                                                GradientStop { position: 0.0; color: root.blue }
-                                                                GradientStop { position: 1.0; color: root.mauve }
-                                                            }
-                                                        }
-                                                    }
-
-                                                    handle: Rectangle {
-                                                        x: singleProgBar.leftPadding + singleProgBar.visualPosition * (singleProgBar.availableWidth - width)
-                                                        y: singleProgBar.topPadding + (singleProgBar.availableHeight - height) / 2
-                                                        implicitWidth: singleProgBar.hovered || singleProgBar.pressed ? root.s(14) : root.s(11)
-                                                        implicitHeight: implicitWidth
-                                                        width: implicitWidth
-                                                        height: implicitHeight
-                                                        radius: width / 2
-                                                        color: root.text
-                                                        border.width: root.s(2)
-                                                        border.color: root.crust
-                                                        Behavior on implicitWidth { NumberAnimation { duration: 140 } }
-                                                    }
+                                                    modelPercent: model.percent
+                                                    lengthSec: model.lengthSec
+                                                    playerName: model.playerName
+                                                    trackTitle: model.title
+                                                    compact: false
+                                                    isPlaying: cardRoot.isPlaying
                                                 }
 
                                                 RowLayout {
@@ -842,12 +1070,21 @@ Item {
                                 // MODE 2: MULTI-PLAYER STACKED CARD
                                 // ---------------------------------------------
                                 Rectangle {
-                                    anchors.fill: parent
+                                    id: compactCard
+                                    width: parent.width
+                                    height: parent.height
+                                    x: 0
+                                    y: 0
                                     visible: cardRoot.isCompact
                                     radius: root.s(11)
-                                    color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.10) : root.cardBg
+                                    scale: cardRoot.isBeingDragged ? 1.015 : 1.0
+                                    color: cardRoot.isBeingDragged
+                                        ? Qt.alpha(root.mauve, 0.16)
+                                        : (cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.10) : root.cardBg)
                                     border.width: 1
-                                    border.color: cardRoot.isPlaying ? Qt.alpha(root.mauve, 0.5) : root.hairline
+                                    border.color: (cardRoot.isBeingDragged || cardRoot.isPlaying) ? Qt.alpha(root.mauve, 0.55) : root.hairline
+                                    Behavior on y { enabled: !cardRoot.isBeingDragged; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                                     Behavior on color { ColorAnimation { duration: 180 } }
                                     Behavior on border.color { ColorAnimation { duration: 180 } }
 
@@ -866,11 +1103,81 @@ Item {
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: root.s(12)
+                                        anchors.leftMargin: root.s(8)
                                         anchors.rightMargin: root.s(12)
                                         anchors.topMargin: root.s(10)
                                         anchors.bottomMargin: root.s(10)
-                                        spacing: root.s(11)
+                                        spacing: root.s(9)
+
+                                        // Drag Handle (6-dot grip)
+                                        Item {
+                                            id: dragHandle
+                                            Layout.preferredWidth: root.s(14)
+                                            Layout.fillHeight: true
+
+                                            Grid {
+                                                anchors.centerIn: parent
+                                                columns: 2
+                                                rowSpacing: root.s(3)
+                                                columnSpacing: root.s(3)
+                                                Repeater {
+                                                    model: 6
+                                                    Rectangle {
+                                                        width: root.s(2.5)
+                                                        height: root.s(2.5)
+                                                        radius: width / 2
+                                                        color: cardRoot.isBeingDragged
+                                                            ? root.mauve
+                                                            : (dragMa.containsMouse ? root.text : root.overlay0)
+                                                        Behavior on color { ColorAnimation { duration: 140 } }
+                                                    }
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: dragMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                preventStealing: true
+                                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                                                property real pressOffsetInCard: 0
+
+                                                onPressed: (mouse) => {
+                                                    let ptInCard = dragMa.mapToItem(cardRoot, mouse.x, mouse.y);
+                                                    pressOffsetInCard = ptInCard.y;
+                                                    cardRoot.isBeingDragged = true;
+                                                }
+
+                                                onPositionChanged: (mouse) => {
+                                                    if (!pressed) return;
+                                                    let ptInList = dragMa.mapToItem(mediaListView.contentItem, mouse.x, mouse.y);
+                                                    let newY = ptInList.y - cardRoot.y - pressOffsetInCard;
+                                                    let minY = -cardRoot.y;
+                                                    let maxY = Math.max(0, mediaListView.contentHeight - cardRoot.height) - cardRoot.y;
+                                                    compactCard.y = Math.max(minY, Math.min(maxY, newY));
+
+                                                    let step = cardRoot.height + mediaListView.spacing;
+                                                    let centerInList = cardRoot.y + compactCard.y + cardRoot.height / 2;
+                                                    let targetIdx = Math.max(0, Math.min(playersModel.count - 1, Math.floor(centerInList / step)));
+                                                    if (targetIdx !== index) {
+                                                        root.movePlayer(index, targetIdx);
+                                                        let updatedY = ptInList.y - cardRoot.y - pressOffsetInCard;
+                                                        compactCard.y = Math.max(-cardRoot.y, Math.min(Math.max(0, mediaListView.contentHeight - cardRoot.height) - cardRoot.y, updatedY));
+                                                    }
+                                                }
+
+                                                onReleased: {
+                                                    cardRoot.isBeingDragged = false;
+                                                    compactCard.y = 0;
+                                                }
+
+                                                onCanceled: {
+                                                    cardRoot.isBeingDragged = false;
+                                                    compactCard.y = 0;
+                                                }
+                                            }
+                                        }
 
                                         // Cover Art
                                         Rectangle {
@@ -1026,62 +1333,16 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: root.s(8)
 
-                                                Slider {
+                                                SeekSlider {
                                                     id: compactProgBar
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: root.s(14)
-                                                    from: 0; to: 100
-                                                    value: pressed ? value : model.percent
-
-                                                    Behavior on value {
-                                                        enabled: !compactProgBar.pressed
-                                                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-                                                    }
-
-                                                    onPressedChanged: {
-                                                        let sp = Object.assign({}, root.seekingPlayers);
-                                                        if (pressed) {
-                                                            sp[model.playerKey] = true;
-                                                            root.seekingPlayers = sp;
-                                                        } else {
-                                                            delete sp[model.playerKey];
-                                                            root.seekingPlayers = sp;
-                                                            root.execCmd("$HOME/.config/hypr/scripts/quickshell/music/player_control.sh seek " + value.toFixed(2) + " " + model.lengthSec + " \"" + model.playerName + "\"");
-                                                        }
-                                                    }
-
-                                                    background: Rectangle {
-                                                        x: compactProgBar.leftPadding
-                                                        y: compactProgBar.topPadding + (compactProgBar.availableHeight - height) / 2
-                                                        width: compactProgBar.availableWidth
-                                                        height: root.s(5)
-                                                        radius: height / 2
-                                                        color: Qt.alpha(root.crust, 0.55)
-                                                        border.width: 1
-                                                        border.color: Qt.alpha(root.text, 0.08)
-
-                                                        Rectangle {
-                                                            anchors.left: parent.left
-                                                            anchors.verticalCenter: parent.verticalCenter
-                                                            height: parent.height
-                                                            width: compactProgBar.visualPosition > 0.005 ? Math.max(height, parent.width * compactProgBar.visualPosition) : 0
-                                                            radius: parent.radius
-                                                            color: cardRoot.isPlaying ? root.mauve : root.overlay1
-                                                        }
-                                                    }
-
-                                                    handle: Rectangle {
-                                                        x: compactProgBar.leftPadding + compactProgBar.visualPosition * (compactProgBar.availableWidth - width)
-                                                        y: compactProgBar.topPadding + (compactProgBar.availableHeight - height) / 2
-                                                        implicitWidth: root.s(10)
-                                                        implicitHeight: root.s(10)
-                                                        width: root.s(10)
-                                                        height: root.s(10)
-                                                        radius: root.s(5)
-                                                        color: root.text
-                                                        border.width: root.s(1.5)
-                                                        border.color: root.crust
-                                                    }
+                                                    modelPercent: model.percent
+                                                    lengthSec: model.lengthSec
+                                                    playerName: model.playerName
+                                                    trackTitle: model.title
+                                                    compact: true
+                                                    isPlaying: cardRoot.isPlaying
                                                 }
 
                                                 Text {
