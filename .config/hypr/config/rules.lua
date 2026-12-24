@@ -22,6 +22,7 @@ hl.layer_rule({ match = { namespace = "^(qs-focustime)$" }, blur = true, ignore_
 hl.layer_rule({ match = { namespace = "^(qs-calendar)$" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "^(qs-music)$" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "^(qs-nba)$" }, blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ match = { namespace = "^(qs-switcher)$" }, blur = true, ignore_alpha = 0.2, no_anim = true })
 
 -- Window rules
 hl.window_rule({

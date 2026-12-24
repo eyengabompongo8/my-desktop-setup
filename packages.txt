@@ -93,6 +93,9 @@ python
 python-websockets
 pyenv
 
+# --- Rust Toolchain ---
+rust
+
 # --- Applications ---
 btop
 spotify

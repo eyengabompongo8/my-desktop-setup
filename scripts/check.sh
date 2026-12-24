@@ -60,7 +60,7 @@ log_header "1. Validating Shell Scripts"
 
 check_bash_syntax() {
   local files
-  mapfile -t files < <(find . -type f -name "*.sh" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.sh" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
@@ -80,7 +80,7 @@ check_shellcheck() {
     return 0
   fi
   local files
-  mapfile -t files < <(find . -type f -name "*.sh" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.sh" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   shellcheck -x -P "$REPO_DIR" --severity=error "${files[@]}"
 }
 run_check "Shell static analysis (shellcheck)" check_shellcheck
@@ -104,7 +104,7 @@ check_qml() {
     return 0
   fi
   local files
-  mapfile -t files < <(find . -type f -name "*.qml" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.qml" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
@@ -119,7 +119,7 @@ log_header "3. Validating Python Scripts"
 
 check_python_ast() {
   local files
-  mapfile -t files < <(find . -type f -name "*.py" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.py" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
@@ -153,7 +153,7 @@ check_lua_syntax() {
     return 0
   fi
   local files
-  mapfile -t files < <(find . -type f -name "*.lua" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.lua" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
@@ -173,7 +173,7 @@ log_header "5. Validating JSON, YAML & TOML Data"
 
 check_json() {
   local files
-  mapfile -t files < <(find . -type f -name "*.json" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.json" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   for f in "${files[@]}"; do
     if command -v jq &>/dev/null; then
       jq . "$f" >/dev/null || return 1
@@ -187,7 +187,7 @@ run_check "JSON data validation" check_json
 
 check_yaml() {
   local files
-  mapfile -t files < <(find . -type f \( -name "*.yaml" -o -name "*.yml" \) -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f \( -name "*.yaml" -o -name "*.yml" \) -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
@@ -201,7 +201,7 @@ run_check "YAML data validation (PyYAML)" check_yaml
 
 check_toml() {
   local files
-  mapfile -t files < <(find . -type f -name "*.toml" -not -path "./.agents/*" -not -path "./.git/*")
+  mapfile -t files < <(find . -type f -name "*.toml" -not -path "./.agents/*" -not -path "./.git/*" -not -path "./tools/*/target/*")
   if [ ${#files[@]} -eq 0 ]; then
     return 0
   fi
@@ -292,6 +292,53 @@ check_installer_dryrun() {
   ./install.sh --dry-run >/dev/null
 }
 run_check "Installer execution (install.sh --dry-run)" check_installer_dryrun
+
+# ------------------------------------------------------------------------------
+# 9. Validating Rust Tools
+# ------------------------------------------------------------------------------
+log_header "9. Validating Rust Tools"
+
+check_rust_fmt() {
+  local manifest="$REPO_DIR/tools/qs-switcher/Cargo.toml"
+  if [ ! -f "$manifest" ]; then
+    return 0
+  fi
+  if ! command -v cargo &>/dev/null || ! cargo fmt --version &>/dev/null; then
+    echo "    cargo fmt not installed"
+    CHECK_SKIPPED=1
+    return 0
+  fi
+  cargo fmt --manifest-path "$manifest" --check
+}
+run_check "Rust formatting check (rustfmt)" check_rust_fmt
+
+check_rust_tests() {
+  local manifest="$REPO_DIR/tools/qs-switcher/Cargo.toml"
+  if [ ! -f "$manifest" ]; then
+    return 0
+  fi
+  if ! command -v cargo &>/dev/null; then
+    echo "    cargo not installed"
+    CHECK_SKIPPED=1
+    return 0
+  fi
+  cargo test --manifest-path "$manifest" --quiet
+}
+run_check "Rust unit tests (qs-switcher)" check_rust_tests
+
+check_rust_clippy() {
+  local manifest="$REPO_DIR/tools/qs-switcher/Cargo.toml"
+  if [ ! -f "$manifest" ]; then
+    return 0
+  fi
+  if ! command -v cargo &>/dev/null || ! cargo clippy --version &>/dev/null; then
+    echo "    cargo clippy not installed"
+    CHECK_SKIPPED=1
+    return 0
+  fi
+  cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
+}
+run_check "Rust static analysis (clippy)" check_rust_clippy
 
 # ------------------------------------------------------------------------------
 # Summary

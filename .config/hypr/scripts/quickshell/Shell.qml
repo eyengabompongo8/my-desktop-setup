@@ -7,6 +7,7 @@ import "focustime"
 import "calendar"
 import "music"
 import "nba"
+import "windowswitcher"
 
 ShellRoot {
     Connections {
@@ -24,6 +25,7 @@ ShellRoot {
     Floating {}
     ScreenCorners {}
     Osd {}
+    WindowSwitcherWindow {}
     MonitorWindow {}
     EmojiWindow {}
     FocusTimeWindow {}

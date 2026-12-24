@@ -421,6 +421,7 @@ deploy_dotfiles() {
     log_ok "[DRY RUN] Would deploy ~/.local hierarchy"
     log_ok "[DRY RUN] Would deploy ~/.zshrc & ~/.p10k.zsh"
     log_ok "[DRY RUN] Would initialize settings and compile Hyprland Lua templates"
+    log_ok "[DRY RUN] Would build and install Rust helper binaries (qs-switcher)"
     log_ok "[DRY RUN] Would deploy Hyprland AI skills"
     return 0
   fi
@@ -486,6 +487,9 @@ deploy_dotfiles() {
     log_ok "Compiled Hyprland templates -> config/*.lua"
   fi
 
+  # Build & install Rust helper binaries
+  build_rust_tools
+
   # Ensure scripts are executable
   find "$TARGET_CONFIG_DIR/hypr/scripts" -type f -name "*.sh" -exec chmod +x {} + 2>/dev/null || true
   [ -d "$HOME/.local/bin" ] && chmod +x "$HOME/.local/bin/"* 2>/dev/null || true
@@ -499,6 +503,25 @@ deploy_dotfiles() {
 
   # Deploy agent skills
   deploy_skills
+}
+
+build_rust_tools() {
+  local manifest="$REPO_DIR/tools/qs-switcher/Cargo.toml"
+  if [ ! -f "$manifest" ]; then
+    return 0
+  fi
+
+  if ! command -v cargo &>/dev/null; then
+    log_skip "cargo not found; skipped building qs-switcher"
+    return 0
+  fi
+
+  if cargo build --release --manifest-path "$manifest" >/dev/null 2>&1 && \
+     install -Dm755 "$REPO_DIR/tools/qs-switcher/target/release/qs-switcher" "$HOME/.local/bin/qs-switcher"; then
+    log_ok "Built & installed qs-switcher (~/.local/bin)"
+  else
+    log_fail "Failed to build qs-switcher"
+  fi
 }
 
 deploy_skills() {

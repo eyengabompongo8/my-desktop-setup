@@ -28,7 +28,6 @@ Item {
 
     Component.onCompleted: {
         Qt.callLater(() => preloadWidget("settings"));
-        Qt.callLater(() => preloadWidget("windowswitcher"));
         preloadStaggerTimer.start();
     }
 

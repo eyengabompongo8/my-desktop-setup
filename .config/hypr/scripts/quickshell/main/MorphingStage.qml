@@ -110,15 +110,6 @@ Item {
                 event.accepted = true;
             }
 
-            Keys.onReleased: (event) => {
-                if (masterWindow.currentActive === "windowswitcher") {
-                    if (event.key === Qt.Key_Alt || event.key === Qt.Key_AltGr || event.key === Qt.Key_Meta) {
-                        masterWindow.switcherRelease();
-                        event.accepted = true;
-                    }
-                }
-            }
-
             onCurrentItemChanged: {
                 if (currentItem) currentItem.forceActiveFocus();
             }

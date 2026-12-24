@@ -20,3 +20,6 @@ commit.txt
 
 # External reference repos (cloned locally for upstream-review — not tracked here)
 .agents/references/
+
+# Rust build artifacts
+tools/*/target/
