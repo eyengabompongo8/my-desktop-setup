@@ -40,7 +40,7 @@ if [[ "$ACTION" == "action_latest" || "$ACTION" == "activate_latest" ]]; then
 fi
 
 if [[ "$ACTION" == "close" ]]; then
-    if [[ "$TARGET" == "emoji" || "$TARGET" == "monitors" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" || "$TARGET" == "floating" || "$TARGET" == "quickactions" ]]; then
+    if [[ "$TARGET" == "emoji" || "$TARGET" == "monitors" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" || "$TARGET" == "floating" || "$TARGET" == "quickactions" || "$TARGET" == "overview" ]]; then
         IPC_TARGET="$TARGET"
         [[ "$TARGET" == "quickactions" ]] && IPC_TARGET="floating"
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call "$IPC_TARGET" close >/dev/null 2>&1
@@ -56,6 +56,7 @@ if [[ "$ACTION" == "close" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call music close >/dev/null 2>&1 &
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call nba close >/dev/null 2>&1 &
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call floating close >/dev/null 2>&1 &
+        timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call overview close >/dev/null 2>&1 &
     fi
     
     if [[ "$TARGET" == "network" || "$TARGET" == "all" || -z "$TARGET" ]]; then
@@ -107,7 +108,7 @@ if [[ "$ACTION" == "open" || "$ACTION" == "toggle" ]]; then
         exit 0
     fi
 
-    if [[ "$TARGET" == "monitors" || "$TARGET" == "emoji" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" ]]; then
+    if [[ "$TARGET" == "monitors" || "$TARGET" == "emoji" || "$TARGET" == "focustime" || "$TARGET" == "calendar" || "$TARGET" == "music" || "$TARGET" == "nba" || "$TARGET" == "overview" ]]; then
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call main handleCommand "close" "" "" >/dev/null 2>&1
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call topbar handleRightPanel "close" "" >/dev/null 2>&1
         timeout 0.3s quickshell -p "$SHELL_QML_PATH" ipc call "$TARGET" "$ACTION" >/dev/null 2>&1

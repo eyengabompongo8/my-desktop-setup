@@ -220,7 +220,7 @@ PanelWindow {
         }
 
         masterWindow.animX = finalX;
-        masterWindow.animY = (masterWindow.currentActive === "overview" && currentItem && currentItem.targetMasterHeight !== undefined) ? Math.floor((masterWindow.height / 2) - (finalH / 2)) : t.ry;
+        masterWindow.animY = t.ry;
         masterWindow.animW = finalW;
         masterWindow.animH = finalH;
         masterWindow.targetW = finalW;
@@ -252,7 +252,6 @@ PanelWindow {
                 delayedClear.start();
             }
         } else {
-            let isOverview = (newWidget === "overview");
             if (currentActive === "hidden" || !masterWindow.isVisible) {
                 masterWindow.morphDuration = 320;
                 masterWindow.disableMorph = false;
@@ -267,14 +266,10 @@ PanelWindow {
                 masterWindow.targetH = t.h;
             } else {
                 masterWindow.morphDuration = masterWindow.morphDurationSwitch;
-                masterWindow.disableMorph = isOverview;
+                masterWindow.disableMorph = false;
             }
 
-            if (isOverview) {
-                executeSwitch(newWidget, arg, true);
-            } else {
-                Qt.callLater(() => executeSwitch(newWidget, arg, false));
-            }
+            Qt.callLater(() => executeSwitch(newWidget, arg, false));
         }
     }
 
@@ -332,9 +327,6 @@ PanelWindow {
                 let dynH = currentItem.targetMasterHeight;
                 masterWindow.animH = dynH;
                 masterWindow.targetH = dynH;
-                if (newWidget === "overview") {
-                    masterWindow.animY = Math.floor((masterWindow.height / 2) - (dynH / 2));
-                }
             }
         }
 

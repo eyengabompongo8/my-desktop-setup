@@ -120,3 +120,97 @@ hl.define_submap("switcher", function()
     finish_switcher("cancel")
   end, { ignore_mods = true })
 end)
+
+
+-- ───────── Overview / Workspace Switcher (zero-spawn socket2 events) ─────────
+local overview_active = false
+local overview_key_sub = nil
+local overview_poll_timer = nil
+
+local function is_super_held()
+  local ok_l, down_l = pcall(hl.is_key_down, "Super_L")
+  local ok_r, down_r = pcall(hl.is_key_down, "Super_R")
+  if not ok_l and not ok_r then
+    return false
+  end
+  return (ok_l and down_l) or (ok_r and down_r)
+end
+
+local function cleanup_overview_hooks()
+  overview_active = false
+  if overview_key_sub ~= nil then
+    pcall(function() overview_key_sub:remove() end)
+    overview_key_sub = nil
+  end
+  if overview_poll_timer ~= nil then
+    pcall(function() overview_poll_timer:set_enabled(false) end)
+  end
+end
+
+local function finish_overview(action)
+  if not overview_active then
+    return
+  end
+  cleanup_overview_hooks()
+  hl.dispatch(hl.dsp.event("overview:" .. action))
+  hl.dispatch(hl.dsp.submap("reset"))
+end
+
+overview_poll_timer = hl.timer(function()
+  if overview_active and not is_super_held() then
+    finish_overview("commit")
+  end
+end, { timeout = 15, type = "repeat" })
+overview_poll_timer:set_enabled(false)
+
+hl.on("keybinds.submap", function(name)
+  if (name == "" or name == "default") and overview_active then
+    cleanup_overview_hooks()
+  end
+end)
+
+local function enter_overview(dir)
+  if not overview_active then
+    overview_active = true
+    hl.dispatch(hl.dsp.submap("overview"))
+    overview_key_sub = hl.on("input.keyboard.key", function()
+      if overview_active and not is_super_held() then
+        finish_overview("commit")
+      end
+    end)
+    overview_poll_timer:set_enabled(true)
+  end
+
+  hl.dispatch(hl.dsp.event("overview:" .. dir))
+
+  if not is_super_held() then
+    finish_overview("commit")
+  end
+end
+
+hl.bind("SUPER + Tab", function() enter_overview("next") end)
+hl.bind("SUPER + SHIFT + Tab", function() enter_overview("prev") end)
+hl.bind("SUPER + SHIFT + mouse_up", function() enter_overview("next") end)
+hl.bind("SUPER + SHIFT + mouse_down", function() enter_overview("prev") end)
+hl.bind("SUPER + O", hl.dsp.event("overview:toggle"))
+
+hl.define_submap("overview", function()
+  hl.bind("SUPER + Tab",              hl.dsp.event("overview:next"), { repeating = true })
+  hl.bind("SUPER + SHIFT + Tab",      hl.dsp.event("overview:prev"), { repeating = true })
+  hl.bind("SUPER + right",            hl.dsp.event("overview:next"), { repeating = true })
+  hl.bind("SUPER + left",             hl.dsp.event("overview:prev"), { repeating = true })
+  hl.bind("Tab",                      hl.dsp.event("overview:next"), { repeating = true })
+  hl.bind("SHIFT + Tab",              hl.dsp.event("overview:prev"), { repeating = true })
+  hl.bind("right",                    hl.dsp.event("overview:next"), { repeating = true })
+  hl.bind("left",                     hl.dsp.event("overview:prev"), { repeating = true })
+  hl.bind("SUPER + SHIFT + mouse_up",   hl.dsp.event("overview:next"))
+  hl.bind("SUPER + SHIFT + mouse_down", hl.dsp.event("overview:prev"))
+  hl.bind("SUPER + mouse_up",           hl.dsp.event("overview:next"))
+  hl.bind("SUPER + mouse_down",         hl.dsp.event("overview:prev"))
+  hl.bind("Return", function()
+    finish_overview("commit")
+  end, { ignore_mods = true })
+  hl.bind("Escape", function()
+    finish_overview("cancel")
+  end, { ignore_mods = true })
+end)

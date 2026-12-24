@@ -222,45 +222,10 @@
     },
     {
       "type": "bind",
-      "mods": " $mainMod",
-      "key": "Tab",
-      "dispatcher": "workspace",
-      "command": "m+1"
-    },
-    {
-      "type": "bind",
-      "mods": " $mainMod SHIFT",
-      "key": "Tab",
-      "dispatcher": "workspace",
-      "command": "m-1"
-    },
-    {
-      "type": "bind",
-      "mods": " $mainMod SHIFT",
-      "key": "mouse_up",
-      "dispatcher": "workspace",
-      "command": "m+1"
-    },
-    {
-      "type": "bind",
-      "mods": " $mainMod SHIFT",
-      "key": "mouse_down",
-      "dispatcher": "workspace",
-      "command": "m-1"
-    },
-    {
-      "type": "bind",
       "mods": "$mainMod",
       "key": "P",
       "dispatcher": "exec",
       "command": "bash ~/.config/hypr/scripts/qs_manager.sh toggle windowpicker"
-    },
-    {
-      "type": "bind",
-      "mods": " $mainMod",
-      "key": "O",
-      "dispatcher": "exec",
-      "command": "~/.config/hypr/scripts/qs_manager.sh toggle overview"
     },
     {
       "type": "bind",

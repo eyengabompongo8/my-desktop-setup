@@ -8,6 +8,7 @@ import "calendar"
 import "music"
 import "nba"
 import "windowswitcher"
+import "overview"
 
 ShellRoot {
     Connections {
@@ -26,6 +27,7 @@ ShellRoot {
     ScreenCorners {}
     Osd {}
     WindowSwitcherWindow {}
+    OverviewWindow {}
     MonitorWindow {}
     EmojiWindow {}
     FocusTimeWindow {}
