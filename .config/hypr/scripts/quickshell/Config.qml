@@ -239,11 +239,75 @@ Item {
     }
 
     // =========================================================================
-    // Boot Initialization (Runs once on start)
+    // Boot Initialization & Settings File Watcher
     // =========================================================================
     Component.onCompleted: {
-        settingsReader.running = true;
         envReader.running = true;
+    }
+
+    function parseSettingsText(rawText) {
+        try {
+            if (rawText && rawText.trim().length > 0 && rawText.trim() !== "{}") {
+                config.rawSettings = JSON.parse(rawText);
+
+                // Map explicitly defined properties
+                if (config.rawSettings.uiScale !== undefined) config.uiScale = config.rawSettings.uiScale;
+                if (config.rawSettings.openGuideAtStartup !== undefined) config.openGuideAtStartup = config.rawSettings.openGuideAtStartup;
+                if (config.rawSettings.topbarHelpIcon !== undefined) config.topbarHelpIcon = config.rawSettings.topbarHelpIcon;
+                if (config.rawSettings.nbaTickerEnabled !== undefined) config.nbaTickerEnabled = Boolean(config.rawSettings.nbaTickerEnabled);
+                if (config.rawSettings.nbaTickerSpeed !== undefined) config.nbaTickerSpeed = parseInt(config.rawSettings.nbaTickerSpeed) || 56;
+                if (config.rawSettings.wallpaperDir !== undefined) config.wallpaperDir = config.rawSettings.wallpaperDir;
+                if (config.rawSettings.language !== undefined && config.rawSettings.language !== "") config.language = config.rawSettings.language;
+                if (config.rawSettings.kbOptions !== undefined) config.kbOptions = config.rawSettings.kbOptions;
+                if (config.rawSettings.workspaceCount !== undefined) {
+                    config.workspaceCount = config.rawSettings.workspaceCount;
+                    if (!config.dataReady) {
+                        config.initialWorkspaceCount = config.rawSettings.workspaceCount;
+                    }
+                }
+
+                // Map Keybinds
+                if (config.rawSettings.keybinds !== undefined && Array.isArray(config.rawSettings.keybinds)) {
+                    let tempBinds = [];
+                    for (let k of config.rawSettings.keybinds) {
+                        tempBinds.push({
+                            type: k.type || "bind",
+                            mods: k.mods || "",
+                            key: k.key || "",
+                            dispatcher: k.dispatcher || "exec",
+                            command: k.command || "",
+                            isEditing: false
+                        });
+                    }
+                    config.keybindsData = tempBinds;
+                } else {
+                    config.keybindsData = [];
+                }
+
+                // Map Startups
+                if (config.rawSettings.startup !== undefined && Array.isArray(config.rawSettings.startup)) {
+                    let tempStartup = [];
+                    for (let s of config.rawSettings.startup) {
+                        tempStartup.push({ command: s.command || "" });
+                    }
+                    config.startupData = tempStartup;
+                } else {
+                    config.startupData = [];
+                }
+            } else {
+                config.saveAppSettings();
+                config.keybindsData = [];
+                config.saveAllKeybinds([]);
+                config.startupData = [];
+            }
+        } catch (e) {
+            console.log("Error parsing global settings:", e);
+            config.keybindsData = [];
+            config.startupData = [];
+        }
+        config.keybindsLoaded();
+        config.startupLoaded();
+        config.dataReady = true;
     }
 
     Process {
@@ -270,73 +334,12 @@ Item {
         }
     }
 
-    Process {
-        id: settingsReader
-        command: ["bash", "-c", `cat "${config.settingsJsonPath}" 2>/dev/null || echo '{}'`]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    if (this.text && this.text.trim().length > 0 && this.text.trim() !== "{}") {
-                        config.rawSettings = JSON.parse(this.text);
-                        
-                        // Map explicitly defined properties
-                        if (config.rawSettings.uiScale !== undefined) config.uiScale = config.rawSettings.uiScale;
-                        if (config.rawSettings.openGuideAtStartup !== undefined) config.openGuideAtStartup = config.rawSettings.openGuideAtStartup;
-                        if (config.rawSettings.topbarHelpIcon !== undefined) config.topbarHelpIcon = config.rawSettings.topbarHelpIcon;
-                        if (config.rawSettings.nbaTickerEnabled !== undefined) config.nbaTickerEnabled = Boolean(config.rawSettings.nbaTickerEnabled);
-                        if (config.rawSettings.nbaTickerSpeed !== undefined) config.nbaTickerSpeed = parseInt(config.rawSettings.nbaTickerSpeed) || 56;
-                        if (config.rawSettings.wallpaperDir !== undefined) config.wallpaperDir = config.rawSettings.wallpaperDir;
-                        if (config.rawSettings.language !== undefined && config.rawSettings.language !== "") config.language = config.rawSettings.language;
-                        if (config.rawSettings.kbOptions !== undefined) config.kbOptions = config.rawSettings.kbOptions;
-                        if (config.rawSettings.workspaceCount !== undefined) {
-                            config.workspaceCount = config.rawSettings.workspaceCount;
-                            config.initialWorkspaceCount = config.rawSettings.workspaceCount; 
-                        }
-                        
-                        // Map Keybinds
-                        if (config.rawSettings.keybinds !== undefined && Array.isArray(config.rawSettings.keybinds)) {
-                            let tempBinds = [];
-                            for (let k of config.rawSettings.keybinds) {
-                                tempBinds.push({
-                                    type: k.type || "bind",
-                                    mods: k.mods || "",
-                                    key: k.key || "",
-                                    dispatcher: k.dispatcher || "exec",
-                                    command: k.command || "",
-                                    isEditing: false
-                                });
-                            }
-                            config.keybindsData = tempBinds;
-                        } else {
-                            config.keybindsData = [];
-                        }
-
-                        // Map Startups
-                        if (config.rawSettings.startup !== undefined && Array.isArray(config.rawSettings.startup)) {
-                            let tempStartup = [];
-                            for (let s of config.rawSettings.startup) {
-                                tempStartup.push({ command: s.command || "" });
-                            }
-                            config.startupData = tempStartup;
-                        } else {
-                            config.startupData = [];
-                        }
-                    } else {
-                        config.saveAppSettings();
-                        config.keybindsData = [];
-                        config.saveAllKeybinds([]);
-                        config.startupData = [];
-                    }
-                } catch (e) {
-                    console.log("Error parsing global settings:", e);
-                    config.keybindsData = [];
-                    config.startupData = [];
-                }
-                config.keybindsLoaded();
-                config.startupLoaded();
-                config.dataReady = true;
-            }
-        }
+    FileView {
+        id: settingsFile
+        path: config.settingsJsonPath
+        watchChanges: true
+        onFileChanged: settingsFile.reload()
+        onLoaded: config.parseSettingsText(settingsFile.text())
+        onLoadFailed: config.parseSettingsText("{}")
     }
 }
