@@ -20,7 +20,7 @@ CACHE_VID="$CACHE_DIR/current_wallpaper_video"
 LOCK_FILE="$QS_RUN_DIR/wallpaper_restore.lock"
 LOG_FILE="$QS_LOG_DIR/awww_debug.log"
 
-MPV_OPTS="loop --no-audio --hwdec=nvdec --hwdec-extra-frames=1 --vo=gpu --gpu-dumb-mode=yes --scale=bilinear --cscale=bilinear --dscale=bilinear --dither=no --demuxer-max-bytes=10M --demuxer-max-back-bytes=0 --demuxer-readahead-secs=1 --cache=no"
+MPV_OPTS="loop --no-audio --load-scripts=no --hwdec=nvdec --hwdec-extra-frames=1 --vo=gpu --gpu-dumb-mode=yes --scale=bilinear --cscale=bilinear --dscale=bilinear --dither=no --demuxer-max-bytes=10M --demuxer-max-back-bytes=0 --demuxer-readahead-secs=1 --cache=no"
 
 ENSURE_ONLY=false
 WAIT_SETTLE=false
